@@ -1,5 +1,10 @@
 """Image-question compatibility and display. Only generated dummy pixels and synthetic records."""
 import base64
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 import question_editor_test as editor
 
@@ -137,5 +142,16 @@ class QuestionImageTest(unittest.TestCase):
         }""",entry["id"])
         self.assertEqual(status["image"]["src"],SRC)
         self.assertFalse(status["oldHasImage"])
+
+    def test_local_encoder_outputs_valid_private_image_field(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source=Path(folder)/"dummy.png"
+            source.write_bytes(base64.b64decode(PNG))
+            command=[sys.executable,str(Path(__file__).resolve().parents[1]/"scripts"/"encode_question_image.py"),
+                     str(source),"--alt","公開可能な自作テスト画像","--caption","ダミー"]
+            generated=json.loads(subprocess.check_output(command,text=True))
+            self.assertEqual(generated["image"]["src"],SRC)
+            self.assertEqual(generated["image"]["alt"],"公開可能な自作テスト画像")
+            self.assertEqual(generated["image"]["caption"],"ダミー")
 
 del editor
