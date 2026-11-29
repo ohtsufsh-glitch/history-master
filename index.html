@@ -612,6 +612,10 @@
     /* 高さ判定は子のviewportに作用する。横画面に固定の最低高さを強制しない。 */
     .runner-home-panel { background:linear-gradient(145deg,#edf7ee,#fffdf6); }
     #runner-choices { margin:16px 0; padding:16px; border:1px solid #d4e3d8; border-radius:16px; background:#fffdf6; }
+    .runner-choice-section { min-width:0; padding:12px; border:1px solid #b9cfc0; border-radius:12px; background:#f0f6ef; overflow-wrap:anywhere; }
+    .runner-choice-section + .runner-choice-section { margin-top:12px; background:#fff8e9; border-color:#d8c9a7; }
+    .runner-choice-section h3 { margin:0 0 12px; font-size:1.1rem; }
+    .runner-choice-section p { margin:10px 0 0; line-height:1.6; }
     #runner-info { font-size:.85rem; min-height:1.5em; }
     .runner-records { max-width:500px; }
     #runner-stage-best { padding:12px; border-radius:10px; background:#e6f1e9; font-weight:700; }
@@ -748,12 +752,16 @@
     <p id="runner-info" role="status" aria-live="polite"></p>
     <div id="runner-frame-host"></div>
     <div id="runner-choices">
-      <h3 id="formal-stage-heading">ステージをえらぶ</h3><select id="formal-stage" hidden aria-hidden="true" tabindex="-1"></select>
-      <div id="formal-stage-cards" class="runner-choice-grid" role="group" aria-labelledby="formal-stage-heading"></div>
-      <p id="formal-stage-lock-help">🔒のステージは、ひとつ前のステージを正式クリアすると遊べるよ。</p>
-      <h3 id="formal-character-heading">キャラクターをえらぶ</h3><select id="formal-character" hidden aria-hidden="true" tabindex="-1"></select>
-      <div id="formal-character-cards" class="runner-choice-grid" role="group" aria-labelledby="formal-character-heading"></div>
-      <p id="formal-character-info" role="status" aria-live="polite" aria-atomic="true"></p>
+      <section class="runner-choice-section" aria-labelledby="formal-stage-heading">
+        <h3 id="formal-stage-heading">ステージをえらぶ</h3><select id="formal-stage" hidden aria-hidden="true" tabindex="-1"></select>
+        <div id="formal-stage-cards" class="runner-choice-grid" role="group" aria-labelledby="formal-stage-heading"></div>
+        <p id="formal-stage-lock-help">🔒のステージは、ひとつ前のステージを正式クリアすると遊べるよ。</p>
+      </section>
+      <section class="runner-choice-section" aria-labelledby="formal-character-heading">
+        <h3 id="formal-character-heading">キャラクターをえらぶ</h3><select id="formal-character" hidden aria-hidden="true" tabindex="-1"></select>
+        <div id="formal-character-cards" class="runner-choice-grid" role="group" aria-labelledby="formal-character-heading"></div>
+        <p id="formal-character-info" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
       <section class="runner-records" aria-labelledby="runner-records-heading">
         <h3 id="runner-records-heading">このステージの最高得点</h3>
         <p id="runner-stage-best" role="status" aria-live="polite"></p>
@@ -1022,7 +1030,7 @@
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.60";
+const APP_VERSION = "v1.7.61";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
