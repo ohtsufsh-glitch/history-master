@@ -209,7 +209,10 @@ class RunnerIntegrationTest(unittest.TestCase):
                     self.assertEqual(len(metrics['columns'].split()),1)
                     self.assertLessEqual(canvas['y']+canvas['height'],jump['y'])
                 if width==390:
-                    self.assertLessEqual(jump['y']+jump['height'],toggle['y'])
+                    self.assertLessEqual(toggle['y']+toggle['height']+20,jump['y'])
+                if width==820:
+                    self.assertLessEqual(toggle['x']+toggle['width']+48,jump['x']+1)
+                    self.assertAlmostEqual(toggle['y'],jump['y'],delta=1)
                 for b in [jump,toggle]:
                     self.assertGreaterEqual(b['x'],0);self.assertGreaterEqual(b['y'],0)
                     self.assertLessEqual(b['x']+b['width'],width+1)
