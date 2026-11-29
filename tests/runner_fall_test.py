@@ -51,10 +51,12 @@ class RunnerFallFormalTest(unittest.TestCase):
         self.context.add_init_script('if(window.parent!==window&&!window.runnerClock){'+canvas.MANUAL_FRAMES+'}')
         self.page.set_viewport_size(dict(width=width,height=height))
         self.page.locator('#open-runner').click()
-        self.page.locator(f'#formal-stage-cards [data-choice="{stage}"]').click()
         f=self.page.frame_locator('iframe');f.locator('#runner-toggle').filter(has_text='ゲーム開始').wait_for()
+        self.page.locator(f'#formal-stage-cards [data-choice="{stage}"]').click()
+        self.page.wait_for_function('id=>formalRunner.bridge.view.state.stageId===id', arg=stage)
         f.locator('body').evaluate('()=>runnerClock.step(0)');f.locator('#runner-toggle').click()
         self.page.wait_for_function("formalRunner.session?.view.state.mode==='running'")
+        self.assertEqual(self.page.evaluate('formalRunner.session.view.savedPlay.stageId'), stage)
         f.locator('body').evaluate('()=>runnerClock.step(0)')
         return f
     def finish(self):
