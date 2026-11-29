@@ -117,7 +117,6 @@ jobs:
     env:
       PYTHONPATH: tests
       PYTHONDONTWRITEBYTECODE: '1'
-      DEBUG: pw:api
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -125,14 +124,6 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
-      - name: Select Playwright-managed Chromium for comparison
-        run: |
-          python - <<'PY'
-          import os
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as p, open(os.environ['GITHUB_ENV'], 'a') as env:
-              env.write(f'HISTORY_MASTER_BROWSER={p.chromium.executable_path}\n')
-          PY
       - name: Record runner environment
         run: python -u scripts/runner_ci_environment.py
       - name: Standalone formal input with 90 second deadline

@@ -472,18 +472,21 @@ class RunnerDensityFormalInputTest(unittest.TestCase):
             self.page.set_viewport_size(dict(width=width,height=height))
             self.page.evaluate("async()=>{await navigate('home','student');await installPhase();}")
             self.page.locator('#open-runner').click()
-            self.page.locator(f'#formal-stage-cards [data-choice="{id}"]').click()
             frame=self.page.frame_locator('iframe')
+            # 前のロビーのカードが見えていても、新しいiframeの準備完了を待つ。
             frame.locator('#runner-toggle').filter(has_text='ゲーム開始').wait_for()
+            self.page.locator(f'#formal-stage-cards [data-choice="{id}"]').click()
+            self.page.wait_for_function('id=>formalRunner.bridge.view.state.stageId===id', arg=id)
             frame.locator('body').evaluate('()=>runnerClock.step(0)')
             frame.locator('#runner-toggle').click()
             self.page.wait_for_function("formalRunner.session?.view.state.mode==='running'")
+            self.assertEqual(self.page.evaluate('formalRunner.session.view.savedPlay.stageId'), id)
             frame.locator('body').evaluate('()=>runnerClock.step(0)')
             for i,t in enumerate(inputs):
                 self.page.evaluate("""async t=>{
                   const c=formalRunner.session;
                   while(c.view.state.elapsed<t-1e-9){
-                    if(c.view.state.mode!=='running')throw Error('formal route stopped before input '+t+' '+JSON.stringify(c.view.state));
+                    if(c.view.state.mode!=='running')throw Error('formal route stopped before input '+t+' '+JSON.stringify({stageId:c.view.state.stageId,mode:c.view.state.mode,elapsed:c.view.state.elapsed,lives:c.view.state.lives,reason:c.view.state.reason}));
                     await formalRunner.bridge.advance(Math.min(1/60,t-c.view.state.elapsed));
                   }
                 }""",t)
