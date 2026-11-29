@@ -1,6 +1,7 @@
 """Issue #85 density: latest courses, single-jump routes and paid-play compatibility."""
 import json
 from pathlib import Path
+import time
 import unittest
 
 import runner_canvas_test as canvas
@@ -8,6 +9,25 @@ import runner_phase1_test as phase1
 from runner_extension_cases import INPUTS as VERTICAL_INPUTS
 
 BASE = json.loads((Path(__file__).parent/'fixtures/runner85-density-base.json').read_text())
+
+
+def traced_fixture(fixture):
+    """CIでfixture内の停止とテスト本体内の停止を区別する。"""
+    def traced(target):
+        owner = target.__name__ if isinstance(target, type) else type(target).__name__
+        name = f'{owner}.{fixture.__name__}'
+        started = time.monotonic()
+        print(f'[runner-density] {name} begin', flush=True)
+        result = fixture(target)
+        print(f'[runner-density] {name} end ({time.monotonic()-started:.3f}s)', flush=True)
+        return result
+    return traced
+
+
+def traced_class_fixture(fixture):
+    return classmethod(traced_fixture(fixture))
+
+
 INPUTS = {
     "S01": [
         3.55,
@@ -158,8 +178,8 @@ TRIAL = """(stage,inputs,hz=60)=>{
 }"""
 
 class RunnerDensityPhysicsTest(unittest.TestCase):
-    setUpClass = classmethod(canvas.RunnerCanvasTest.setUpClass.__func__)
-    tearDownClass = classmethod(canvas.RunnerCanvasTest.tearDownClass.__func__)
+    setUpClass = traced_class_fixture(canvas.RunnerCanvasTest.setUpClass.__func__)
+    tearDownClass = traced_class_fixture(canvas.RunnerCanvasTest.tearDownClass.__func__)
     model_runner = canvas.RunnerCanvasTest.model_runner
     manual_runner = canvas.RunnerCanvasTest.manual_runner
     open_runner = canvas.RunnerCanvasTest.open_runner
@@ -329,8 +349,8 @@ class RunnerDensityPhysicsTest(unittest.TestCase):
 
 
 class RunnerDensityCompatibilityTest(unittest.TestCase):
-    setUpClass = classmethod(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
-    tearDownClass = classmethod(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
+    setUpClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
+    tearDownClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
     # Historical purchased records must continue on the density versions.
     def setUp(self):
         phase1.RunnerPhase1CompatibilityTest.setUp(self)
@@ -438,30 +458,37 @@ class RunnerDensityCompatibilityTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate(probe),saved)
 
 class RunnerDensityFormalInputTest(unittest.TestCase):
-    setUpClass = classmethod(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
-    tearDownClass = classmethod(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
-    setUp = phase1.RunnerPhase1CompatibilityTest.setUp
-    tearDown = phase1.RunnerPhase1CompatibilityTest.tearDown
+    setUpClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
+    tearDownClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
+    setUp = traced_fixture(phase1.RunnerPhase1CompatibilityTest.setUp)
+    tearDown = traced_fixture(phase1.RunnerPhase1CompatibilityTest.tearDown)
 
     def test_formal_buttons_all_six_and_representative_captures(self):
         import os
         self.context.add_init_script(canvas.MANUAL_FRAMES)
         for id,inputs in LATEST_INPUTS.items():
+            print(f'[runner-density] formal route {id} begin', flush=True)
             width,height=(390,844) if id in ('S01','S03','S05') else (1024,768)
             self.page.set_viewport_size(dict(width=width,height=height))
             self.page.evaluate("async()=>{await navigate('home','student');await installPhase();}")
             self.page.locator('#open-runner').click()
-            self.page.locator(f'#formal-stage-cards [data-choice="{id}"]').click()
             frame=self.page.frame_locator('iframe')
+            # 前のロビーのカードが見えていても、新しいiframeの準備完了を待つ。
             frame.locator('#runner-toggle').filter(has_text='ゲーム開始').wait_for()
+            self.page.locator(f'#formal-stage-cards [data-choice="{id}"]').click()
+            self.page.wait_for_function('id=>formalRunner.bridge.view.state.stageId===id', arg=id)
             frame.locator('body').evaluate('()=>runnerClock.step(0)')
             frame.locator('#runner-toggle').click()
             self.page.wait_for_function("formalRunner.session?.view.state.mode==='running'")
+            self.assertEqual(self.page.evaluate('formalRunner.session.view.savedPlay.stageId'), id)
             frame.locator('body').evaluate('()=>runnerClock.step(0)')
             for i,t in enumerate(inputs):
                 self.page.evaluate("""async t=>{
                   const c=formalRunner.session;
-                  while(c.view.state.elapsed<t-1e-9)await formalRunner.bridge.advance(Math.min(1/60,t-c.view.state.elapsed));
+                  while(c.view.state.elapsed<t-1e-9){
+                    if(c.view.state.mode!=='running')throw Error('formal route stopped before input '+t+' '+JSON.stringify({stageId:c.view.state.stageId,mode:c.view.state.mode,elapsed:c.view.state.elapsed,lives:c.view.state.lives,reason:c.view.state.reason}));
+                    await formalRunner.bridge.advance(Math.min(1/60,t-c.view.state.elapsed));
+                  }
                 }""",t)
                 frame.locator('#runner-jump').dispatch_event('pointerdown',dict(pointerType='touch',isPrimary=True,button=0))
                 self.assertIsNone(self.page.evaluate('formalRunner.session.view.state.supportId'))
@@ -479,3 +506,4 @@ class RunnerDensityFormalInputTest(unittest.TestCase):
             self.assertEqual(frame.locator('#runner-result-title').inner_text(),'クリア！')
             self.assertEqual(self.page.evaluate("[formalRunner.session.view.savedPlay.score,formalRunner.session.view.savedPlay.result.livesRemaining]"),[100,2])
             self.assertEqual(self.page.evaluate("async()=>(await readAll('coinSpends')).filter(s=>s.id===formalRunner.session.view.savedPlay.id).map(s=>s.amount)"),[30])
+            print(f'[runner-density] formal route {id} end', flush=True)

@@ -8,6 +8,7 @@ on:
       - 'tests/runner_phase2a_test.py'
       - 'tests/runner_tuning_test.py'
       - 'tests/runner_density_test.py'
+      - 'scripts/runner_ci_environment.py'
       - 'tests/runner_vertical_test.py'
       - 'tests/runner_balance_test.py'
       - 'tests/runner_crumbling_test.py'
@@ -44,6 +45,7 @@ on:
       - 'tests/runner_bear_test.py'
       - 'tests/runner_sloth_test.py'
       - 'tests/runner_layout_test.py'
+      - 'tests/runner_controls_test.py'
       - 'tests/runner_header_test.py'
       - 'tests/home_arcade_test.py'
       - 'tests/runner_records_ui_test.py'
@@ -63,6 +65,8 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
+      - name: Record runner environment
+        run: python -u scripts/runner_ci_environment.py
       - name: Targeted formal runner tests
         env:
           PYTHONPATH: tests
@@ -77,6 +81,7 @@ jobs:
             runner_canvas_test.RunnerCanvasTest.test_missing_spike_rock_uses_fallback_and_preserves_motion_jump_collision_and_retry \
             runner_test_mode_test \
             runner_layout_test \
+            runner_controls_test \
             runner_header_test \
             home_arcade_test.HomeArcadeTest \
             runner_records_ui_test.RunnerRecordsUITest \
@@ -97,7 +102,7 @@ jobs:
       - name: Course physics and paid-play compatibility
         env:
           PYTHONPATH: tests
-        run: python -m unittest -v runner_phase1_test runner_phase2a_test runner_tuning_test runner_density_test runner_vertical_test runner_ascent_test runner_balance_test runner_crumbling_test runner_extension_test runner_fall_test runner_session_test runner_storage_test
+        run: python -u -X faulthandler -m unittest -v runner_phase1_test runner_phase2a_test runner_tuning_test runner_density_test runner_vertical_test runner_ascent_test runner_balance_test runner_crumbling_test runner_extension_test runner_fall_test runner_session_test runner_storage_test
       - name: Syntax and version checks
         run: |
           python -c "import re,pathlib; s=pathlib.Path('index.html').read_text(); pathlib.Path('/tmp/runner-parent.js').write_text(re.search(r'<script>([\s\S]*?)</script>',s)[1])"
@@ -106,3 +111,26 @@ jobs:
           node --input-type=module --check < runner/stages.js
           git diff --check HEAD^ HEAD
           python scripts/check_app_version.py --base origin/main --head HEAD
+  density-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      PYTHONPATH: tests
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Record runner environment
+        run: python -u scripts/runner_ci_environment.py
+      - name: Standalone formal input with 90 second deadline
+        run: |
+          ulimit -c 0
+          timeout --signal=ABRT --kill-after=5s 90s python -u -X faulthandler -m unittest -v runner_density_test.RunnerDensityFormalInputTest.test_formal_buttons_all_six_and_representative_captures
+      - name: Consecutive density tests with 240 second deadline
+        run: |
+          ulimit -c 0
+          timeout --signal=ABRT --kill-after=5s 240s python -u -X faulthandler -m unittest -v runner_density_test

@@ -318,12 +318,14 @@ class RunnerVerticalFormalInputTest(unittest.TestCase):
                 self.page.set_viewport_size(dict(width=width,height=height))
                 self.page.evaluate("async()=>{await navigate('home','student');await installPhase();}")
                 self.page.locator('#open-runner').click()
-                self.page.locator(f'#formal-stage-cards [data-choice="{id}"]').click()
                 frame=self.page.frame_locator('iframe')
                 frame.locator('#runner-toggle').filter(has_text='ゲーム開始').wait_for()
+                self.page.locator(f'#formal-stage-cards [data-choice="{id}"]').click()
+                self.page.wait_for_function('id=>formalRunner.bridge.view.state.stageId===id', arg=id)
                 frame.locator('body').evaluate('()=>runnerClock.step(0)')
                 frame.locator('#runner-toggle').click()
                 self.page.wait_for_function("formalRunner.session?.view.state.mode==='running'")
+                self.assertEqual(self.page.evaluate('formalRunner.session.view.savedPlay.stageId'), id)
                 frame.locator('body').evaluate('()=>runnerClock.step(0)')
                 captures=[(dict(S04=18.1,S05=15.5,S06=17)[id],'high')]
                 if id=='S06':captures += [(20.5,'choice'),(23.0,'birds')]

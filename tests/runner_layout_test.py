@@ -9,7 +9,7 @@ from runner_density_test import INPUTS
 
 
 SIZES = [(1180,820),(1024,768),(1366,1024),(1180,700),
-         (820,1180),(390,844),(390,700),(844,390),(402,874),(375,667)]
+         (820,1180),(507,768),(390,844),(390,700),(844,390),(402,874),(375,667)]
 # 描画は通常どおり行い、ゲーム時間だけbridge.advanceで進める。
 # 実時間のrAFと合成ステップによる二重進行で攻略入力がずれることを防ぐ。
 MANUAL_FRAME_TIME = """const nativeFrame=window.requestAnimationFrame.bind(window);
@@ -96,20 +96,22 @@ class RunnerLayoutTest(unittest.TestCase):
             self.assertGreaterEqual(c['boxes'][s]['width'], 44)
         canvas, jump = c['boxes']['#runner-canvas'], c['boxes']['#runner-jump']
         self.assertAlmostEqual(canvas['width']/canvas['height'], 16/9, delta=.01)
-        if (p['width'], p['height']) in SIZES[:4]:
-            toggle = c['boxes']['#runner-toggle']
+        toggle = c['boxes']['#runner-toggle']
+        if c['width'] >= 700 and c['height'] >= 501:
             self.assertGreater(canvas['width'], 527)
-            for b in [jump, toggle]:
-                self.assertAlmostEqual(b['x']+b['width']/2, canvas['x']+canvas['width']/2, delta=1)
-                self.assertGreaterEqual(b['height'], 48)
+            self.assertLessEqual(toggle['right'] + 48, jump['x'] + 1)
+            self.assertAlmostEqual(toggle['y'], jump['y'], delta=1)
             self.assertGreaterEqual(jump['y'], canvas['bottom'])
-            self.assertGreaterEqual(jump['height'], 64)
-            self.assertGreaterEqual(toggle['y'], jump['bottom']+16)
+            self.assertGreaterEqual(jump['height'], 80)
+            self.assertGreaterEqual(toggle['height'], 80)
+            self.assertGreaterEqual(jump['width'], 240)
+        else:
+            self.assertGreaterEqual(jump['y'], toggle['bottom'] + 20 - 1)
         if p['width'] in [375,390,402]:
             # #117: 状態通知・下paddingを収め、親の余剰高を戻さない。
             self.assertLessEqual(c['height'], 520)
             self.assertLessEqual(c['contentEnd'] + float(c['paddingBottom'].removesuffix('px')), c['height'] + 1)
-            self.assertAlmostEqual(jump['y']-canvas['bottom'], 12, delta=1)
+            self.assertAlmostEqual(toggle['y']-canvas['bottom'], 12, delta=1)
         if result:
             panel = c['boxes']['#runner-result']
             self.assertLessEqual(panel['scrollHeight'], panel['clientHeight'] + 1)
@@ -260,7 +262,7 @@ class RunnerLayoutTest(unittest.TestCase):
         self.assertTrue(self.page.evaluate('originalFrame===formalRunner.frame'))
 
     def test_split_view_switches_with_available_width(self):
-        for width,height in [(700,900),(900,700),(1024,768)]:
+        for width,height in [(507,768),(700,900),(900,700),(1024,768)]:
             with self.subTest(width=width,height=height):
                 self.page.evaluate('async()=>{await navigateHome();await install();}')
                 self.page.set_viewport_size(dict(width=width,height=height))
@@ -269,7 +271,11 @@ class RunnerLayoutTest(unittest.TestCase):
                 m = self.measure('split ready')
                 c = m['child']['boxes']['#runner-canvas']
                 j = m['child']['boxes']['#runner-jump']
-                self.assertAlmostEqual(c['x']+c['width']/2, j['x']+j['width']/2, delta=1)
+                t = m['child']['boxes']['#runner-toggle']
+                if m['child']['width'] >= 700:
+                    self.assertLessEqual(t['right'] + 48, j['x'] + 1)
+                else:
+                    self.assertGreaterEqual(j['y'], t['bottom'] + 20 - 1)
                 self.assertGreaterEqual(j['y'], c['bottom'])
 
     def test_demo_preview_help_removed(self):

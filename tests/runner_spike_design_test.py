@@ -110,7 +110,7 @@ class RunnerSpikeDesignTest(unittest.TestCase):
             self.assertEqual(r['different'], 0)
             self.assertGreaterEqual(min(r['regions']), 252)
             self.assertGreater(r['red'], 20000)
-        self.assertTrue(data['src'].endswith('spike-rock.webp?v=1.7.53'))
+        self.assertTrue(data['src'].endswith(f'/runner/assets/spike-rock.webp?v={canvas.APP_ASSET_VERSION}'))
         (self.out / 'image-metrics.json').write_text(json.dumps(data['rows'], indent=2) + '\n')
 
     def scroll_to_game(self):

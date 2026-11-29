@@ -20,6 +20,8 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# 配信識別子は現行APP_VERSIONと照合し、版更新のたびに固定値を直さない。
+APP_ASSET_VERSION = re.search(r'const APP_VERSION = "v([\d.]+)";', (ROOT / 'index.html').read_text())[1]
 SHIBA_FRAMES = ('idle','run_1','run_2','run_3','run_4',
                 'jump_up','jump_top','jump_down','land')
 
@@ -1630,7 +1632,7 @@ class RunnerCanvasTest(unittest.TestCase):
                 before=self.snapshot(page)
                 self.assertEqual(len(before['rocks']),1)
                 rock=before['rocks'][0]
-                self.assertTrue(rock['src'].endswith('/runner/assets/spike-rock.webp?v=1.7.53'))
+                self.assertTrue(rock['src'].endswith(f'/runner/assets/spike-rock.webp?v={APP_ASSET_VERSION}'))
                 self.assertEqual((rock['naturalWidth'],rock['naturalHeight']),(640,466))
                 self.assertEqual((rock['width'],rock['height']),(80,58.25))
                 self.assertAlmostEqual(rock['width']/rock['height'],640/466,delta=.000001)
