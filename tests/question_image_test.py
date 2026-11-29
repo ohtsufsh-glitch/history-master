@@ -144,6 +144,16 @@ class QuestionImageTest(unittest.TestCase):
         }""",entry["id"])
         self.assertEqual(status["image"]["src"],SRC)
         self.assertFalse(status["oldHasImage"])
+        restored=self.page.evaluate("""async id=>{
+          const q=await readOne('questions',id),data=Object.fromEntries(BACKUP_STORES.map(n=>[n,[]]));
+          data.questions=[q];
+          data.coinMeta=[{id:COIN_MIGRATION_KEY,migratedAt:'2026-01-01T00:00:00.000Z',legacyClaims:0}];
+          pendingRestore=validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data});
+          await applyRestore();
+          return {image:(await readOne('questions',id))?.image,source:pendingRestore};
+        }""",entry["id"])
+        self.assertEqual(restored["image"]["src"],SRC)
+        self.assertIsNone(restored["source"])
 
     def test_local_encoder_outputs_valid_private_image_field(self):
         with tempfile.TemporaryDirectory() as folder:
