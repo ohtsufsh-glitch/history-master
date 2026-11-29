@@ -1,0 +1,105 @@
+"""Image-question compatibility and display. Only generated dummy pixels and synthetic records."""
+import base64
+import unittest
+import question_editor_test as editor
+
+PNG="iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAFElEQVR4nGP8/+kSAwwwMSABFA4AZvgCyav+4oQAAAAASUVORK5CYII="
+SRC="data:image/png;base64,"+PNG
+
+class QuestionImageTest(unittest.TestCase):
+    setUpClass=classmethod(editor.QuestionEditorTest.setUpClass.__func__)
+    tearDownClass=classmethod(editor.QuestionEditorTest.tearDownClass.__func__)
+    setUp=editor.QuestionEditorTest.setUp
+    tearDown=editor.QuestionEditorTest.tearDown
+    accept_dialog=editor.QuestionEditorTest.accept_dialog
+
+    def entry(self, identity="TEST-IMAGE-001", image=True, multiple=False):
+        q={"id":identity,"eraId":"E01","question":"架空の画像テスト問題",
+           "type":"multiple" if multiple else "single",
+           "options":[{"id":"A","text":"架空の甲"},{"id":"B","text":"架空の乙"},{"id":"C","text":"架空の丙"}],
+           "correctAnswers":["A","B"] if multiple else ["A"],
+           "explanation":"学習教材でない自作ダミー。","difficulty":"basic","tag":"culture"}
+        if image:q["image"]={"src":SRC,"alt":"淡い黄色のダミー画像","caption":"動作確認"}
+        return q
+
+    def test_legacy_single_multiple_and_reject_unsafe_images(self):
+        plain=self.page.evaluate("q=>validateImportObject({schemaVersion:1,questions:[q]})[0]",self.entry(image=False))
+        self.assertNotIn("image",plain)
+        for multiple in [False,True]:
+            data=self.page.evaluate("q=>validateImportObject({schemaVersion:1,questions:[q]})[0]",self.entry(multiple=multiple))
+            self.assertEqual(data["image"]["alt"],"淡い黄色のダミー画像")
+            self.assertEqual(len(data["answers"]),2 if multiple else 1)
+        for image in [None,{"src":"https://example.com/a.png","alt":"説明"},
+                      {"src":"data:image/svg+xml;base64,AAAA","alt":"説明"},
+                      {"src":SRC,"alt":""},{"src":SRC,"alt":"説明","caption":""},
+                      {"src":"data:image/png;base64,AAA","alt":"説明"}]:
+            q=self.entry();q["image"]=image
+            self.assertTrue(self.page.evaluate("q=>{try{validateImportObject({schemaVersion:1,questions:[q]});return false}catch{return true}}",q))
+
+    def test_new_import_zoom_close_no_image_and_failed_decode(self):
+        record=self.page.evaluate("""async entry=>{
+          const q=validateImportObject({schemaVersion:1,questions:[entry]})[0];
+          await saveNewQuestions([q]);await loadImportedQuestions();
+          currentQuestion=q;currentEra=q.era;selected=[];optionOrder=[0,1,2];
+          currentSession={key:'student:E01',phase:'question'};phase='question';quizReady=true;
+          renderQuestion();return await readOne('questions',q.id);
+        }""",self.entry())
+        self.assertEqual(record["image"]["src"],SRC)
+        self.page.locator("#question-image").wait_for(state="visible")
+        self.assertTrue(self.page.locator("#choices button").count()>=3)
+        for w,h in [(375,667),(390,844),(844,390),(820,1180),(1024,768),(507,768)]:
+            self.page.set_viewport_size(dict(width=w,height=h))
+            self.assertTrue(self.page.locator("#question-image-open").evaluate("(e)=>e.getBoundingClientRect().right<=innerWidth+1"))
+        self.page.locator("#question-image-open").click()
+        self.assertTrue(self.page.locator("#question-image-dialog").evaluate("e=>e.open"))
+        self.assertEqual(self.page.locator("#question-image-large").get_attribute("alt"),"淡い黄色のダミー画像")
+        self.page.locator("#question-image-close").click()
+        self.assertFalse(self.page.locator("#question-image-dialog").evaluate("e=>e.open"))
+        self.page.evaluate("""()=>{const q={...currentQuestion};delete q.image;currentQuestion=q;renderQuestion();}""")
+        self.assertFalse(self.page.locator("#question-image-area").is_visible())
+        broken="data:image/png;base64,"+base64.b64encode(base64.b64decode(PNG)[:20]).decode()
+        self.page.evaluate("""src=>{currentQuestion={...currentQuestion,image:{src,alt:'テスト画像'}};renderQuestion();}""",broken)
+        self.page.wait_for_function("!document.querySelector('#question-image-error').hidden")
+        self.assertEqual(self.page.locator("#choices button").count(),3)
+        self.page.locator("#choices button").first.click()
+        self.assertEqual(self.page.evaluate("selected"),[0])
+
+    def test_update_add_change_remove_progress_policy_and_roundtrip(self):
+        result=self.page.evaluate("""async entry=>{
+          const q=validateImportObject({schemaVersion:1,questions:[entry]})[0];
+          await saveNewQuestions([q]);await loadImportedQuestions();
+          const before=await readAll('progress');
+          const prepare=async (base,modify,reset=false)=>{
+            const a={...exportableQuestion(base),baseRevision:questionRevision(base),baseHash:await sha256Text(questionFingerprintSource(base))};
+            modify(a);
+            const entries=validateQuestionUpdateFile({questionUpdateFormat:QUESTION_UPDATE_FORMAT,formatVersion:1,schemaVersion:1,questions:[{...a,...(reset?{resetProgressOnImageChange:true}:{})}]});
+            const plan=await planQuestionUpdate(entries,await readAll('questions'));
+            if(plan.changes.length!==1)throw Error('missing change');
+            await writeQuestionUpdatePlan(plan);return {plan:plan.changes[0],saved:await readOne('questions',base.id)};
+          };
+          const added=await prepare(q,a=>{a.image={src:window.testSrc,alt:'追加した画像'};});
+          const changed=await prepare(added.saved,a=>{a.image={...a.image,caption:'説明を変更'};});
+          const removed=await prepare(changed.saved,a=>{delete a.image;});
+          const flagged=await prepare(removed.saved,a=>{a.image={src:window.testSrc,alt:'別の問題画像'};},true);
+          const after=await readAll('progress');
+          const backup=JSON.parse(JSON.stringify(await snapshotAllStores()));
+          const output=exportableQuestion(flagged.saved);
+          return {added:{semantic:added.plan.semanticChange,revision:added.saved.revision},
+            changed:{semantic:changed.plan.semanticChange,revision:changed.saved.revision},
+            removed:{semantic:removed.plan.semanticChange,hasImage:!!removed.saved.image},
+            flagged:{semantic:flagged.plan.semanticChange,revision:flagged.saved.revision},
+            progressSame:JSON.stringify(before)===JSON.stringify(after),
+            outputImage:output.image?.src===window.testSrc,backupImage:backup.questions.find(x=>x.id===entry.id).image?.src===window.testSrc};
+        }""".replace("window.testSrc","'"+SRC+"'"),self.entry(identity="TEST-IMAGE-002",image=False))
+        self.assertFalse(result["added"]["semantic"])
+        self.assertFalse(result["changed"]["semantic"])
+        self.assertFalse(result["removed"]["semantic"])
+        self.assertFalse(result["removed"]["hasImage"])
+        self.assertTrue(result["flagged"]["semantic"])
+        self.assertEqual(result["flagged"]["revision"],2)
+        self.assertTrue(result["progressSame"])
+        self.assertTrue(result["outputImage"])
+        self.assertTrue(result["backupImage"])
+
+
+del editor

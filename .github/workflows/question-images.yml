@@ -1,0 +1,36 @@
+name: Question image compatibility
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'question-images.js'
+      - 'tests/question_image_test.py'
+      - 'docs/QUESTION_IMAGE_SPEC_PROPOSAL.md'
+      - 'scripts/encode_question_image.py'
+      - '.github/workflows/question-images.yml'
+permissions:
+  contents: read
+jobs:
+  question-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Image and editor regression
+        env:
+          PYTHONPATH: tests
+        run: python -m unittest -v question_image_test question_editor_test
+      - name: Static and version checks
+        run: |
+          node --check question-images.js
+          python -c "import re,pathlib; s=pathlib.Path('index.html').read_text(); pathlib.Path('/tmp/history-parent.js').write_text(re.search(r'<script>([\s\S]*?)</script>',s)[1])"
+          node --check /tmp/history-parent.js
+          git diff --check HEAD^ HEAD
+          python scripts/check_app_version.py --base origin/main --head HEAD
