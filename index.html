@@ -2633,10 +2633,41 @@ async function exportQuestionMaster() {
       questions.push({...exportableQuestion(q),baseRevision:questionRevision(q),baseHash});
     }
     const now=new Date().toISOString();
-    const fileName=`history-questions-${era=== "all"?"all":era}-${now.slice(0,10)}.json`;
-    downloadPrivateJSON({questionUpdateFormat:QUESTION_UPDATE_FORMAT,formatVersion:QUESTION_UPDATE_VERSION,
-      schemaVersion:1,exportedAt:now,questions},fileName);
-    status.textContent=`${source.length}問の問題マスターJSONを書き出しました（${fileName}）。回答履歴は含まれません。iCloud Driveに保管し、GitHubでは公開しないでください。`;
+    const baseName=`history-questions-${era==="all"?"all":era}-${now.slice(0,10)}`;
+    const common={questionUpdateFormat:QUESTION_UPDATE_FORMAT,formatVersion:QUESTION_UPDATE_VERSION,
+      schemaVersion:1,exportedAt:now};
+    // data URI入りで8MiBを超える場合も、一括更新へ再投入できるサイズへ分割。
+    // Safariは自動で複数ファイルをダウンロードできないことがあるため、各部を明示操作で保存する。
+    const MAX_EXPORT_BYTES=8*1024*1024;
+    const chunks=[];let part=[],estimatedBytes=0;
+    const emptyBytes=new Blob([JSON.stringify({...common,questions:[]},null,2)+"\\n"]).size;
+    const encoder=new TextEncoder();
+    for(const entry of questions) {
+      const size=encoder.encode(JSON.stringify(entry,null,2)).byteLength+80;
+      if(emptyBytes+size>MAX_EXPORT_BYTES)throw new Error(`${entry.id}：1問の画像が書き出し上限を超えています。`);
+      if(part.length&&estimatedBytes+size>MAX_EXPORT_BYTES-512*1024) {
+        chunks.push(part);part=[];estimatedBytes=0;
+      }
+      part.push(entry);estimatedBytes+=size;
+    }
+    if(part.length)chunks.push(part);
+    const packs=chunks.map(questions=>({...common,questions}));
+    for(const pack of packs)if(new Blob([JSON.stringify(pack,null,2)+"\\n"]).size>MAX_EXPORT_BYTES)
+      throw new Error("分割後も8MiBを超える問題があります。画像を再圧縮してください。");
+    if(packs.length===1){
+      const filename=baseName+".json";
+      downloadPrivateJSON(packs[0],filename);
+      status.textContent=`${source.length}問の問題マスターJSONを書き出しました（${filename}）。回答履歴は含まれません。iCloud Driveに保管し、GitHubでは公開しないでください。`;
+    } else {
+      status.replaceChildren(document.createTextNode(`${source.length}問の画像入り問題マスターを${packs.length}ファイルに分割しました。下のボタンをひとつずつ押し、すべてのファイルをiCloud Driveへ保存してください。各ファイルは独立した更新専用JSONです。回答履歴は含まれません。`));
+      packs.forEach((pack,i)=>{
+        const button=document.createElement("button");
+        button.type="button";button.className="small-action";
+        button.textContent=`その${i+1}を保存（${pack.questions.length}問）`;
+        button.addEventListener("click",()=>downloadPrivateJSON(pack,`${baseName}-part${i+1}of${packs.length}.json`));
+        status.append(document.createTextNode(" "),button);
+      });
+    }
   } catch(e) {console.error(e);status.textContent="書き出し失敗："+e.message;}
   finally {updatingQuestions=false;$("question-export").disabled=false;}
 }
