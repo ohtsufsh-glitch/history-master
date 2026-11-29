@@ -2829,6 +2829,19 @@ async function applyQuestionUpdate() {
     if(!plan.changes.length) {invalidateQuestionUpdatePreview();return;}
     const warning=`${plan.changes.length}問を一括更新します。\n\n習得判定がリセットされる問題：${plan.resetCount}問\n習得判定を維持する問題：${plan.preserveCount}問\n\n過去の回答履歴は保持し、ほかの問題は変更しません。\n現在の完全バックアップを保存しましたか？`;
     if(!confirm(warning)) return;
+    // 画像の意味が変わったときに、リセット指定忘れで誤って「習得済み」にしないための再確認。
+    const imagePreserved=plan.changes.filter(c=>!c.semanticChange&&c.fields.some(f=>f.key==="image"));
+    if(imagePreserved.length){
+      const examples=imagePreserved.slice(0,5).map(c=>c.id).join("、");
+      const message=`画像を変更する${imagePreserved.length}問では、現在の習得判定を【維持】します。
+対象例：${examples}${imagePreserved.length>5?" ほか":""}
+
+画像によって正答・時代・資料の意味が変わる場合、これまでの習得を引き継いではいけません。
+その場合は「キャンセル」を押し、更新JSONの該当問題に resetProgressOnImageChange: true を設定してから、最新の問題マスターで更新し直してください。
+
+画像の違いで正答の意味が変わらず、現在の習得を維持してよいことを確認しましたか？`;
+      if(!confirm(message))return;
+    }
     await writeQuestionUpdatePlan(plan);
     await loadImportedQuestions();
     invalidateImportPreview();invalidateTagMapPreview();

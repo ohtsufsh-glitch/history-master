@@ -5,6 +5,7 @@ on:
       - 'index.html'
       - 'question-images.js'
       - 'tests/question_image_test.py'
+      - 'tests/question_image_capacity_test.py'
       - 'docs/QUESTION_IMAGE_SPEC_PROPOSAL.md'
       - 'scripts/encode_question_image.py'
       - '.github/workflows/question-images.yml'
@@ -26,7 +27,7 @@ jobs:
       - name: Image and editor regression
         env:
           PYTHONPATH: tests
-        run: python -m unittest -v question_image_test question_editor_test
+        run: python -m unittest -v question_image_test question_image_capacity_test question_editor_test
       - name: Static and version checks
         run: |
           node --check question-images.js
