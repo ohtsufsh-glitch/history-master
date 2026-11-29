@@ -11,17 +11,21 @@ from runner_extension_cases import INPUTS as VERTICAL_INPUTS
 BASE = json.loads((Path(__file__).parent/'fixtures/runner85-density-base.json').read_text())
 
 
-def traced_class_fixture(fixture):
-    """CIでテスト名が出る前の停止とクラス終了時の停止を区別する。"""
-    @classmethod
-    def traced(cls):
-        name = f'{cls.__name__}.{fixture.__name__}'
+def traced_fixture(fixture):
+    """CIでfixture内の停止とテスト本体内の停止を区別する。"""
+    def traced(target):
+        owner = target.__name__ if isinstance(target, type) else type(target).__name__
+        name = f'{owner}.{fixture.__name__}'
         started = time.monotonic()
         print(f'[runner-density] {name} begin', flush=True)
-        result = fixture(cls)
+        result = fixture(target)
         print(f'[runner-density] {name} end ({time.monotonic()-started:.3f}s)', flush=True)
         return result
     return traced
+
+
+def traced_class_fixture(fixture):
+    return classmethod(traced_fixture(fixture))
 
 
 INPUTS = {
@@ -456,8 +460,8 @@ class RunnerDensityCompatibilityTest(unittest.TestCase):
 class RunnerDensityFormalInputTest(unittest.TestCase):
     setUpClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
     tearDownClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
-    setUp = phase1.RunnerPhase1CompatibilityTest.setUp
-    tearDown = phase1.RunnerPhase1CompatibilityTest.tearDown
+    setUp = traced_fixture(phase1.RunnerPhase1CompatibilityTest.setUp)
+    tearDown = traced_fixture(phase1.RunnerPhase1CompatibilityTest.tearDown)
 
     def test_formal_buttons_all_six_and_representative_captures(self):
         import os
