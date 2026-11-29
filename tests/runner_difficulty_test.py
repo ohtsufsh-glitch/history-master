@@ -244,7 +244,8 @@ class RunnerDifficultyTest(unittest.TestCase):
               g.mode='running';g.lives=lives;g.distance=999;
               g.objects=[{id:'wall',type:'wall',x:186,width:40,height:180},
                 {id:'star',type:'star',x:186,height:0}];
-              m.updateRunner(g,1/hz);
+              // 低速キャラも残距離を走り切る時間を確保する。
+              m.updateRunner(g,Math.max(1/hz,(g.goalDistance-g.distance)/g.speed));
               goals.push({mode:g.mode,reason:g.reason,lives:g.lives,score:g.score});
             }
             results.push({id:c.characterId,hz,initial:c.initialLives,first,pauseStable,protectedLives,after,goals});
