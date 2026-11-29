@@ -51,7 +51,7 @@ class RunnerChoiceGroupsTest(unittest.TestCase):
             for w,h,scale in [(375,667,1),(390,844,1),(844,390,1),(820,1180,1),(1024,768,1),(320,768,1),(390,844,2)]:
                 self.page.set_viewport_size(dict(width=w,height=h))
                 self.page.evaluate('(s)=>document.documentElement.style.fontSize=(s*100)+"%"',scale)
-                self.page.locator('#runner-choices').screenshot(path=str(out/f'{state}-{w}x{h}-{scale*100}.png'))
+                self.page.locator('#runner-choices').screenshot(path=str(out/f'{state}-{w}x{h}-{scale*100}.png'), style='main > header { visibility:hidden !important; }')
 
 
 del RunnerResultsTest
