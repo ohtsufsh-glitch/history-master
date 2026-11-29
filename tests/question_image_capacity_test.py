@@ -74,7 +74,7 @@ class QuestionImageCapacityTest(unittest.TestCase):
             for(const button of buttons)button.click();
           } finally {readAll=priorRead;downloadPrivateJSON=priorDownload;}
           const total=exports.reduce((n,x)=>n+x.obj.questions.length,0);
-          const sizes=exports.map(x=>new Blob([JSON.stringify(x.obj,null,2)+'\n']).size);
+          const sizes=exports.map(x=>new Blob([JSON.stringify(x.obj,null,2)+'\\n']).size);
           const allValid=exports.every(x=>validateQuestionUpdateFile(JSON.parse(JSON.stringify(x.obj))).length===x.obj.questions.length);
           const input=structuredClone(exports[0].obj.questions.find(x=>x.id===records[0].id));
           input.image={...input.image,caption:'差分のある架空の更新'};
