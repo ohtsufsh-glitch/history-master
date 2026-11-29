@@ -68,6 +68,13 @@ class QuestionImageTest(unittest.TestCase):
         result=self.page.evaluate("""async entry=>{
           const q=validateImportObject({schemaVersion:1,questions:[entry]})[0];
           await saveNewQuestions([q]);await loadImportedQuestions();
+          // 実際の習得状態を保存し、画像変更後もレコードが維持されるか調べる。
+          const record={key:'student:'+q.id,profile:'student',questionId:q.id,revision:1,
+            attempts:2,streak:2,mastered:true,everWrong:false,lastAnsweredAt:'2026-01-01T00:00:00.000Z'};
+          await new Promise((resolve,reject)=>{
+            const tx=db.transaction('progress','readwrite');tx.objectStore('progress').put(record);
+            tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+          });
           const before=await readAll('progress');
           const prepare=async (base,modify,reset=false)=>{
             const a={...exportableQuestion(base),baseRevision:questionRevision(base),baseHash:await sha256Text(questionFingerprintSource(base))};
@@ -89,6 +96,8 @@ class QuestionImageTest(unittest.TestCase):
             removed:{semantic:removed.plan.semanticChange,hasImage:!!removed.saved.image},
             flagged:{semantic:flagged.plan.semanticChange,revision:flagged.saved.revision},
             progressSame:JSON.stringify(before)===JSON.stringify(after),
+            savedProgress:after.find(p=>p.questionId===entry.id),
+            oldProgressIsActive:!!activeProgress(flagged.saved,after.find(p=>p.questionId===entry.id)),
             outputImage:output.image?.src===window.testSrc,backupImage:backup.questions.find(x=>x.id===entry.id).image?.src===window.testSrc};
         }""".replace("window.testSrc","'"+SRC+"'"),self.entry(identity="TEST-IMAGE-002",image=False))
         self.assertFalse(result["added"]["semantic"])
@@ -98,8 +107,35 @@ class QuestionImageTest(unittest.TestCase):
         self.assertTrue(result["flagged"]["semantic"])
         self.assertEqual(result["flagged"]["revision"],2)
         self.assertTrue(result["progressSame"])
+        self.assertEqual(result["savedProgress"]["streak"],2)
+        self.assertFalse(result["oldProgressIsActive"])
         self.assertTrue(result["outputImage"])
         self.assertTrue(result["backupImage"])
 
+
+    def test_file_input_import_and_backups_validate_image_and_old_format(self):
+        import json
+        entry=self.entry(identity="TEST-IMAGE-FILE")
+        raw=json.dumps({"schemaVersion":1,"questions":[entry]},ensure_ascii=False).encode("utf-8")
+        self.page.locator("#toggle-import").click()
+        self.page.locator("#import-file").set_input_files({
+            "name":"synthetic-image.json","mimeType":"application/json","buffer":raw})
+        self.page.wait_for_function("pendingImport!==null")
+        self.assertEqual(len(self.page.evaluate("pendingImport")),1)
+        self.page.locator("#import-apply").click()
+        self.page.wait_for_function("pendingImport===null")
+        got=self.page.evaluate("id=>readOne('questions',id)",entry["id"])
+        self.assertEqual(got["image"]["src"],SRC)
+        status=self.page.evaluate("""async id=>{
+          const q=await readOne('questions',id),data=Object.fromEntries(BACKUP_STORES.map(s=>[s,[]]));
+          data.questions=[q];
+          const current=validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data});
+          const legacy=Object.fromEntries(BACKUP_STORES.map(s=>[s,[]]));
+          const old={...q};delete old.image;legacy.questions=[old];
+          const previous=validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:9,data:legacy});
+          return {image:current.questions[0].image,oldHasImage:!!previous.questions[0].image};
+        }""",entry["id"])
+        self.assertEqual(status["image"]["src"],SRC)
+        self.assertFalse(status["oldHasImage"])
 
 del editor
