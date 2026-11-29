@@ -1,6 +1,7 @@
 """Issue #85 density: latest courses, single-jump routes and paid-play compatibility."""
 import json
 from pathlib import Path
+import time
 import unittest
 
 import runner_canvas_test as canvas
@@ -8,6 +9,21 @@ import runner_phase1_test as phase1
 from runner_extension_cases import INPUTS as VERTICAL_INPUTS
 
 BASE = json.loads((Path(__file__).parent/'fixtures/runner85-density-base.json').read_text())
+
+
+def traced_class_fixture(fixture):
+    """CIでテスト名が出る前の停止とクラス終了時の停止を区別する。"""
+    @classmethod
+    def traced(cls):
+        name = f'{cls.__name__}.{fixture.__name__}'
+        started = time.monotonic()
+        print(f'[runner-density] {name} begin', flush=True)
+        result = fixture(cls)
+        print(f'[runner-density] {name} end ({time.monotonic()-started:.3f}s)', flush=True)
+        return result
+    return traced
+
+
 INPUTS = {
     "S01": [
         3.55,
@@ -158,8 +174,8 @@ TRIAL = """(stage,inputs,hz=60)=>{
 }"""
 
 class RunnerDensityPhysicsTest(unittest.TestCase):
-    setUpClass = classmethod(canvas.RunnerCanvasTest.setUpClass.__func__)
-    tearDownClass = classmethod(canvas.RunnerCanvasTest.tearDownClass.__func__)
+    setUpClass = traced_class_fixture(canvas.RunnerCanvasTest.setUpClass.__func__)
+    tearDownClass = traced_class_fixture(canvas.RunnerCanvasTest.tearDownClass.__func__)
     model_runner = canvas.RunnerCanvasTest.model_runner
     manual_runner = canvas.RunnerCanvasTest.manual_runner
     open_runner = canvas.RunnerCanvasTest.open_runner
@@ -329,8 +345,8 @@ class RunnerDensityPhysicsTest(unittest.TestCase):
 
 
 class RunnerDensityCompatibilityTest(unittest.TestCase):
-    setUpClass = classmethod(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
-    tearDownClass = classmethod(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
+    setUpClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
+    tearDownClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
     # Historical purchased records must continue on the density versions.
     def setUp(self):
         phase1.RunnerPhase1CompatibilityTest.setUp(self)
@@ -438,8 +454,8 @@ class RunnerDensityCompatibilityTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate(probe),saved)
 
 class RunnerDensityFormalInputTest(unittest.TestCase):
-    setUpClass = classmethod(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
-    tearDownClass = classmethod(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
+    setUpClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
+    tearDownClass = traced_class_fixture(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
     setUp = phase1.RunnerPhase1CompatibilityTest.setUp
     tearDown = phase1.RunnerPhase1CompatibilityTest.tearDown
 
