@@ -134,9 +134,11 @@ class QuestionImageTest(unittest.TestCase):
         status=self.page.evaluate("""async id=>{
           const q=await readOne('questions',id),data=Object.fromEntries(BACKUP_STORES.map(s=>[s,[]]));
           data.questions=[q];
+          data.coinMeta=[{id:COIN_MIGRATION_KEY,migratedAt:'2026-01-01T00:00:00.000Z',legacyClaims:0}];
           const current=validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data});
           const legacy=Object.fromEntries(BACKUP_STORES.map(s=>[s,[]]));
           const old={...q};delete old.image;legacy.questions=[old];
+          legacy.coinMeta=[{id:COIN_MIGRATION_KEY,migratedAt:'2026-01-01T00:00:00.000Z',legacyClaims:0}];
           const previous=validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:9,data:legacy});
           return {image:current.questions[0].image,oldHasImage:!!previous.questions[0].image};
         }""",entry["id"])
