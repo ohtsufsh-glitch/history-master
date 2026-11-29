@@ -2640,7 +2640,7 @@ async function exportQuestionMaster() {
     // Safariは自動で複数ファイルをダウンロードできないことがあるため、各部を明示操作で保存する。
     const MAX_EXPORT_BYTES=8*1024*1024;
     const chunks=[];let part=[],estimatedBytes=0;
-    const emptyBytes=new Blob([JSON.stringify({...common,questions:[]},null,2)+"\\n"]).size;
+    const emptyBytes=new Blob([JSON.stringify({...common,questions:[]},null,2)+"\n"]).size;
     const encoder=new TextEncoder();
     for(const entry of questions) {
       const size=encoder.encode(JSON.stringify(entry,null,2)).byteLength+80;
@@ -2652,7 +2652,7 @@ async function exportQuestionMaster() {
     }
     if(part.length)chunks.push(part);
     const packs=chunks.map(questions=>({...common,questions}));
-    for(const pack of packs)if(new Blob([JSON.stringify(pack,null,2)+"\\n"]).size>MAX_EXPORT_BYTES)
+    for(const pack of packs)if(new Blob([JSON.stringify(pack,null,2)+"\n"]).size>MAX_EXPORT_BYTES)
       throw new Error("分割後も8MiBを超える問題があります。画像を再圧縮してください。");
     if(packs.length===1){
       const filename=baseName+".json";
