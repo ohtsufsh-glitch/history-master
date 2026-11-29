@@ -467,6 +467,7 @@ class RunnerDensityFormalInputTest(unittest.TestCase):
         import os
         self.context.add_init_script(canvas.MANUAL_FRAMES)
         for id,inputs in LATEST_INPUTS.items():
+            print(f'[runner-density] formal route {id} begin', flush=True)
             width,height=(390,844) if id in ('S01','S03','S05') else (1024,768)
             self.page.set_viewport_size(dict(width=width,height=height))
             self.page.evaluate("async()=>{await navigate('home','student');await installPhase();}")
@@ -481,7 +482,10 @@ class RunnerDensityFormalInputTest(unittest.TestCase):
             for i,t in enumerate(inputs):
                 self.page.evaluate("""async t=>{
                   const c=formalRunner.session;
-                  while(c.view.state.elapsed<t-1e-9)await formalRunner.bridge.advance(Math.min(1/60,t-c.view.state.elapsed));
+                  while(c.view.state.elapsed<t-1e-9){
+                    if(c.view.state.mode!=='running')throw Error('formal route stopped before input '+t+' '+JSON.stringify(c.view.state));
+                    await formalRunner.bridge.advance(Math.min(1/60,t-c.view.state.elapsed));
+                  }
                 }""",t)
                 frame.locator('#runner-jump').dispatch_event('pointerdown',dict(pointerType='touch',isPrimary=True,button=0))
                 self.assertIsNone(self.page.evaluate('formalRunner.session.view.state.supportId'))
@@ -499,3 +503,4 @@ class RunnerDensityFormalInputTest(unittest.TestCase):
             self.assertEqual(frame.locator('#runner-result-title').inner_text(),'クリア！')
             self.assertEqual(self.page.evaluate("[formalRunner.session.view.savedPlay.score,formalRunner.session.view.savedPlay.result.livesRemaining]"),[100,2])
             self.assertEqual(self.page.evaluate("async()=>(await readAll('coinSpends')).filter(s=>s.id===formalRunner.session.view.savedPlay.id).map(s=>s.amount)"),[30])
+            print(f'[runner-density] formal route {id} end', flush=True)
