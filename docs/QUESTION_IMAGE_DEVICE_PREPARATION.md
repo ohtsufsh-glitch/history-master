@@ -1,25 +1,30 @@
 # PR #150 実機検証準備（提案・未実施）
 
-2026-11-30確認。main `2a243721cafccf2edd9b2e888caab9751c506671`、実装HEAD `0bc491913bc933481a8a1e4b455c6b92454e0f59`、候補v1.7.62。PRはdraft/open。GitHub APIで同HEADのQuestion image compatibility（run 46321080154）、App version（46321080125）、Runner iframe layout（46321080168）がcompleted/success。17件は既存CI実績。関連Issue #54（版管理）、#74（選択的検証）、#49/#15（Safari画像操作）を参照。画像付き問題専用Issueは検索で特定できず、仕様の根拠はPR本文と画像仕様変更案。Issueは更新・クローズしない。
+2026-11-30 HTTPS対応修正時の開始HEAD `0294879bf994569019ae16bdc6b2f0b40fa8456a`。main `2a243721cafccf2edd9b2e888caab9751c506671`、実装HEAD `0bc491913bc933481a8a1e4b455c6b92454e0f59`、候補v1.7.62。PRはdraft/open。GitHub APIで同HEADのQuestion image compatibility（run 46321080154）、App version（46321080125）、Runner iframe layout（46321080168）がcompleted/success。17件は既存CI実績。関連Issue #54（版管理）、#74（選択的検証）、#49/#15（Safari画像操作）を参照。画像付き問題専用Issueは検索で特定できず、仕様の根拠はPR本文と画像仕様変更案。Issueは更新・クローズしない。
 
-## 推奨環境
+## 必須条件と推奨環境
+
+**本番サイトとは別オリジンの、証明書が正常に信頼されたHTTPSが必須。** 現行 `index.html` は `crypto.subtle.digest()`（問題ハッシュ等）と `crypto.randomUUID()`（回答イベント等）を使用する。LAN IPのHTTPはSecure Contextにならず、一部機能が動かないため正式な実機検証には使わない。PC自身のlocalhostで動いてもiPhone/iPadのLANアクセスで動く根拠にはならない。証明書警告を無視して進む方法も採用しない。
 
 | 方法 | 分離・公開範囲 | 判断 |
 |---|---|---|
-| 手元PCから家庭内LAN配信 | 本番HTTPSと異なるHTTPホスト/ポートのorigin。LAN内端末から閲覧可能 | 第一推奨。無料、外部アップロード不要。信頼できる家庭内LANで合成データのみ |
-| 既存Codespacesのポート転送 | github.ioとは別origin。private転送の認証を両端末で要確認 | 既存環境があれば候補。利用枠/課金、認証制約を確認。publicへ変更しない |
-| 別ホストのGitHub Pages | 別リポジトリでも同じ owner.github.io 配下なら同origin | 別アカウント/別ドメイン等が必要。公開・権限変更を伴うので今回実施しない |
+| 手元PCの自己管理CAによるLAN内HTTPS | 本番と別host/portのorigin。信頼できるLAN内のみ | 第一候補。下記の証明書・端末信頼設定と開始前チェックが必要 |
+| 既存private CodespacesのHTTPSポート転送 | github.ioと別origin。GitHub認証付き | 代替。既存の利用枠内で、両端末の認証と開始前チェックを確認。publicへ変更しない |
+| LAN内HTTP | 本番とは別originだがSecure Contextでない | 正式検証には不採用 |
+| 別リポジトリのGitHub Pages | 同じ owner.github.io 配下は同origin | パス変更では分離不可。別hostでの公開・権限変更は今回実施しない |
 | 同じPagesの /preview/ や ?test=1 | path/queryはoriginに含まれずDBを共有 | 不採用。testプロフィールも問題マスターの隔離にはならない |
-| Actions artifact / GitHubのHTML閲覧 | ダウンロード素材の提供は可能。artifactはSafari向け実行サイトではない | URL配信の代わりにならない。file://も動作保証しない |
+| Actions artifact / file:// | Safari用HTTPSサイトではない | 実機検証URLの代わりにしない |
 
-originはscheme＋host＋port。DB名を変更せず別originで隔離する。Safariプライベートブラウズは一時データ消失等があるため主検証環境にしない。
+originはscheme＋host＋port。DB名を変えず別originで隔離する。Safariプライベートブラウズは一時データ消失等があるため主検証にしない。
 
-このクラウド環境とユーザー端末は同一LANではない。外向け配信やprivate転送の到達性は未確認で、継続利用できる実機用URLは発行していない。以下を手元PCで実施する。外部契約・公開・権限変更は不要。
+このクラウド環境とユーザー端末は同一LANではない。実機用URLは未発行。以下はユーザーの手元で行う準備手順であり、こちらで端末への証明書導入・信頼設定は行っていない。
 
-## 手元PCの具体的手順
+## 手元PCで自己管理証明書を使うHTTPS手順
 
-1. 本番Safariで問題620問、student/testの理解度・回答履歴等を控え、完全バックアップを非公開のファイル保存先へ保存。端末ごとに行う。バックアップをGitHub・この配信フォルダへ置かない。以降、本番は検証操作に使わない。
-2. 手元PCの新しい作業フォルダで取得する（既存の未保存作業を避ける）。
+macOS/Linuxのシェル、Python 3、OpenSSL 1.1.1以降（`-addext`対応）が前提。`python3 --version`、`openssl version` で確認する。Windowsでは同等の環境が必要。証明書はこの検証専用に自分で作る。**第三者から渡された不明なルート証明書は絶対に信頼しない。** CAの信頼は強い権限なので、管理端末の制限がある場合は回避せずCodespaces案を使う。
+
+1. 本番Safariで問題620問、student/testの理解度・回答履歴等を控え、完全バックアップを非公開の保存先へ保存。端末ごとに行う。バックアップをGitHub・配信フォルダ・Codespaceへ置かない。以降、本番は検証操作に使わない。
+2. 手元PCの新しいフォルダで取得し、HEADをPR最新値と照合。候補版v1.7.62を確認する。
 
 ```sh
 git clone --branch feat/question-images-v1-7-62 --single-branch https://github.com/ohtsufsh-glitch/history-master.git history-master-device
@@ -27,23 +32,125 @@ cd history-master-device
 git rev-parse HEAD
 ```
 
-3. HEADをPR最新値と照合。候補v1.7.62を確認。PCのプライベートIPv4（例192.168.1.20）をOSのネットワーク設定で調べる。公開ネットワーク・ルータのポート開放・トンネルは使わない。
-4. リポジトリ全体（.git等）を配信せず、公開済みアプリファイルだけ一時フォルダへコピーする。以下はmacOS/Linux例。出力先を独立させ非公開ファイルは追加しない。
+3. PCのプライベートIPv4をOSのネットワーク設定で調べる。以下の `192.168.1.20` は実際の値に置換。同じシェルで順に実行する。PCのIPが変わると証明書SANも合わなくなるため、検証中は固定する。公開ネットワーク、ルータのポート開放は使わない。
 
 ```sh
-PREVIEW_DIR=$(mktemp -d)
+export PREVIEW_IP=192.168.1.20
+export PREVIEW_DIR=$(mktemp -d)
+export TLS_DIR=$(mktemp -d)
+chmod 700 "$TLS_DIR"
 cp index.html question-images.js "$PREVIEW_DIR/"
 cp -R assets runner "$PREVIEW_DIR/"
-python3 -m http.server 8762 --bind 192.168.1.20 --directory "$PREVIEW_DIR"
 ```
 
-IPは実際のPCの値に置換。信頼できるLANからの受信だけ許可。PCを起動・サーバー実行のままにする。
-5. 同じWi-FiのiPhone/iPad Safari通常タブで `http://192.168.1.20:8762/` を開く。端末のlocalhostはPCではない。届かなければゲストWi-Fiの端末隔離、VPN、PCファイアウォールを確認。外部公開で回避しない。
-6. URLと版を確認。問題620問や実学習履歴が見える場合は操作を止める（初期サンプルの存在は正常）。合成問題だけを端末の「ファイル」から新規取り込み。非公開JSON/バックアップは配信ディレクトリへ置かない。
-7. [既存13ステップ](QUESTION_IMAGE_CAPACITY_REVIEW.md)をこのorigin上で実行。本番DBの復元/初期化はしない。再起動でも同じIP/ポートを使う。IP変更時は別originになる。
-8. 終了時Ctrl-Cでサーバー停止。一時配信フォルダだけ削除。Safariの全Webサイトデータ削除は本番も消すため禁止。検証データを消すなら設定の対象ホストを十分確認する。本番で620問・控えた履歴等が変わっていないことを照合する。
+4. 一時ディレクトリに検証専用CAとIP用サーバー証明書を作る（秘密鍵・証明書はリポジトリや配信ディレクトリに置かない）。CAは14日、サーバーは7日の短期有効。PC/端末の日時も正しく設定する。
 
-HTTP LANでのIndexedDB利用可否とSafari挙動は実機で確認。PWA/Service Worker未実装で、オフライン起動は保証しない。非公開620問の互換性確認が必要なら別の非公開ローカル環境へバックアップのコピーを復元する別工程とし、まず合成データの試験を完了する。
+```sh
+(umask 077
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 14 \
+  -keyout "$TLS_DIR/ca.key" -out "$TLS_DIR/ca.pem" \
+  -subj '/CN=History Master Device Test CA' \
+  -addext 'basicConstraints=critical,CA:TRUE' \
+  -addext 'keyUsage=critical,keyCertSign,cRLSign'
+openssl req -new -newkey rsa:2048 -nodes -sha256 \
+  -keyout "$TLS_DIR/server.key" -out "$TLS_DIR/server.csr" \
+  -subj '/CN=History Master Device Test'
+cat > "$TLS_DIR/server.ext" <<EOF
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=IP:$PREVIEW_IP
+EOF
+openssl x509 -req -in "$TLS_DIR/server.csr" \
+  -CA "$TLS_DIR/ca.pem" -CAkey "$TLS_DIR/ca.key" -CAcreateserial \
+  -out "$TLS_DIR/server.pem" -days 7 -sha256 -extfile "$TLS_DIR/server.ext"
+openssl x509 -in "$TLS_DIR/ca.pem" -outform DER -out "$TLS_DIR/history-device-ca.cer"
+)
+openssl verify -CAfile "$TLS_DIR/ca.pem" "$TLS_DIR/server.pem"
+openssl x509 -in "$TLS_DIR/ca.pem" -noout -fingerprint -sha256
+```
+
+`server.pem: OK`を確認し、CAのSHA-256指紋を手元に控える。秘密鍵 `ca.key` / `server.key` はPCから出さない。PCのシステム全体にCAを信頼登録する必要はない。
+
+5. **公開証明書 `history-device-ca.cer` だけ**を自分のAirDropや管理下のUSB/ファイル転送でiPhoneとiPadへ渡す。メール・公開URL・GitHubで配布しない。端末で証明書プロファイルを開き、「設定 → 一般 → VPNとデバイス管理」（OSにより「プロファイルがダウンロード済み」）からインストールする。名称・発行者・詳細のSHA-256指紋をPCの値と照合し、不一致なら中止。その後「設定 → 一般 → 情報 → 証明書信頼設定」で **History Master Device Test CAだけ**の完全な信頼を有効にする。両端末で実施。証明書の信頼確認ができない場合は先へ進まない。
+
+6. アプリを開く前の機能確認ページを配信専用フォルダに作る。これは保存データを操作しない。ゲームコードには追加しない。
+
+```sh
+cat > "$PREVIEW_DIR/secure-context-check.html" <<'HTML'
+<!doctype html><meta charset="utf-8"><title>実機検証 開始前確認</title>
+<h1>実機検証 開始前確認</h1><pre id="result">確認中…</pre>
+<script>
+(async () => {
+  const r = { origin: location.origin, https: location.protocol === 'https:',
+    isSecureContext: window.isSecureContext,
+    subtle: typeof window.crypto?.subtle?.digest === 'function',
+    randomUUID: typeof window.crypto?.randomUUID === 'function' };
+  try {
+    if (!r.https || !r.isSecureContext || !r.subtle || !r.randomUUID)
+      throw new Error('HTTPS / Secure Context / crypto APIの条件を満たしていません');
+    r.digestBytes = (await crypto.subtle.digest('SHA-256', new TextEncoder().encode('device-check'))).byteLength;
+    r.uuidOK = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(crypto.randomUUID());
+    r.pass = r.digestBytes === 32 && r.uuidOK;
+  } catch (e) { r.pass = false; r.error = String(e); }
+  document.getElementById('result').textContent = JSON.stringify(r, null, 2);
+})();
+</script>
+HTML
+```
+
+7. HTTPSサーバーを起動（Pythonの簡易HTTPサーバーをTLSでラップ）。公開アプリファイルだけを配信し、`.git`、証明書、鍵、非公開JSONは配信しない。LAN内の受信だけをPCファイアウォールで許可する。
+
+```sh
+python3 - <<'PYHTTPS'
+import os, ssl
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+handler = partial(SimpleHTTPRequestHandler, directory=os.environ['PREVIEW_DIR'])
+server = ThreadingHTTPServer((os.environ['PREVIEW_IP'], 8762), handler)
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.minimum_version = ssl.TLSVersion.TLSv1_2
+base = Path(os.environ['TLS_DIR'])
+tls.load_cert_chain(str(base / 'server.pem'), str(base / 'server.key'))
+server.socket = tls.wrap_socket(server.socket, server_side=True)
+print(f"https://{os.environ['PREVIEW_IP']}:8762/secure-context-check.html", flush=True)
+try:
+    server.serve_forever()
+except KeyboardInterrupt:
+    pass
+finally:
+    server.server_close()
+PYHTTPS
+```
+
+8. 同じWi-FiのiPhone/iPad Safari通常タブで `https://192.168.1.20:8762/secure-context-check.html`（IP置換）を開く。証明書警告が出たら停止し、SANのIP・期限・指紋・信頼設定を修正する。警告の迂回、HTTPへの切替は不可。接続できなければゲストWi-Fiの端末隔離、VPN、PCファイアウォールを確認する。端末のlocalhostはPCではない。
+9. **両端末で** `https` / `isSecureContext` / `subtle` / `randomUUID` / `uuidOK` / `pass` がすべてtrue、`digestBytes` が32であること、表示originが本番と異なることを確認。日時・機種・OS・HEAD・検証originと結果を記録する。ひとつでも失敗なら取り込み・更新・回答を始めない。
+10. 同じoriginの `/` を開き版を確認。620問や実学習履歴が見えたら停止（初期サンプルは正常）。合成問題だけを端末の「ファイル」から取り込む。[既存13ステップ](QUESTION_IMAGE_CAPACITY_REVIEW.md)はこのHTTPS originで実施し、本番DBを復元/初期化しない。再開時も同じIP/ポートを使い開始前チェックを再実施する。
+
+### 検証後の停止・証明書削除
+
+- Ctrl-Cでサーバー停止。検証用URLを閉じる。
+- iPhone/iPadそれぞれで「一般 → 情報 → 証明書信頼設定」の該当CAの完全な信頼をオフにし、「一般 → VPNとデバイス管理」から **今回のCAプロファイルだけ**を削除する。信頼設定/プロファイルから消えたことを確認。管理プロファイル等を一括削除しない。転送した `.cer` ファイルも「ファイル」等から削除する。
+- PCの `$TLS_DIR`（CA/サーバー秘密鍵・証明書等）と `$PREVIEW_DIR`（一時配信物）をパスを目視確認してから削除する。PCの信頼ストアには登録していないが、別途登録した場合は今回のCAだけ削除する。次回は新しいCAを作る。
+- Safariの全Webサイトデータ削除は禁止。本番も消えるため、検証データの消去は対象ホストを十分確認する。本番で620問・控えた履歴等が変わっていないことを照合する。非公開バックアップは削除対象に含めない。
+
+## 代替：既存private CodespacesのHTTPS転送
+
+既存Codespaceと利用可能枠がある場合のみ。新規契約・公開設定変更はしない。残り枠や料金を確認し、枠不足なら実行を止める。転送URLの秘密性だけに頼らず、ポートの可視性を必ず **Private** にする。
+
+1. Codespaceで対象ブランチと最新HEADを確認する。上記手順3の公開アプリだけの一時配信コピー、および手順6の開始前確認HTMLを作る。CA・端末の証明書設定は不要。非公開教材/JSON/バックアップ/履歴はCodespaceへアップロードしない。
+2. Codespace内で次を起動する。バックエンドはHTTPだが、Safariからの入口はGitHub管理の信頼されたHTTPSとなる。
+
+```sh
+python3 -m http.server 8762 --bind 0.0.0.0 --directory "$PREVIEW_DIR"
+```
+
+3. VS Codeの「Ports」で8762を転送し、VisibilityがPrivate、転送プロトコルがHTTP（上記バックエンドに対応）であることを確認。**Safariで開くURLはPortsからコピーした `https://…-8762.app.github.dev/`** とする。publicや組織全体への公開に変更しない。
+4. iPhone/iPadでそれぞれアクセス権を持つGitHubアカウントにログインし、転送URLの `/secure-context-check.html` を開く。上記手順9の全条件と本番とのorigin分離を確認。認証ループ/アクセス拒否が続く場合はpublic化で回避せず、手元HTTPS案へ戻る。
+5. 同じ転送originの `/` で版・合成データを確認し既存13ステップを実行。Codespaceを作り直すとURL/originも変わり得る。終了後サーバー停止、転送を解除、Codespaceを停止し、一時配信物を削除。検証データを持ち帰る場合も非公開保存先だけを使う。
+
+両方式とも実機Safariの動作は未検証。PWA/Service Worker未実装でオフライン起動は保証しない。実620問の互換性確認が必要なら別の非公開ローカル環境へバックアップのコピーを復元する別工程とし、まず合成データの試験を完了する。
 
 ## 128KiB画質試験（試験方法、結果は未取得）
 
