@@ -201,7 +201,11 @@ class QuestionImageTest(unittest.TestCase):
               currentQuestion={...currentQuestion};delete currentQuestion.image;renderQuestion();late();
             }""")
             self.assertFalse(self.page.locator('#check').is_disabled())
-
+            self.page.evaluate("restoreQuiz(currentEra)")
+            self.page.wait_for_function('questionImageReady()')
+            self.page.evaluate("()=>{selected=[...currentQuestion.answers];updateChoices();}")
+            self.page.evaluate('grade()')
+            self.page.wait_for_function("phase==='result'")
 
     def test_same_id_image_metadata_is_warned_without_overwrite(self):
         entry=self.entry()
