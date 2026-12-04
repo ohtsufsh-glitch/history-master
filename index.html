@@ -92,6 +92,18 @@
     .testtag { background: #fef0d8; color: #7d5209; }
     /* 長文・会話文：JSONの改行を維持しつつ、狭い画面でも文字がはみ出さない */
     .question { font-size: 1.15rem; font-weight: 700; line-height: 1.8; margin: 14px 0 18px; white-space: pre-wrap; overflow-wrap:anywhere; line-break:strict; }
+    /* 画像枠高は固定し、読み込みによる画面の移動を防ぐ。 */
+    .question-image-area { margin:0 0 12px; min-width:0; }
+    .question-image-open { display:block; width:100%; min-height:44px; padding:8px; border:1px solid #c8dbe6; border-radius:12px; background:#f7fafc; color:#275a79; font:inherit; cursor:zoom-in; }
+    .question-image-open img { display:block; width:100%; height:clamp(90px,25dvh,260px); object-fit:contain; }
+    .question-image-hint { display:block; padding-top:5px; font-size:.8rem; font-weight:700; }
+    .question-image-caption { margin:7px 0 0; font-size:.87rem; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .question-image-error { font-size:.9rem; line-height:1.6; color:#8a4426; }
+    .question-image-dialog { width:min(96vw,900px); max-height:calc(100dvh - 24px); overflow:auto; padding:12px; border:1px solid #b7cdd9; border-radius:16px; background:white; color:#243140; overscroll-behavior:contain; }
+    .question-image-dialog::backdrop { background:rgba(10,19,34,.75); }
+    .question-image-dialog img { display:block; width:100%; max-height:70dvh; object-fit:contain; }
+    .question-image-close { display:block; margin:0 0 10px auto; min-height:48px; padding:10px 16px; border-radius:10px; border:1px solid #8aa1b3; background:white; font:inherit; font-weight:700; }
+    @media(max-height:450px) { .question-image-open img { height:clamp(64px,20dvh,110px); } .question-image-dialog img { max-height:55dvh; } }
     .question.long-reading { font-size: 1.05rem; font-weight: 500; line-height: 1.95; padding: 16px; border-radius: 14px; border: 1px solid #d6e5ef; background: #f7fafc; margin-top: 16px; }
     .choice .choice-text { flex:1; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; line-break:strict; line-height:1.7; font-size:1rem; }
     .result p { white-space:pre-wrap; overflow-wrap:anywhere; line-break:strict; line-height:1.8; }
@@ -654,8 +666,8 @@
     .runner-retire-actions button { flex:1 1 10rem; min-height:48px; overflow-wrap:anywhere; }
     #runner-retire-confirm { color:#8b2438; border:2px solid #a94b5a; background:#fff; }
   </style>
-  <link rel="stylesheet" href="./runner/balance.css?v=1.7.61">
-  <link rel="stylesheet" href="./runner/selection.css?v=1.7.61">
+  <link rel="stylesheet" href="./runner/balance.css?v=1.7.63">
+  <link rel="stylesheet" href="./runner/selection.css?v=1.7.63">
 </head>
 <body>
 <!-- 立体的な金貨イラスト：ホーム・正解時に共用 -->
@@ -977,6 +989,15 @@
       <button id="restart-study" class="small-action hidden" type="button">このセットをやり直す</button>
       <p id="question-kind" class="muted small"></p>
       <p id="question-text" class="question"></p>
+      <figure id="question-image-area" class="question-image-area hidden">
+        <button id="question-image-open" class="question-image-open" type="button" aria-label="問題画像を拡大表示する">
+          <img id="question-image" alt="" decoding="async">
+          <span class="question-image-hint">🔍 タップして拡大</span>
+        </button>
+        <figcaption id="question-image-caption" class="question-image-caption" hidden></figcaption>
+        <button id="question-image-retry" type="button" hidden>画像をもう一度読み込む</button>
+        <p id="question-image-error" class="question-image-error" role="status" hidden></p>
+      </figure>
       <div id="choices"></div>
       <button id="check" class="primary" type="button" disabled>答え合わせ</button>
       <div id="result" class="result hidden" aria-live="polite"></div>
@@ -1001,6 +1022,13 @@
     <button id="finish-home" class="primary" type="button">ホームへ戻る</button>
   </section>
 </main>
+<dialog id="question-image-dialog" class="question-image-dialog" aria-labelledby="question-image-dialog-title">
+  <button id="question-image-close" class="question-image-close" type="button">✕ 画像を閉じる</button>
+  <h2 id="question-image-dialog-title">問題の画像</h2>
+  <img id="question-image-large" alt="" decoding="async">
+  <p id="question-image-large-caption" class="question-image-caption" hidden></p>
+  <p id="question-image-large-error" class="question-image-error" role="status" hidden>画像を読み込めませんでした。閉じて回答してください。</p>
+</dialog>
 <dialog id="card-detail-dialog" class="card-detail-dialog" aria-labelledby="card-detail-title">
   <button id="card-detail-close" class="card-detail-close" type="button">✕ 閉じる</button>
   <div id="card-detail-art-host"></div>
@@ -1027,10 +1055,11 @@
     <div class="manager-actions"><button id="feedback-save" class="primary" type="submit">保存する</button><button id="feedback-cancel" type="button">キャンセル</button></div>
   </form>
 </dialog>
+<script src="./question-images.js?v=1.7.63"></script>
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.61";
+const APP_VERSION = "v1.7.63";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -2322,7 +2351,7 @@ function validateImportObject(obj) {
   return obj.questions.map((entry, index) => {
     const prefix = `${index + 1}問目：`;
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(prefix + "問題データの形式が不正です。");
-    const {id, eraId, question, type, options, correctAnswers, explanation, shuffleOptions, difficulty, tag} = entry;
+    const {id, eraId, question, type, options, correctAnswers, explanation, shuffleOptions, difficulty, tag, image} = entry;
     // 過去のschemaVersion:1のJSONも受け入れる。値があれば3区分だけ許容する。
     if (difficulty !== undefined && !Object.hasOwn(DIFFICULTIES,difficulty)) throw new Error(prefix + "difficultyはbasic、standard、advancedのいずれかにしてください。");
     if (tag !== undefined && !validGenreTag(tag)) throw new Error(prefix + "tagはperson、politics、culture、society、war_diplomacyのいずれかにしてください。");
@@ -2354,7 +2383,8 @@ function validateImportObject(obj) {
       answers:correctAnswers.map(answerId => options.findIndex(opt => opt.id === answerId)),
       why:explanation.trim(), shuffleOptions:shuffleOptions !== false,
       ...(difficulty === undefined ? {} : {difficulty}),
-      ...(tag === undefined ? {} : {tag})
+      ...(tag === undefined ? {} : {tag}),
+      ...(image === undefined ? {} : {image:validateQuestionImage(image)})
     };
   });
 }
@@ -2377,7 +2407,7 @@ async function previewImport() {
     const parsed = JSON.parse(await file.text());
     const valid = validateImportObject(parsed);
     const known = new Map(allQuestionRecords().map(q => [q.id,q]));
-    const knownContents=new Set(allQuestionRecords().map(contentKey));
+    const knownContents=new Set(allQuestionRecords().map(duplicateQuestionKey));
     const knownPrompts=new Set(allQuestionRecords().map(promptKey));
     const fresh=[];
     let duplicateIds=0, changedIds=0, duplicateContents=0, similar=0;
@@ -2386,15 +2416,16 @@ async function previewImport() {
       const sameId=known.get(q.id);
       if (sameId) {
         duplicateIds++;
-        if (contentKey(q)!==contentKey(sameId)) {changedIds++;if(examples.length<4)examples.push(q.id+"（同一IDで内容が異なる）");}
+        if ((contentKey(q)!==contentKey(sameId) || JSON.stringify(q.image||null)!==JSON.stringify(sameId.image||null))) {changedIds++;if(examples.length<4)examples.push(q.id+"（同一IDで内容が異なる）");}
         continue;
       }
-      if (knownContents.has(contentKey(q))) { duplicateContents++; continue; }
+      if (knownContents.has(duplicateQuestionKey(q))) { duplicateContents++; continue; }
       if (knownPrompts.has(promptKey(q))) {similar++;if(examples.length<4)examples.push(q.id+"（設問が類似）");}
       fresh.push(q);
-      knownContents.add(contentKey(q));
+      knownContents.add(duplicateQuestionKey(q));
       knownPrompts.add(promptKey(q));
     }
+    assertQuestionImageBudget([...importedQuestions,...fresh]);
     pendingImport = fresh;
     setImportPreview(`検査OK（${file.name}）\n全${valid.length}問／追加候補${fresh.length}問／同じID ${duplicateIds}問（内容違い ${changedIds}問）／内容完全一致 ${duplicateContents}問／設問文が同じ可能性 ${similar}問\n${examples.length?"要確認: "+examples.join("、")+"\n":""}${fresh.length ? "『検査した新規問題を追加する』を押すと、端末内に保存します。設問が似ている問題は内容を確認してください。" : "追加できる新規問題はありません。"}`);
     if (fresh.length) $("import-apply").classList.remove("hidden");
@@ -2515,6 +2546,7 @@ async function applyImport() {
   $("import-apply").disabled = true;
   const toAdd = pendingImport;
   try {
+    assertQuestionImageBudget([...(await readAll("questions")),...toAdd]);
     await saveNewQuestions(toAdd);
     await loadImportedQuestions();
     await ensureEarnedCards();
@@ -2544,7 +2576,7 @@ const QUESTION_UPDATE_VERSION = 1;
 const QUESTION_UPDATE_FIELDS = [
   ["eraId","時代"], ["question","問題文"], ["type","解答形式"],
   ["options","選択肢"], ["correctAnswers","正解"], ["explanation","解説"],
-  ["shuffleOptions","選択肢シャッフル"], ["difficulty","難易度"], ["tag","ジャンル"]
+  ["shuffleOptions","選択肢シャッフル"], ["difficulty","難易度"], ["tag","ジャンル"], ["image","画像"]
 ];
 // インポート時に選択肢IDが内部の番号へ変換されるため、書き出し時には
 // 1, 2, ... と付け直し、正解IDとの対応を必ず再構成する。
@@ -2555,7 +2587,8 @@ function exportableQuestion(q) {
     correctAnswers:q.answers.map(i=>String(i+1)),
     explanation:q.why, shuffleOptions:shuffleAllowed(q),
     ...(q.difficulty===undefined?{}:{difficulty:q.difficulty}),
-    ...(q.tag===undefined?{}:{tag:q.tag})
+    ...(q.tag===undefined?{}:{tag:q.tag}),
+    ...(q.image===undefined?{}:{image:q.image})
   };
 }
 // 改訂番号だけでは、タグや解説など履歴維持の変更を検知できない。
@@ -2601,10 +2634,41 @@ async function exportQuestionMaster() {
       questions.push({...exportableQuestion(q),baseRevision:questionRevision(q),baseHash});
     }
     const now=new Date().toISOString();
-    const fileName=`history-questions-${era=== "all"?"all":era}-${now.slice(0,10)}.json`;
-    downloadPrivateJSON({questionUpdateFormat:QUESTION_UPDATE_FORMAT,formatVersion:QUESTION_UPDATE_VERSION,
-      schemaVersion:1,exportedAt:now,questions},fileName);
-    status.textContent=`${source.length}問の問題マスターJSONを書き出しました（${fileName}）。回答履歴は含まれません。iCloud Driveに保管し、GitHubでは公開しないでください。`;
+    const baseName=`history-questions-${era==="all"?"all":era}-${now.slice(0,10)}`;
+    const common={questionUpdateFormat:QUESTION_UPDATE_FORMAT,formatVersion:QUESTION_UPDATE_VERSION,
+      schemaVersion:1,exportedAt:now};
+    // data URI入りで8MiBを超える場合も、一括更新へ再投入できるサイズへ分割。
+    // Safariは自動で複数ファイルをダウンロードできないことがあるため、各部を明示操作で保存する。
+    const MAX_EXPORT_BYTES=8*1024*1024;
+    const chunks=[];let part=[],estimatedBytes=0;
+    const emptyBytes=new Blob([JSON.stringify({...common,questions:[]},null,2)+"\n"]).size;
+    const encoder=new TextEncoder();
+    for(const entry of questions) {
+      const size=encoder.encode(JSON.stringify(entry,null,2)).byteLength+80;
+      if(emptyBytes+size>MAX_EXPORT_BYTES)throw new Error(`${entry.id}：1問の画像が書き出し上限を超えています。`);
+      if(part.length&&estimatedBytes+size>MAX_EXPORT_BYTES-512*1024) {
+        chunks.push(part);part=[];estimatedBytes=0;
+      }
+      part.push(entry);estimatedBytes+=size;
+    }
+    if(part.length)chunks.push(part);
+    const packs=chunks.map(questions=>({...common,questions}));
+    for(const pack of packs)if(new Blob([JSON.stringify(pack,null,2)+"\n"]).size>MAX_EXPORT_BYTES)
+      throw new Error("分割後も8MiBを超える問題があります。画像を再圧縮してください。");
+    if(packs.length===1){
+      const filename=baseName+".json";
+      downloadPrivateJSON(packs[0],filename);
+      status.textContent=`${source.length}問の問題マスターJSONを書き出しました（${filename}）。回答履歴は含まれません。iCloud Driveに保管し、GitHubでは公開しないでください。`;
+    } else {
+      status.replaceChildren(document.createTextNode(`${source.length}問の画像入り問題マスターを${packs.length}ファイルに分割しました。下のボタンをひとつずつ押し、すべてのファイルをiCloud Driveへ保存してください。各ファイルは独立した更新専用JSONです。回答履歴は含まれません。`));
+      packs.forEach((pack,i)=>{
+        const button=document.createElement("button");
+        button.type="button";button.className="small-action";
+        button.textContent=`その${i+1}を保存（${pack.questions.length}問）`;
+        button.addEventListener("click",()=>downloadPrivateJSON(pack,`${baseName}-part${i+1}of${packs.length}.json`));
+        status.append(document.createTextNode(" "),button);
+      });
+    }
   } catch(e) {console.error(e);status.textContent="書き出し失敗："+e.message;}
   finally {updatingQuestions=false;$("question-export").disabled=false;}
 }
@@ -2619,7 +2683,8 @@ function validateQuestionUpdateFile(obj) {
       throw new Error(`${i+1}問目（${item.id}）：baseRevision / baseHashが不正です。元の値を変更しないでください。`);
     }
     if (isSample(item.id)) throw new Error(`${item.id}：内蔵サンプルは一括更新できません。`);
-    return {baseRevision:item.baseRevision,baseHash:item.baseHash,updated:valid[i]};
+    if(item.resetProgressOnImageChange!==undefined&&typeof item.resetProgressOnImageChange!=="boolean")throw new Error(`${item.id}：resetProgressOnImageChangeは真偽値にしてください。`);
+    return {baseRevision:item.baseRevision,baseHash:item.baseHash,updated:valid[i],resetProgressOnImageChange:item.resetProgressOnImageChange===true};
   });
   return entries;
 }
@@ -2644,20 +2709,24 @@ async function planQuestionUpdate(entries,storedQuestions) {
     const changed=entry.updated;
     const fields=updateDiffFields(old,changed);
     if (!fields.length) {unchanged++;continue;}
-    const semanticChange=contentKey(old)!==contentKey(changed);
+    const imageChanged=fields.some(f=>f.key==="image");
+    if(entry.resetProgressOnImageChange&&!imageChanged)throw new Error(`${old.id}：画像の変更がありません。`);
+    const semanticChange=contentKey(old)!==contentKey(changed)||(imageChanged&&entry.resetProgressOnImageChange);
     const orderSettingChanged=shuffleAllowed(old)!==shuffleAllowed(changed);
     const target={...old,...changed,revision:questionRevision(old)+(semanticChange?1:0),deleted:false};
     if (changed.difficulty===undefined) delete target.difficulty;
     if (changed.tag===undefined) delete target.tag;
+    if (changed.image===undefined) delete target.image;
     changes.push({id:old.id,old,target,fields,semanticChange,orderSettingChanged});
   }
   // 変更した問題だけを重複検査し、元からある無関係な類似・重複問題は妨げない。
   const proposed=new Map(changes.map(x=>[x.id,x.target]));
   for (const change of changes) {
-    const key=contentKey(change.target);
-    const duplicate=existingActive.find(q=>q.id!==change.id && contentKey(proposed.get(q.id)||q)===key);
+    const key=duplicateQuestionKey(change.target);
+    const duplicate=existingActive.find(q=>q.id!==change.id && duplicateQuestionKey(proposed.get(q.id)||q)===key);
     if (duplicate) throw new Error(`更新後に問題「${change.id}」と「${duplicate.id}」の内容が完全一致します。修正してください。`);
   }
+  assertQuestionImageBudget(storedQuestions.map(q=>proposed.get(q.id)||q));
   if(changes.length>100) throw new Error("一度に変更できるのは100問までです。時代別や100問以下に分けて修正してください。");
   return {total:entries.length,unchanged,changes,
     resetCount:changes.filter(x=>x.semanticChange).length,
@@ -2669,6 +2738,7 @@ function diffDisplayValue(value) {
     if (value.length&&typeof value[0]==="object") return value.map(o=>`${o.id}: ${o.text}`).join("\n");
     return value.join(" / ");
   }
+  if(value&&typeof value==="object"&&typeof value.src==="string")return `画像形式：${value.src.slice(5,value.src.indexOf(";"))}／約${Math.ceil(value.src.length*3/4/1024)}KiB\nalt：${value.alt}\n説明：${value.caption||"（なし）"}`;
   if (typeof value==="boolean") return value?"する":"しない";
   return String(value);
 }
@@ -2760,6 +2830,19 @@ async function applyQuestionUpdate() {
     if(!plan.changes.length) {invalidateQuestionUpdatePreview();return;}
     const warning=`${plan.changes.length}問を一括更新します。\n\n習得判定がリセットされる問題：${plan.resetCount}問\n習得判定を維持する問題：${plan.preserveCount}問\n\n過去の回答履歴は保持し、ほかの問題は変更しません。\n現在の完全バックアップを保存しましたか？`;
     if(!confirm(warning)) return;
+    // 画像の意味が変わったときに、リセット指定忘れで誤って「習得済み」にしないための再確認。
+    const imagePreserved=plan.changes.filter(c=>!c.semanticChange&&c.fields.some(f=>f.key==="image"));
+    if(imagePreserved.length){
+      const examples=imagePreserved.slice(0,5).map(c=>c.id).join("、");
+      const message=`画像を変更する${imagePreserved.length}問では、現在の習得判定を【維持】します。
+対象例：${examples}${imagePreserved.length>5?" ほか":""}
+
+画像によって正答・時代・資料の意味が変わる場合、これまでの習得を引き継いではいけません。
+その場合は「キャンセル」を押し、更新JSONの該当問題に resetProgressOnImageChange: true を設定してから、最新の問題マスターで更新し直してください。
+
+画像の違いで正答の意味が変わらず、現在の習得を維持してよいことを確認しましたか？`;
+      if(!confirm(message))return;
+    }
     await writeQuestionUpdatePlan(plan);
     await loadImportedQuestions();
     invalidateImportPreview();invalidateTagMapPreview();
@@ -3184,6 +3267,7 @@ async function exportBackup() {
       data: snapshot
     }, null, 2);
     const blob = new Blob([content], {type: "application/json"});
+    if(blob.size>40*1024*1024)throw new Error("バックアップは40MiB以下にしてください。");
     const objectURL = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = objectURL;
@@ -3268,7 +3352,7 @@ function summarizeRunnerPlays(records, who) {
 // C3-B 内部API。無料試遊のURL/選択UIからは呼ばない。
 let runnerModelPromise;
 function loadRunnerModel() {
-  return runnerModelPromise ||= import('./runner/game.js?v=1.7.61');
+  return runnerModelPromise ||= import('./runner/game.js?v=1.7.63');
 }
 function runnerTransaction(names, action, {mode='readwrite', keys={}}={}) {
   return new Promise((resolve,reject)=>{
@@ -3715,7 +3799,7 @@ async function startFormalRunner(ctx,d,m) {
   const frame=current.frame;
   frame.title='わくわくランナー';frame.className='runner-formal-frame';
   frame.onload=()=>{if(formalRunner===current){frame.contentWindow.mountFormalRunner(current.bridge);choices();}};
-  frame.src='./runner/?embedded=1&v=1.7.61';
+  frame.src='./runner/?embedded=1&v=1.7.63';
   $('runner-frame-host').replaceChildren(frame);choices();
 }
 $('open-runner').addEventListener('click',()=>navigate('runner').catch(err));
@@ -3773,8 +3857,10 @@ function validateBackup(obj) {
     if (!q || !isNonemptyString(q.id,64) || !/^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/.test(q.id) || builtinIDs.has(q.id) || allQuestions.has(q.id) || !eras.has(q.era) || !isNonemptyString(q.q,2000) || !Array.isArray(q.options) || q.options.length < 2 || q.options.length > 6 || !q.options.every(opt => isNonemptyString(opt,500)) || !validIndexList(q.answers,q.options.length) || q.answers.length === 0 || !isNonemptyString(q.why,4000) || (q.revision !== undefined && (!Number.isSafeInteger(q.revision) || q.revision < 1)) || (q.deleted !== undefined && typeof q.deleted !== "boolean") || (q.shuffleOptions !== undefined && typeof q.shuffleOptions !== "boolean") || (q.difficulty !== undefined && !Object.hasOwn(DIFFICULTIES,q.difficulty)) || (q.tag !== undefined && !validGenreTag(q.tag))) {
       throw new Error("問題データが不正、または問題IDが重複しています。");
     }
+    if(q.image!==undefined)validateQuestionImage(q.image);
     allQuestions.set(q.id,q);
   }
+  assertQuestionImageBudget(data.questions);
   const sampleIDs = new Set(SAMPLE_QUESTIONS.map(q => q.id));
   const seenSamples = new Set();
   for (const item of data.sampleSettings) {
@@ -4254,6 +4340,7 @@ window.addEventListener("focus",()=>{
   }
 });
 function show(sectionId) {
+  if(sectionId!=="quiz"){questionImageToken++;questionImageState=null;}
   closeFeedback();
   closePlushDetail(false);
   if(sectionId!=="arcade")clearArcadeResult();
@@ -4647,6 +4734,7 @@ function renderQuestion() {
   $("next").textContent=inSet&&currentSession.position===currentSession.entries.length-1 ? "セット結果を見る →" : "次の問題へ →";
   $("question-kind").textContent = `${q.answers.length > 1 ? "当てはまるものをすべて選んでください" : "正解を1つ選んでください"}　｜　難易度：${difficultyLabel(q)}`;
   $("question-text").textContent = q.q;
+  renderQuestionImage(q);
   // 80文字以上や改行を含む設問は読解向けの文章表示にする（JSONの構造変更は不要）。
   $("question-text").classList.toggle("long-reading", q.q.length >= 80 || q.q.includes("\n"));
   $("result").classList.add("hidden");
@@ -4691,14 +4779,16 @@ function updateChoices() {
     btn.querySelector(".marker").textContent = selected.includes(i) ? "✓" : "";
     btn.disabled = phase === "result" || saving;
   });
-  $("check").disabled = !selected.length || saving || phase === "result";
+  $("check").disabled = !selected.length || saving || phase === "result" || !questionImageReady();
 }
 function isCorrect(q, answer) {
   return answer.length === q.answers.length && answer.every(i => q.answers.includes(i));
 }
 async function grade() {
+  const submitQuestion=currentQuestion, submitView=viewContext();
   await pendingSelection.catch(()=>{});
-  if (saving || importing || backingUp || updatingQuestions || !quizReady || phase !== "question" || !selected.length) return;
+  if(currentQuestion!==submitQuestion || !viewCurrent(submitView))return;
+  if (saving || importing || backingUp || updatingQuestions || !quizReady || phase !== "question" || !selected.length || !questionImageReady()) return;
   saving = true;
   updateChoices();
   const q = structuredClone(currentQuestion);
@@ -4992,7 +5082,7 @@ function openQuestionEditor(id) {
       choiceInputs.forEach(({input,originalText,initialValue},i)=>{
         if (input.value===initialValue) updated.options[i]=originalText;
       });
-      const conflict=allQuestionRecords().find(other=>other.id!==id&&!isInactive(other)&&contentKey(other)===contentKey(updated));
+      const conflict=allQuestionRecords().find(other=>other.id!==id&&!isInactive(other)&&duplicateQuestionKey(other)===duplicateQuestionKey(updated));
       if (conflict) throw new Error(`別の問題（${conflict.id}）と内容が完全一致しています。`);
       const similar=allQuestionRecords().filter(other=>other.id!==id&&!isInactive(other)&&promptKey(other)===promptKey(updated));
       if (similar.length && !confirm(`設問文が似た問題が${similar.length}問あります。重複ではないことを確認しましたか？`)) return;
@@ -5139,6 +5229,10 @@ $("test-return-admin").addEventListener("click", openAdmin);
 $("back-home").addEventListener("click", () => { if (!importing && !backingUp) navigateHome().catch(err); });
 $("finish-home").addEventListener("click", () => navigateHome().catch(err));
 $("check").addEventListener("click", grade);
+$("question-image-open").addEventListener("click",openQuestionImage);
+$("question-image-close").addEventListener("click",()=>$("question-image-dialog").close());
+$("question-image-dialog").addEventListener("click",e=>{if(e.target===$("question-image-dialog"))e.target.close();});
+$("question-image-dialog").addEventListener("close",()=>{if(!$("question-image-open").disabled&&$("question-image-open").getClientRects().length)$("question-image-open").focus({preventScroll:true});});
 $("next").addEventListener("click", () => {if(quizReady&&phase==="result"&&!saving)(currentSession?.mode?nextStudy():advance(currentEra,currentQuestion.id)).catch(err);});
 $("start-weak").addEventListener("click",()=>startStudy("weak").catch(err));
 $("study-home").addEventListener("click",()=>navigateHome().catch(err));
