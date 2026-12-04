@@ -995,6 +995,7 @@
           <span class="question-image-hint">🔍 タップして拡大</span>
         </button>
         <figcaption id="question-image-caption" class="question-image-caption" hidden></figcaption>
+        <button id="question-image-retry" type="button" hidden>画像をもう一度読み込む</button>
         <p id="question-image-error" class="question-image-error" role="status" hidden></p>
       </figure>
       <div id="choices"></div>
@@ -1058,7 +1059,7 @@
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.62";
+const APP_VERSION = "v1.7.63";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -2415,7 +2416,7 @@ async function previewImport() {
       const sameId=known.get(q.id);
       if (sameId) {
         duplicateIds++;
-        if (contentKey(q)!==contentKey(sameId)) {changedIds++;if(examples.length<4)examples.push(q.id+"（同一IDで内容が異なる）");}
+        if ((contentKey(q)!==contentKey(sameId) || JSON.stringify(q.image||null)!==JSON.stringify(sameId.image||null))) {changedIds++;if(examples.length<4)examples.push(q.id+"（同一IDで内容が異なる）");}
         continue;
       }
       if (knownContents.has(duplicateQuestionKey(q))) { duplicateContents++; continue; }
@@ -4339,6 +4340,7 @@ window.addEventListener("focus",()=>{
   }
 });
 function show(sectionId) {
+  if(sectionId!=="quiz"){questionImageToken++;questionImageState=null;}
   closeFeedback();
   closePlushDetail(false);
   if(sectionId!=="arcade")clearArcadeResult();
@@ -4777,14 +4779,16 @@ function updateChoices() {
     btn.querySelector(".marker").textContent = selected.includes(i) ? "✓" : "";
     btn.disabled = phase === "result" || saving;
   });
-  $("check").disabled = !selected.length || saving || phase === "result";
+  $("check").disabled = !selected.length || saving || phase === "result" || !questionImageReady();
 }
 function isCorrect(q, answer) {
   return answer.length === q.answers.length && answer.every(i => q.answers.includes(i));
 }
 async function grade() {
+  const submitQuestion=currentQuestion, submitView=viewContext();
   await pendingSelection.catch(()=>{});
-  if (saving || importing || backingUp || updatingQuestions || !quizReady || phase !== "question" || !selected.length) return;
+  if(currentQuestion!==submitQuestion || !viewCurrent(submitView))return;
+  if (saving || importing || backingUp || updatingQuestions || !quizReady || phase !== "question" || !selected.length || !questionImageReady()) return;
   saving = true;
   updateChoices();
   const q = structuredClone(currentQuestion);

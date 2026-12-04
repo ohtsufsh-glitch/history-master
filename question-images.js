@@ -28,19 +28,37 @@ function assertQuestionImageBudget(questions){
 }
 function duplicateQuestionKey(q){return contentKey(q)+"|image:"+(q.image?.src||"");}
 let questionImageToken=0;
+let questionImageState=null;
+function questionImageReady(q=currentQuestion){
+  return !!q && (!q.image || (questionImageState?.question===q && questionImageState.status==="loaded"));
+}
 function renderQuestionImage(q){
-  const area=$("question-image-area"),open=$("question-image-open"),img=$("question-image"),cap=$("question-image-caption"),error=$("question-image-error");
+  const area=$("question-image-area"),open=$("question-image-open"),cap=$("question-image-caption"),error=$("question-image-error"),retry=$("question-image-retry");
   if($("question-image-dialog").open)$("question-image-dialog").close();
-  const token=++questionImageToken;img.onload=null;img.onerror=null;
-  if(!q.image){open.disabled=true;img.removeAttribute("src");area.classList.add("hidden");return;}
-  let v;try{v=validateQuestionImage(q.image);}catch{
-    area.classList.remove("hidden");open.classList.add("hidden");open.disabled=true;
-    error.textContent="画像を表示できません。選択肢は引き続き操作できます。";error.hidden=false;cap.hidden=true;img.removeAttribute("src");return;
-  }
-  area.classList.remove("hidden");open.classList.remove("hidden");open.disabled=false;error.hidden=true;error.textContent="";
+  const token=++questionImageToken;
+  // Separate nodes keep late events from a previous source from accepting a new image.
+  const img=$("question-image").cloneNode(false);
+  img.removeAttribute("src");$("question-image").replaceWith(img);
+  questionImageState={question:q,status:q.image?"loading":"loaded"};
+  retry.hidden=true;retry.onclick=()=>{if(currentQuestion===q){renderQuestionImage(q);updateChoices();}};
+  if(!q.image){open.disabled=true;area.classList.add("hidden");return;}
+  const active=()=>token===questionImageToken && currentQuestion===q;
+  const fail=()=>{
+    if(!active())return;
+    questionImageState.status="error";open.classList.add("hidden");open.disabled=true;
+    error.textContent="画像を読み込めませんでした。もう一度読み込んでから答え合わせしてください。";
+    error.hidden=false;retry.hidden=false;updateChoices();
+  };
+  area.classList.remove("hidden");open.classList.remove("hidden");open.disabled=true;
+  error.hidden=false;error.textContent="画像を読み込んでいます。";
+  let v;try{v=validateQuestionImage(q.image);}catch{cap.hidden=true;fail();return;}
   cap.hidden=!v.caption;cap.textContent=v.caption||"";open.setAttribute("aria-label","問題画像を拡大表示する："+v.alt);img.alt=v.alt;
-  img.onerror=()=>{if(token!==questionImageToken)return;open.classList.add("hidden");open.disabled=true;error.textContent="画像を読み込めませんでした。選択肢は操作できます。";error.hidden=false;};
-  img.src=v.src;
+  img.onload=()=>{
+    if(!active())return;
+    if(!img.naturalWidth){fail();return;}
+    questionImageState.status="loaded";open.disabled=false;error.hidden=true;retry.hidden=true;updateChoices();
+  };
+  img.onerror=fail;img.src=v.src;
 }
 function openQuestionImage(){
   if(!currentQuestion?.image||$("question-image-open").disabled)return;

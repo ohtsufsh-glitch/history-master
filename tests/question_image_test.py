@@ -166,4 +166,48 @@ class QuestionImageTest(unittest.TestCase):
             self.assertEqual(generated["image"]["alt"],"公開可能な自作テスト画像")
             self.assertEqual(generated["image"]["caption"],"ダミー")
 
-del editor
+
+    def test_grading_gate_retry_stale_events_and_history(self):
+        for multiple in [False, True]:
+            self.page.evaluate("""async entry=>{
+              const q=validateImportObject({schemaVersion:1,questions:[entry]})[0];
+              await saveNewQuestions([q]);await loadImportedQuestions();
+              currentQuestion=QUESTIONS.find(x=>x.id===q.id);currentEra=q.era;
+              currentSession={key:'student:E01',profile:'student',era:q.era,questionId:q.id,revision:1,phase:'question',selected:[],optionOrder:[0,1,2]};
+              await writeSession(currentSession,await readOne('sessions','student:E01'));
+              phase='question';quizReady=true;currentProgress=null;selected=[...q.answers];optionOrder=[0,1,2];renderQuestion();
+            }""",self.entry(identity='TEST-GATE-'+str(multiple),multiple=multiple))
+            self.page.wait_for_function('questionImageReady()')
+            self.assertFalse(self.page.locator('#check').is_disabled())
+            result=self.page.evaluate("""async()=>{
+              const before=JSON.stringify(await snapshotAllStores());
+              renderQuestionImage(currentQuestion);const old=$('question-image');const late=old.onload;
+              updateChoices();const loading=$('check').disabled;
+              await grade();const unchangedLoading=before===JSON.stringify(await snapshotAllStores());
+              old.onerror();await grade();const unchangedError=before===JSON.stringify(await snapshotAllStores());
+              const failed=$('check').disabled&&!$('question-image-retry').hidden;
+              $('question-image-retry').click();late();
+              const staleBlocked=!questionImageReady();
+              return {loading,unchangedLoading,unchangedError,failed,staleBlocked};
+            }""")
+            self.assertTrue(all(result.values()),result)
+            self.page.wait_for_function('questionImageReady()')
+            self.page.evaluate("""()=>{
+              show("home");show("quiz");renderQuestion();
+            }""")
+            self.page.wait_for_function("questionImageReady()")
+            self.page.evaluate("""()=>{
+              const late=$('question-image').onerror;
+              currentQuestion={...currentQuestion};delete currentQuestion.image;renderQuestion();late();
+            }""")
+            self.assertFalse(self.page.locator('#check').is_disabled())
+
+
+    def test_same_id_image_metadata_is_warned_without_overwrite(self):
+        entry=self.entry()
+        self.page.evaluate("""async entry=>{await saveNewQuestions(validateImportObject({schemaVersion:1,questions:[entry]}));await loadImportedQuestions();}""",entry)
+        entry['image']['alt']='変更した説明'
+        self.page.locator('#import-file').set_input_files({'name':'synthetic.json','mimeType':'application/json','buffer':json.dumps({'schemaVersion':1,'questions':[entry]}).encode()})
+        self.page.wait_for_function("document.querySelector('#import-preview').textContent.includes('内容違い 1問')")
+        self.assertEqual(self.page.evaluate('pendingImport.length'),0)
+        self.assertEqual(self.page.evaluate("async()=> (await readOne('questions','TEST-IMAGE-001')).image.alt"),'淡い黄色のダミー画像')
