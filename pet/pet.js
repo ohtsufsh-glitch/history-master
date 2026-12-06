@@ -1,5 +1,5 @@
-import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.68';
-import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.68';
+import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.69';
+import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.69';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const EPSILON = 1e-9; // Keep exact frame boundaries stable under fractional steps.
@@ -191,7 +191,10 @@ const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart')
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false, selectedItem = null;
-let growthUntil = 0, panelBusy = null;
+let growthUntil = 0, panelBusy = null, activeProp = null;
+const prop = $('item-prop');
+const PROP_SYMBOLS = { meal: '🍚', snack: '🍪', feast: '🍱', ball: '⚽', plush: '🧸' };
+function clearProp() { activeProp = null; prop.hidden = true; prop.removeAttribute('data-item'); }
 let geometry = { width: 1, height: 1, size: 1, floor: 1, depthRange: 0 };
 export function measure(width, height, c) {
   const margin = 12, ratio = CHARACTER.feetRatio;
@@ -232,6 +235,7 @@ function render() {
   shadow.style.opacity = .22 - air * .35;
   const frame = model.frame();
   if (sprite.dataset.frame !== frame) { sprite.src = images[frame].src; sprite.dataset.frame = frame; }
+  renderProp(size, x, floor, flipped, frame);
   heart.hidden = !(model.state === 'pet' || model.state === 'afterglow');
   // Reuse one heart, with a fresh pulse at each accepted reaction.
   const pulse = model.state === 'pet' ? Math.min(1, model.elapsed / .2) : 1;
@@ -248,6 +252,26 @@ function render() {
   if ($('status').textContent !== label) $('status').textContent = label;
   updateCare('replay', 'disabled', !model.canPreview());
   room.dataset.state = model.state;
+}
+// A single decorative node follows the same canvas and floor as the pet.
+// No timers: the existing animation state owns its complete lifetime.
+function renderProp(size, x, floor, flipped, frame) {
+  if (!activeProp) return;
+  const food = activeProp.kind === 'food';
+  if (model.state !== (food ? 'eat' : 'happy')) { clearProp(); return; }
+  const chew = !motion.matches && food && frame === 'eat_2';
+  const bounce = !motion.matches && !food ? Math.sin(Math.PI * Math.min(1, model.elapsed / settings.happyDuration)) : 0;
+  const width = size * (activeProp.id === 'snack' ? .19 : food ? .36 : .25);
+  const height = size * (food ? .19 : .25);
+  const side = flipped ? -1 : 1;
+  // Mouth is near x=.76 of the original canvas; props sit just in front.
+  const left = x + side * size * (food ? .29 : .32) - width / 2;
+  const top = floor - size * (food ? .16 : .02) - height - (chew ? size * .012 : bounce * size * .045);
+  prop.style.width = `${width}px`; prop.style.height = `${height}px`;
+  prop.style.left = `${left}px`; prop.style.top = `${top}px`;
+  prop.style.fontSize = `${height}px`;
+  prop.style.transform = `scale(${chew ? .96 : 1}) rotate(${bounce * side * 8}deg)`;
+  prop.hidden = false;
 }
 // Compare the displayed properties before writing: keep live regions, output
 // nodes and focused controls intact while the real-time model keeps ticking.
@@ -307,7 +331,7 @@ function clearPointer() {
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
   activePointer = null; previousPointer = null; pointerDistance = 0; pendingCare = false; model.clearStroke();
 }
-function stop() { if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); model.clearDeferredStroke(); }
+function stop() { clearProp(); if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); model.clearDeferredStroke(); }
 function stroke(moving = false) {
   if (!ready || !pageActive || document.hidden || purchaseBusy || $('shop').open) return;
   if (settings.mode === 'auto') {
@@ -343,9 +367,9 @@ pet.addEventListener('pointermove', e => {
 });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, clearPointer);
 $('stroke').addEventListener('click', () => stroke());
-document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { care = elapse(care, Date.now()); renderCare(); last = null; schedule(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { clearProp(); care = elapse(care, Date.now()); renderCare(); last = null; schedule(); } });
 window.addEventListener('pagehide', () => { pageActive = false; stop(); });
-window.addEventListener('pageshow', () => { pageActive = true; care = elapse(care, Date.now()); renderCare(); last = null; schedule(); });
+window.addEventListener('pageshow', () => { pageActive = true; clearProp(); care = elapse(care, Date.now()); renderCare(); last = null; schedule(); });
 new ResizeObserver(layout).observe(room);
 window.visualViewport?.addEventListener('resize', layout);
 motion.addEventListener('change', () => { $('motion-note').hidden = !motion.matches; layout(); });
@@ -372,10 +396,10 @@ function sync() {
 }
 for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventListener('change', () => {
   settings[key] = $(key).type === 'checkbox' ? $(key).checked : $(key).value;
-  if (key === 'mode') { clearPointer(); model.setMode(); }
+  if (key === 'mode') { clearProp(); clearPointer(); model.setMode(); }
   sync(); layout();
 });
-$('reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
+$('reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS); clearProp(); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
 $('replay').addEventListener('click', () => {
   if (ready && pageActive && !document.hidden) { model.preview(); render(); }
 });
@@ -414,12 +438,14 @@ $('buy').addEventListener('click', () => {
   const result = purchase(care, id, Date.now());
   if (result.error) { care = result.state; $('shop-message').textContent = result.error; renderCare(); return; }
   purchaseBusy = true; clearPointer(); model.clearDeferredStroke();
+  activeProp = result.item; prop.dataset.item = result.item.id;
+  $('prop-content').textContent = PROP_SYMBOLS[result.item.id];
   applyCare(result.state); model.enter(result.item.kind === 'food' ? 'eat' : 'happy');
   closeShop(); render(); renderCare();
 });
 $('care-reset').addEventListener('click', () => {
   if (purchaseBusy || !confirm('育成状態と試用コインを初期状態（120枚）に戻しますか？ 動きの調整はそのままです。')) return;
-  closeShop(); clearPointer(); model.clearDeferredStroke(); care = initialCare(Date.now());
+  closeShop(); clearProp(); clearPointer(); model.clearDeferredStroke(); care = initialCare(Date.now());
   $('growth').textContent = ''; growthUntil = 0; renderCare();
 });
 sync(); renderCare();

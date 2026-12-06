@@ -55,3 +55,12 @@ dialog::backdrop { background:#30271c66; }
 }
 @media (prefers-reduced-motion:reduce) { progress { transition:none; } }
 @media (max-height:500px) and (orientation:landscape) { .care-layout > #room { min-height:220px; } }
+
+/* Decorative props never capture taps or affect room/scroll geometry. */
+#item-prop { position:absolute; pointer-events:none; user-select:none; line-height:1;
+  display:flex; align-items:center; justify-content:center; transform-origin:50% 100%; }
+#prop-content { display:block; }
+#item-prop[data-item="meal"], #item-prop[data-item="feast"] {
+  border-bottom:3px solid #638b91; border-radius:0 0 45% 45%; background:#fff3d7;
+}
+#item-prop[data-item="feast"] { border-color:#b88a31; background:#ffe5a0; }

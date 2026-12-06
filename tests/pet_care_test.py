@@ -177,3 +177,78 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.locator('#fullness').evaluate('e=>e.value'),0)
         self.assertEqual(self.page.locator('#mood-value').inner_text(),'0')
         self.assertEqual(self.page.evaluate('__loops()'),1)
+
+    def test_all_props_purchase_lifetime_and_motion(self):
+        prop = self.page.locator('#item-prop')
+        self.assertTrue(prop.is_hidden())
+        for kind, index, item, duration in [('food',0,'meal',3),('food',1,'snack',3),
+                                           ('food',2,'feast',3),('toy',0,'ball',.65),('toy',1,'plush',.65)]:
+            self.shop(kind,index)
+            self.assertTrue(prop.is_hidden())
+            self.page.locator('#buy').evaluate('e=>{e.click();e.click()}')
+            self.assertTrue(prop.is_visible())
+            self.assertEqual(prop.get_attribute('data-item'),item)
+            before = prop.get_attribute('style')
+            self.step(.3 if kind == 'food' else .2)
+            self.assertNotEqual(prop.get_attribute('style'),before)
+            self.assertEqual(prop.get_attribute('data-item'),item)
+            self.assertTrue(self.page.locator('#mode').is_disabled())
+            self.step(duration)
+            self.assertTrue(prop.is_hidden())
+            self.assertIsNone(prop.get_attribute('data-item'))
+        self.assertEqual(self.page.locator('#coins').inner_text(),'72枚')
+
+    def test_props_cancel_insufficient_and_lifecycle(self):
+        prop = self.page.locator('#item-prop')
+        self.shop(); self.page.locator('#shop-cancel').click()
+        self.assertTrue(prop.is_hidden())
+        for event in ['pagehide','pageshow','visibilitychange']:
+            self.shop(); self.page.locator('#buy').click()
+            self.assertTrue(prop.is_visible())
+            if event == 'visibilitychange':
+                self.page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+            else:
+                self.page.evaluate('event=>window.dispatchEvent(new Event(event))',event)
+            self.assertTrue(prop.is_hidden())
+            self.page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new Event('pageshow'))")
+            self.step(4); self.assertTrue(prop.is_hidden())
+        self.page.once('dialog',lambda d:d.accept())
+        self.page.locator('#care-reset').click()
+        self.assertTrue(prop.is_hidden())
+        self.page.emulate_media(reduced_motion='reduce')
+        for _ in range(24):
+            self.shop('toy');self.page.locator('#buy').click()
+            before=prop.get_attribute('style');self.step(.2)
+            self.assertEqual(prop.get_attribute('style'),before)
+            self.step(1)
+        self.shop('toy');self.page.locator('#buy').click()
+        self.assertIn('足りません',self.page.locator('#shop-message').inner_text())
+        self.assertTrue(prop.is_hidden())
+        self.page.locator('#shop-cancel').click()
+        self.page.select_option('#mode','eat',force=True);self.step(.1)
+        self.page.locator('#reset').evaluate('e=>e.click()')
+        self.assertTrue(prop.is_hidden())
+
+    def test_prop_alignment_viewports_flip_and_reduced_food(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        for w,h in [(390,844),(844,390),(820,1180),(1180,820),(320,900)]:
+            self.page.set_viewport_size({'width':w,'height':h})
+            for flip in [False,True]:
+                self.page.locator('#flip').evaluate("(e,value)=>{e.checked=value;e.dispatchEvent(new Event('change'))}",flip)
+                for kind in ['food','toy']:
+                    self.shop(kind);self.page.locator('#buy').click()
+                    prop=self.page.locator('#item-prop');box=prop.bounding_box()
+                    room=self.page.locator('#room').bounding_box();petbox=self.page.locator('#pet').bounding_box()
+                    center=petbox['x']+petbox['width']/2
+                    self.assertLess(box['x']+box['width']/2,center) if flip else self.assertGreater(box['x']+box['width']/2,center)
+                    self.assertGreaterEqual(box['x'],room['x'])
+                    self.assertLessEqual(box['x']+box['width'],room['x']+room['width'])
+                    self.assertGreaterEqual(box['y'],room['y']+room['height']*.62)
+                    self.assertLessEqual(box['y']+box['height'],room['y']+room['height'])
+                    before=prop.get_attribute('style');self.step(.3)
+                    self.assertEqual(prop.get_attribute('style'),before)
+                    self.assertEqual(prop.evaluate('e=>getComputedStyle(e).pointerEvents'),'none')
+                    self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),w)
+                    if w==390 and not flip:
+                        self.page.screenshot(path=f'/tmp/pet-prop-{kind}.png')
+                    self.step(3)
