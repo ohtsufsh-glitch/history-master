@@ -1,13 +1,16 @@
-import { CHARACTER, DEFAULTS, CONTROLS } from './config.js?v=1.7.65';
+import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.66';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
+const EPSILON = 1e-9; // Keep exact frame boundaries stable under fractional steps.
 
 // Pure elapsed-time state machine, also used by deterministic tests.
 export class PetModel {
   constructor(settings = { ...DEFAULTS }, random = Math.random) {
     this.settings = settings; this.random = random; this.x = .5; this.direction = 1;
+    this.depth = 0; this.depthDirection = 1; this.pendingJumpStroke = false;
     this.clock = 0; this.walkPhase = 0; this.mode = settings.mode;
     this.clearStroke(); this.enter('idle'); this.nextBlink = this.range('blink');
+    this.scheduleJump();
   }
   range(kind) {
     const a = this.settings[`${kind}Min`], b = this.settings[`${kind}Max`];
@@ -15,50 +18,149 @@ export class PetModel {
   }
   enter(state) {
     this.state = state; this.elapsed = 0;
-    if (state === 'idle' || state === 'walk') this.remaining = this.range(state);
-    if (state === 'walk') this.walkPhase = 0;
+    if (['idle', 'walk', 'sit', 'sleep'].includes(state)) this.remaining = this.range(state);
+    if (state === 'walk' || state === 'depth') this.walkPhase = 0;
+    if (state === 'depth') this.depthLegs = this.mode === 'depth' ? 2 : 1;
+    if (state === 'sit') {
+      this.sitBlinkAt = this.range('blink');
+      this.sitBlinkUntil = 0;
+    }
+    if (state === 'jump') {
+      this.pendingJumpStroke = false;
+      this.scheduleJump();
+    }
   }
+  scheduleJump() { this.jumpAt = this.clock + this.range('jump'); }
   stroke() {
-    if (this.state === 'pet' || this.state === 'afterglow') return false;
-    this.enter('pet'); return true; // No queue, no timer reset, one bounded heart.
+    if (this.state === 'jump') {
+      this.pendingJumpStroke = true;
+      return false;
+    }
+    if (this.state === 'pet' || this.state === 'afterglow' || this.state === 'wake') return false;
+    this.enter(this.state === 'sleep' ? 'wake' : 'pet');
+    return true;
   }
-  moveStroke() { this.lastStrokeMove = this.clock; return this.stroke(); }
+  moveStroke() {
+    if (this.state !== 'jump') this.lastStrokeMove = this.clock;
+    return this.stroke();
+  }
   clearStroke() { this.lastStrokeMove = -Infinity; }
-  setMode() { this.clearStroke(); this.mode = this.settings.mode; this.enter(this.mode === 'walk' ? 'walk' : 'idle'); }
+  clearDeferredStroke() {
+    this.clearStroke();
+    this.pendingJumpStroke = false;
+    if (this.state === 'wake') this.resume();
+  }
+  resume() {
+    this.enter(this.mode === 'walk' ? 'walk' : 'idle');
+    this.nextBlink = this.range('blink');
+  }
+  setMode() {
+    this.clearDeferredStroke();
+    this.mode = this.settings.mode;
+    this.resume();
+    this.scheduleJump();
+    this.preview();
+  }
+  preview() {
+    if (PREVIEW_ACTIONS.includes(this.mode) && this.canPreview()) this.enter(this.mode);
+  }
+  canPreview() {
+    return this.state === 'idle' || (this.state === this.mode && this.mode !== 'jump');
+  }
+  scale() { return 1 - this.depth * (1 - this.settings.farScale); }
+  airProgress() {
+    return Math.max(0, Math.min(1, (this.elapsed - TIMING.jumpReady) / this.settings.jumpAir));
+  }
+  airHeight() {
+    if (this.state !== 'jump') return 0;
+    const progress = this.airProgress();
+    return this.settings.jumpHeight * 4 * progress * (1 - progress);
+  }
+  autoAction(reduced) {
+    const choices = reduced ? AUTO_ACTIONS.filter(([action]) => action === 'sleep' || action === 'sit') : AUTO_ACTIONS;
+    let choice = this.random() * choices.reduce((total, [, weight]) => total + weight, 0);
+    for (const [action, weight] of choices) {
+      choice -= weight;
+      if (choice < 0) { this.enter(action); return; }
+    }
+  }
   update(dt, width, size, reduced = false) {
     const c = this.settings;
     if (this.mode !== c.mode) this.setMode();
-    const half = Math.min(.5, size / width / 2);
-    this.x = Math.max(half, Math.min(1 - half, this.x));
     this.clock += dt; this.elapsed += dt;
+    // Update depth before constraining x so drawing and input use the same size.
+    let depthEdge = false;
+    if (this.state === 'depth' && !(reduced && this.mode === 'auto')) {
+      const next = this.depth + this.depthDirection * c.depthSpeed * dt;
+      this.depth = Math.max(0, Math.min(1, next));
+      depthEdge = dt > 0 && (next <= 0 || next >= 1);
+    }
+    const half = Math.min(.5, size * this.scale() / (2 * Math.max(1, width)));
+    this.x = Math.max(half, Math.min(1 - half, this.x));
+    if (this.state === 'jump') {
+      if (this.elapsed + EPSILON >= TIMING.jumpReady + c.jumpAir + TIMING.jumpLand) {
+        const react = this.pendingJumpStroke;
+        this.pendingJumpStroke = false;
+        if (react) this.enter('pet');
+        else this.resume();
+      }
+      return;
+    }
+    if (this.state === 'wake') {
+      if (this.elapsed + EPSILON >= TIMING.wake) this.enter('pet');
+      return;
+    }
     if (this.state === 'pet') {
       if (this.elapsed >= c.pet1 + c.pet2 + (c.returnViaPet1 ? c.pet1 : 0)) this.enter('afterglow');
       return;
     }
     if (this.state === 'afterglow') {
       if (this.elapsed >= c.afterglow) {
-        this.enter('idle');
-        if (this.clock - this.lastStrokeMove <= STROKE_GRACE) this.stroke();
-        else { this.enter(c.mode === 'walk' ? 'walk' : 'idle'); this.nextBlink = this.range('blink'); }
+        if (this.clock - this.lastStrokeMove <= STROKE_GRACE) this.enter('pet');
+        else this.resume();
       }
       return;
     }
-    if (c.mode === 'still' || c.mode === 'pet') return;
+    if (this.state === 'sit') {
+      if (this.elapsed + EPSILON >= this.remaining) this.resume();
+      else if (this.elapsed + EPSILON >= this.sitBlinkAt && this.sitBlinkAt + TIMING.sitBlink <= this.remaining) {
+        this.sitBlinkUntil = this.sitBlinkAt + TIMING.sitBlink;
+        this.sitBlinkAt = this.sitBlinkUntil + this.range('blink');
+      }
+      return;
+    }
+    if (this.state === 'sleep' || this.state === 'eat' || this.state === 'happy') {
+      const duration = this.state === 'sleep' ? this.remaining : c[`${this.state}Duration`];
+      if (this.elapsed + EPSILON >= duration) this.resume();
+      return;
+    }
+    if (c.mode === 'still' || c.mode === 'pet' || (this.state === 'idle' && PREVIEW_ACTIONS.includes(c.mode))) return;
     if (this.state === 'blink') {
       if (this.elapsed >= c.blinkDuration) { this.state = 'idle'; this.elapsed = 0; this.nextBlink = this.range('blink'); }
       return;
     }
-    if (this.state === 'walk') {
-      if (reduced && c.mode === 'auto') { this.enter('idle'); return; }
-      this.walkPhase += dt * c.fps;
+    if (this.state === 'walk' || this.state === 'depth') {
+      if (reduced && c.mode === 'auto') { this.resume(); return; }
+      const depthWalk = this.state === 'depth';
+      this.walkPhase += dt * (depthWalk ? TIMING.depthFps : c.fps);
       this.x += this.direction * c.speed * dt;
       if (this.x >= 1 - half) { this.x = 1 - half; this.direction = -1; }
       if (this.x <= half) { this.x = half; this.direction = 1; }
-      this.remaining -= dt;
-      if (c.mode === 'auto' && this.remaining <= 0) this.enter('idle');
+      if (depthWalk) {
+        if (depthEdge) {
+          this.depthDirection *= -1;
+          this.depthLegs -= 1;
+          if (this.depthLegs === 0) this.resume();
+        }
+      } else {
+        this.remaining -= dt;
+        if (c.mode === 'auto' && this.remaining <= 0) this.enter('idle');
+      }
     } else {
       this.remaining -= dt; this.nextBlink -= dt;
-      if (c.mode === 'walk' || (c.mode === 'auto' && !reduced && this.remaining <= 0)) this.enter('walk');
+      if (c.mode === 'auto' && !reduced && this.clock >= this.jumpAt) this.enter('jump');
+      else if (c.mode === 'auto' && this.remaining <= 0) this.autoAction(reduced);
+      else if (c.mode === 'walk') this.enter('walk');
       else if (this.nextBlink <= 0) this.enter('blink');
     }
   }
@@ -67,47 +169,81 @@ export class PetModel {
     if (this.state === 'pet') return this.elapsed < c.pet1 ? 'pet_1' : this.elapsed < c.pet1 + c.pet2 ? 'pet_2' : 'pet_1';
     if (this.state === 'afterglow') return 'idle';
     if (c.mode === 'still') return c.frame;
-    if (this.state === 'walk') return `walk_${Math.floor(this.walkPhase + 1e-9) % 4 + 1}`;
+    if (this.state === 'sit') return this.elapsed + EPSILON < this.sitBlinkUntil ? 'sit_blink' : 'sit';
+    if (this.state === 'sleep' || this.state === 'happy') return this.state;
+    if (this.state === 'eat') return `eat_${Math.floor(this.elapsed * c.eatFps + EPSILON) % 2 + 1}`;
+    if (this.state === 'jump') {
+      if (this.elapsed + EPSILON < TIMING.jumpReady) return 'jump_ready';
+      return this.elapsed + EPSILON < TIMING.jumpReady + c.jumpAir ? 'jump_air' : 'jump_land';
+    }
+    if (this.state === 'walk' || this.state === 'depth') {
+      const prefix = this.state === 'depth' && this.depthDirection > 0 ? 'walk_back' : 'walk';
+      return `${prefix}_${Math.floor(this.walkPhase + EPSILON) % 4 + 1}`;
+    }
     return this.state === 'blink' ? 'blink' : 'idle';
   }
 }
 
 const $ = id => document.getElementById(id);
 const settings = { ...DEFAULTS }, model = new PetModel(settings);
-const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart');
+const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart'), shadow = $('shadow');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
-let geometry = { width: 1, height: 1, size: 1, floor: 1 };
+let geometry = { width: 1, height: 1, size: 1, floor: 1, depthRange: 0 };
 export function measure(width, height, c) {
-  // Reserve both the entire common canvas and the maximum intentional motion.
-  const margin = 12, motionRoom = 1 + c.breathStrength + c.bob;
-  const size = Math.max(1, Math.min(width * c.size, (width - margin * 2) / motionRoom, (height - margin * 2) / motionRoom));
-  return { width, height, size, floor: height - margin - size * (1 - CHARACTER.feetRatio) };
+  const margin = 12, ratio = CHARACTER.feetRatio;
+  const lift = Math.max(c.jumpHeight, c.bob, ratio * c.breathStrength, ratio * c.sleepBreathStrength);
+  const size = Math.max(1, Math.min(width * c.size, width - margin * 2, (height - margin * 2) / (1 + lift)));
+  const floor = height - margin - size * (1 - ratio);
+  // Both scale and floor vary linearly with depth. Fitting both endpoints
+  // keeps the whole canvas inside the room throughout the path.
+  const depthRange = Math.max(0, Math.min(height * c.depthRange, floor - height * .64,
+    floor - margin - size * c.farScale * (ratio + lift)));
+  return { width, height, size, floor, depthRange };
 }
 function layout() { geometry = measure(room.clientWidth, room.clientHeight, settings); model.update(0, geometry.width, geometry.size, motion.matches); render(); }
 function render() {
   if (!ready) return;
-  const { width, size, floor } = geometry, ratio = CHARACTER.feetRatio;
-  const walking = model.state === 'walk', idle = model.state === 'idle' || model.state === 'blink';
-  const breath = !motion.matches && idle && settings.mode !== 'still' && settings.mode !== 'pet' ? settings.breathStrength * (.5 + .5 * Math.sin(model.clock * 2 * Math.PI / settings.breathPeriod)) : 0;
+  const ratio = CHARACTER.feetRatio;
+  const size = geometry.size * model.scale();
+  const x = model.x * geometry.width, floor = geometry.floor - model.depth * geometry.depthRange;
+  const walking = model.state === 'walk' || model.state === 'depth';
+  const idle = model.state === 'idle' || model.state === 'blink';
+  const sleeping = model.state === 'sleep';
+  const breathing = !motion.matches && (sleeping || (idle && !['still', 'pet'].includes(settings.mode)));
+  const breathPeriod = sleeping ? settings.sleepBreathPeriod : settings.breathPeriod;
+  const breathStrength = sleeping ? settings.sleepBreathStrength : settings.breathStrength;
+  const breath = breathing ? breathStrength * (.5 + .5 * Math.sin(model.clock * 2 * Math.PI / breathPeriod)) : 0;
   // Upward only; feet never deliberately sink below the common floor.
   const bob = !motion.matches && walking ? size * settings.bob * Math.abs(Math.sin(model.walkPhase * Math.PI / 2)) : 0;
+  const air = model.airHeight();
+  const lift = size * air + bob;
   const flipped = walking ? model.direction < 0 : settings.flip !== (model.direction < 0);
   pet.style.width = pet.style.height = `${size}px`;
-  pet.style.transform = `translate(${model.x * width - size / 2}px, ${floor - size * ratio - bob}px)`;
-  sprite.style.transform = `scale(${flipped ? -1 : 1}, ${1 + breath})`;
+  pet.style.transform = `translate(${x - size / 2}px, ${floor - size * ratio - lift}px) scaleY(${1 + breath})`;
+  sprite.style.transform = `scaleX(${flipped ? -1 : 1})`;
+  shadow.style.left = `${x}px`;
+  shadow.style.top = `${floor}px`;
+  shadow.style.width = `${size * (.52 - air * .6)}px`;
+  shadow.style.height = `${size * .07}px`;
+  shadow.style.opacity = .22 - air * .35;
   const frame = model.frame();
   if (sprite.dataset.frame !== frame) { sprite.src = images[frame].src; sprite.dataset.frame = frame; }
   heart.hidden = !(model.state === 'pet' || model.state === 'afterglow');
   // Reuse one heart, with a fresh pulse at each accepted reaction.
   const pulse = model.state === 'pet' ? Math.min(1, model.elapsed / .2) : 1;
-  heart.style.transform = `translateY(${-8 * pulse}px) scale(${.7 + .3 * pulse})`;
+  heart.style.transform = `translate(-50%, ${-8 * pulse}px) scale(${.7 + .3 * pulse})`;
   heart.style.opacity = model.state === 'afterglow' ? Math.max(0, 1 - model.elapsed / settings.afterglow) : 1;
-  heart.style.left = `${model.x * width + size * .2}px`;
-  heart.style.top = `${Math.max(4, floor - size * .8)}px`;
-  const labels = { idle: 'のんびり', blink: 'まばたき', walk: 'おさんぽ', pet: 'うれしい！', afterglow: 'ほっこり' };
+  heart.style.left = `${Math.min(geometry.width - 18, Math.max(18, x + size * .2))}px`;
+  heart.style.top = `${Math.max(12, floor - lift - size * .8 * (1 + breath))}px`;
+  const labels = {
+    idle: 'のんびり', blink: 'まばたき', walk: 'おさんぽ', depth: 'お部屋をおさんぽ',
+    sit: 'おすわり', sleep: 'すやすや', wake: 'お目覚め', eat: 'もぐもぐ',
+    happy: 'やった！', jump: 'ジャンプ', pet: 'うれしい！', afterglow: 'ほっこり'
+  };
   const label = settings.mode === 'still' ? `静止：${frame}` : labels[model.state];
   if ($('status').textContent !== label) $('status').textContent = label;
+  $('replay').disabled = !model.canPreview();
   room.dataset.state = model.state;
 }
 function tick(now) {
@@ -121,8 +257,8 @@ function clearPointer() {
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
   activePointer = null; previousPointer = null; pointerDistance = 0; model.clearStroke();
 }
-function stop() { if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); }
-function stroke() { if (ready) { model.stroke(); render(); } }
+function stop() { if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); model.clearDeferredStroke(); }
+function stroke() { if (ready && pageActive && !document.hidden) { model.stroke(); render(); } }
 // Pointer activation is handled on down; ignore its later synthesized click,
 // including after a long hold. detail=0 retains keyboard/VoiceOver activation.
 pet.addEventListener('click', e => { if (e.detail === 0) stroke(); });
@@ -163,12 +299,17 @@ for (const [key, label, min, max, step] of CONTROLS) {
   text.textContent = label; input.type = 'range'; input.id = key; input.min = min; input.max = max; input.step = step;
   const value = document.createElement('output'); value.htmlFor = key;
   wrapper.append(text, input, value); $('controls').append(wrapper);
-  input.addEventListener('input', () => { settings[key] = Number(input.value); sync(); layout(); });
+  input.addEventListener('input', () => {
+    settings[key] = Number(input.value);
+    if (key === 'jumpMin' || key === 'jumpMax') model.scheduleJump();
+    sync(); layout();
+  });
 }
 function sync() {
   for (const [key] of CONTROLS) { $(key).value = settings[key]; $(key).nextElementSibling.value = settings[key]; }
   for (const key of ['mode', 'frame']) $(key).value = settings[key];
   for (const key of ['flip', 'returnViaPet1']) $(key).checked = settings[key];
+  $('replay').hidden = !PREVIEW_ACTIONS.includes(settings.mode);
   $('json').value = JSON.stringify({ character: CHARACTER.id, feetRatio: CHARACTER.feetRatio, ...settings }, null, 2);
 }
 for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventListener('change', () => {
@@ -177,6 +318,9 @@ for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventLis
   sync(); layout();
 });
 $('reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
+$('replay').addEventListener('click', () => {
+  if (ready && pageActive && !document.hidden) { model.preview(); render(); }
+});
 $('copy').addEventListener('click', async () => {
   sync();
   try { await navigator.clipboard.writeText($('json').value); $('copy-status').textContent = 'コピーしました。'; }
@@ -190,6 +334,6 @@ async function preload() {
     if (img.naturalWidth !== CHARACTER.canvas || img.naturalHeight !== CHARACTER.canvas) throw new Error(frame);
     return [frame, img];
   })));
-  ready = true; pet.hidden = false; pet.disabled = $('stroke').disabled = false; $('loading').hidden = true; layout(); schedule();
+  ready = true; pet.hidden = shadow.hidden = false; pet.disabled = $('stroke').disabled = false; $('loading').hidden = true; layout(); schedule();
 }
 preload().catch(() => { $('loading').hidden = true; $('error').hidden = false; $('error').textContent = '画像を読み込めませんでした。通信環境を確認して、このページを再読み込みしてください。'; });
