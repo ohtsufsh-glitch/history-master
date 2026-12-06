@@ -108,6 +108,12 @@ class CareBrowserTest(unittest.TestCase):
             if i==7:
                 self.assertIn('Lv.2になったよ',self.page.locator('#growth').inner_text())
                 self.assertEqual(self.page.locator('#level').inner_text(),'Lv.2')
+                self.assertEqual(self.points(),'0 / 55 Pt')
+                self.assertEqual(self.page.locator('#friendship').evaluate('e=>e.value'),0)
+            if i in [8,19]:
+                total,needed = (5,55) if i == 8 else (5,70)
+                self.assertEqual(self.points(),f'{total} / {needed} Pt')
+                self.assertAlmostEqual(self.page.locator('#friendship').evaluate('e=>e.value'),total/needed)
         self.assertEqual(self.page.locator('#coins').inner_text(),'0枚')
         before=self.points(); self.shop('toy');self.page.locator('#buy').click()
         self.assertIn('足りません',self.page.locator('#shop-message').inner_text())
@@ -122,3 +128,52 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'jump')
         self.page.locator('#food').evaluate('e=>e.click()')
         self.assertFalse(self.page.locator('#shop').evaluate('e=>e.open'))
+
+    def test_level_progress_and_max_from_cumulative_care(self):
+        self.page.evaluate('window.__wall=Date.now(); Date.now=()=>__wall')
+        previous = 0
+        for total, label, value, level in [(40,'0 / 55 Pt',0,2), (45,'5 / 55 Pt',5/55,2),
+                                           (95,'0 / 70 Pt',0,3), (100,'5 / 70 Pt',5/70,3),
+                                           (900,'MAX',1,10)]:
+            self.page.evaluate("""count=>{for(let i=0;i<count;i++){
+              __wall+=86400000; document.querySelector('#stroke').click();
+            }}""", (total-previous)//5)
+            previous = total
+            self.assertEqual(self.points(),label)
+            self.assertAlmostEqual(self.page.locator('#friendship').evaluate('e=>e.value'),value)
+            self.assertEqual(self.page.locator('#level').inner_text(),f'Lv.{level}'+(' MAX' if level==10 else ''))
+            if total in [40,95,900]:
+                self.assertIn(f'Lv.{level}になったよ',self.page.locator('#growth').inner_text())
+
+    def test_care_dom_changes_only_with_displayed_values(self):
+        self.page.evaluate("""()=>{
+          const base=Date.now(); Date.now=()=>base+__time;
+          window.__mutations=[];
+          window.__careObserver=new MutationObserver(records=>__mutations.push(...records));
+          const options={subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['value','disabled']};
+          __careObserver.observe(document.querySelector('#care-status'),options);
+          __careObserver.observe(document.querySelector('.actions'),options);
+          __careObserver.observe(document.querySelector('#panel'),options);
+          document.querySelector('#stroke').focus();
+        }""")
+        self.step(1)
+        self.assertEqual(self.page.evaluate('__mutations.length'),0)
+        self.assertEqual(self.page.evaluate('document.activeElement.id'),'stroke')
+        self.page.locator('#stroke').evaluate('e=>e.click()')
+        self.assertEqual(self.points(),'5 / 40 Pt')
+        self.assertEqual(self.page.locator('#mood-value').inner_text(),'75')
+        self.assertEqual(self.page.locator('#mood').evaluate('e=>e.value'),75)
+        self.page.evaluate('__mutations=[]')
+        self.step(2.49)
+        self.assertEqual(self.page.locator('#growth').inner_text(),'+5 Pt')
+        self.assertEqual(self.page.evaluate("__mutations.filter(m=>document.querySelector('#care-status').contains(m.target)).length"),0)
+        self.step(.01)
+        self.assertEqual(self.page.locator('#growth').inner_text(),'')
+        self.assertEqual(self.page.evaluate('document.activeElement.id'),'stroke')
+        self.page.evaluate('__mutations=[]');self.step(.1)
+        self.assertEqual(self.page.evaluate('__mutations.length'),0)
+        self.page.evaluate('Date.now=()=>1e13; window.dispatchEvent(new Event("pageshow"))')
+        self.assertEqual(self.page.locator('#fullness-value').inner_text(),'0')
+        self.assertEqual(self.page.locator('#fullness').evaluate('e=>e.value'),0)
+        self.assertEqual(self.page.locator('#mood-value').inner_text(),'0')
+        self.assertEqual(self.page.evaluate('__loops()'),1)

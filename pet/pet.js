@@ -1,4 +1,4 @@
-import { ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.68';
+import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.68';
 import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.68';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
@@ -191,7 +191,7 @@ const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart')
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false, selectedItem = null;
-let growthUntil = 0;
+let growthUntil = 0, panelBusy = null;
 let geometry = { width: 1, height: 1, size: 1, floor: 1, depthRange: 0 };
 export function measure(width, height, c) {
   const margin = 12, ratio = CHARACTER.feetRatio;
@@ -246,27 +246,40 @@ function render() {
   };
   const label = settings.mode === 'still' ? `静止：${frame}` : labels[model.state];
   if ($('status').textContent !== label) $('status').textContent = label;
-  $('replay').disabled = !model.canPreview();
+  updateCare('replay', 'disabled', !model.canPreview());
   room.dataset.state = model.state;
 }
+// Compare the displayed properties before writing: keep live regions, output
+// nodes and focused controls intact while the real-time model keeps ticking.
+function updateCare(id, property, value) {
+  const element = $(id);
+  if (element[property] !== value) element[property] = value;
+}
 function renderCare() {
-  const p = progress(care.points);
-  $('level').textContent = `Lv.${p.level}${p.level === 10 ? ' MAX' : ''}`;
-  $('points').textContent = p.next === undefined ? `${care.points} Pt / MAX` : `${care.points} / ${p.next} Pt`;
-  $('friendship').value = p.value;
+  const p = progress(care.points), start = LEVELS[p.level - 1];
+  updateCare('level', 'textContent', `Lv.${p.level}${p.level === 10 ? ' MAX' : ''}`);
+  updateCare('points', 'textContent', p.next === undefined ? 'MAX' : `${care.points - start} / ${p.next - start} Pt`);
+  updateCare('friendship', 'value', p.value);
   for (const key of ['fullness', 'mood']) {
-    $(key).value = care[key]; $(`${key}-value`).value = Math.round(care[key]);
+    const displayed = Math.round(care[key]);
+    updateCare(key, 'value', displayed);
+    updateCare(`${key}-value`, 'value', String(displayed));
   }
-  $('coins').textContent = `${care.coins}枚`;
-  $('care-message').textContent = settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
-    care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。';
+  updateCare('coins', 'textContent', `${care.coins}枚`);
+  updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
+    care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
   const blocked = !ready || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump';
-  $('food').disabled = $('toy').disabled = blocked;
-  $('buy').disabled = blocked || !selectedItem;
-  $('stroke').disabled = !ready || purchaseBusy;
-  $('care-reset').disabled = purchaseBusy;
-  for (const control of $('panel').querySelectorAll('input,select,button')) control.disabled = purchaseBusy;
-  if (Date.now() >= growthUntil && $('growth').textContent) $('growth').textContent = '';
+  for (const id of ['food', 'toy']) updateCare(id, 'disabled', blocked);
+  updateCare('buy', 'disabled', blocked || !selectedItem);
+  updateCare('stroke', 'disabled', !ready || purchaseBusy);
+  updateCare('care-reset', 'disabled', purchaseBusy);
+  if (panelBusy !== purchaseBusy) {
+    for (const control of $('panel').querySelectorAll('input,select,button')) {
+      if (control.disabled !== purchaseBusy) control.disabled = purchaseBusy;
+    }
+    panelBusy = purchaseBusy;
+  }
+  if (Date.now() >= growthUntil) updateCare('growth', 'textContent', '');
 }
 function applyCare(next) {
   const gained = next.points - care.points, oldLevel = progress(care.points).level;
