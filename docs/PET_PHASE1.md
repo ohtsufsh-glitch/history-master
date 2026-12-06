@@ -32,7 +32,7 @@ Cloud環境には今回HTTPプレビューポートが設定されていない�
 - `tests/pet_phase1_test.py`、`.github/workflows/pet-phase1.yml`：新機能の検査。
 - `scripts/capture_pet_phase1.py`：公開可能な試作だけのキャプチャ生成。
 
-本体変更はAPP_VERSIONと既存配信参照の `?v=1.7.64` 同期のみ。
+本体とランナーの既存ファイル変更はAPP_VERSIONと配信参照の `?v=1.7.64` / `&v=1.7.64` 同期のみ。
 版更新は既存 `scripts/bump_app_version.py` を使用。`is_app_path`にpet/を追加し、新設・変更・削除・移動の版検査を追加した。
 本体・ランナーの処理、既存素材、DB v10、backup v10、snapshot v2、問題schemaVersion 1は変更しない。
 IndexedDB・Storage・課金・親iframe連携・Service Worker・外部CDNへの依存は試作にない。設定はメモリ内だけ。
