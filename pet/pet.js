@@ -1,4 +1,5 @@
-import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.67';
+import { ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.68';
+import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.68';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const EPSILON = 1e-9; // Keep exact frame boundaries stable under fractional steps.
@@ -189,6 +190,8 @@ const settings = { ...DEFAULTS }, model = new PetModel(settings);
 const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart'), shadow = $('shadow');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
+let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false, selectedItem = null;
+let growthUntil = 0;
 let geometry = { width: 1, height: 1, size: 1, floor: 1, depthRange: 0 };
 export function measure(width, height, c) {
   const margin = 12, ratio = CHARACTER.feetRatio;
@@ -246,19 +249,61 @@ function render() {
   $('replay').disabled = !model.canPreview();
   room.dataset.state = model.state;
 }
+function renderCare() {
+  const p = progress(care.points);
+  $('level').textContent = `Lv.${p.level}${p.level === 10 ? ' MAX' : ''}`;
+  $('points').textContent = p.next === undefined ? `${care.points} Pt / MAX` : `${care.points} / ${p.next} Pt`;
+  $('friendship').value = p.value;
+  for (const key of ['fullness', 'mood']) {
+    $(key).value = care[key]; $(`${key}-value`).value = Math.round(care[key]);
+  }
+  $('coins').textContent = `${care.coins}枚`;
+  $('care-message').textContent = settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
+    care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。';
+  const blocked = !ready || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump';
+  $('food').disabled = $('toy').disabled = blocked;
+  $('buy').disabled = blocked || !selectedItem;
+  $('stroke').disabled = !ready || purchaseBusy;
+  $('care-reset').disabled = purchaseBusy;
+  for (const control of $('panel').querySelectorAll('input,select,button')) control.disabled = purchaseBusy;
+  if (Date.now() >= growthUntil && $('growth').textContent) $('growth').textContent = '';
+}
+function applyCare(next) {
+  const gained = next.points - care.points, oldLevel = progress(care.points).level;
+  care = next;
+  if (gained > 0) {
+    const level = progress(care.points).level;
+    $('growth').textContent = `+${gained} Pt${level > oldLevel ? `　Lv.${level}になったよ！` : ''}`;
+    growthUntil = Date.now() + 2500;
+  }
+  renderCare();
+}
 function tick(now) {
   raf = null;
   if (!ready || document.hidden || !pageActive) { last = null; return; }
   const dt = last === null ? 0 : Math.min((now - last) / 1000, .25); last = now;
-  model.update(dt, geometry.width, geometry.size, motion.matches); render(); schedule();
+  const wasJump = model.state === 'jump';
+  model.update(dt, geometry.width, geometry.size, motion.matches);
+  if (wasJump && model.state === 'pet' && pendingCare && settings.mode === 'auto') applyCare(strokeCare(care, Date.now()));
+  if (model.state !== 'jump') pendingCare = false;
+  if (purchaseBusy && !['eat', 'happy'].includes(model.state)) purchaseBusy = false;
+  care = elapse(care, Date.now()); renderCare(); render(); schedule();
 }
 function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
 function clearPointer() {
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
-  activePointer = null; previousPointer = null; pointerDistance = 0; model.clearStroke();
+  activePointer = null; previousPointer = null; pointerDistance = 0; pendingCare = false; model.clearStroke();
 }
 function stop() { if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); model.clearDeferredStroke(); }
-function stroke() { if (ready && pageActive && !document.hidden) { model.stroke(); render(); } }
+function stroke(moving = false) {
+  if (!ready || !pageActive || document.hidden || purchaseBusy || $('shop').open) return;
+  if (settings.mode === 'auto') {
+    if (model.state === 'jump') pendingCare = true;
+    else applyCare(strokeCare(care, Date.now()));
+  }
+  if (moving) model.moveStroke(); else model.stroke();
+  render();
+}
 // Pointer activation is handled on down; ignore its later synthesized click,
 // including after a long hold. detail=0 retains keyboard/VoiceOver activation.
 pet.addEventListener('click', e => { if (e.detail === 0) stroke(); });
@@ -278,16 +323,16 @@ pet.addEventListener('pointermove', e => {
     pointerDistance += Math.hypot(e.clientX - previousPointer.x, e.clientY - previousPointer.y);
     if (pointerDistance >= 6) {
       pointerDistance %= 6; // One recent movement timestamp, never an input queue.
-      model.moveStroke(); render();
+      stroke(true);
     }
   }
   previousPointer = { x: e.clientX, y: e.clientY };
 });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, clearPointer);
-$('stroke').addEventListener('click', stroke);
-document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { last = null; schedule(); } });
+$('stroke').addEventListener('click', () => stroke());
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { care = elapse(care, Date.now()); renderCare(); last = null; schedule(); } });
 window.addEventListener('pagehide', () => { pageActive = false; stop(); });
-window.addEventListener('pageshow', () => { pageActive = true; last = null; schedule(); });
+window.addEventListener('pageshow', () => { pageActive = true; care = elapse(care, Date.now()); renderCare(); last = null; schedule(); });
 new ResizeObserver(layout).observe(room);
 window.visualViewport?.addEventListener('resize', layout);
 motion.addEventListener('change', () => { $('motion-note').hidden = !motion.matches; layout(); });
@@ -326,7 +371,45 @@ $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('json').value); $('copy-status').textContent = 'コピーしました。'; }
   catch { $('copy-status').textContent = '下のJSONを選択してコピーしてください。'; $('json').focus({ preventScroll: true }); $('json').select(); }
 });
-sync();
+function closeShop() {
+  selectedItem = null; $('confirmation').hidden = true; $('shop-message').textContent = '';
+  if ($('shop').open) $('shop').close();
+}
+function openShop(kind) {
+  if (!ready || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
+  clearPointer(); model.clearDeferredStroke(); selectedItem = null;
+  $('confirmation').hidden = true; $('items').replaceChildren(); $('shop-message').textContent = '';
+  for (const item of ITEMS.filter(item => item.kind === kind)) {
+    const button = document.createElement('button'); button.textContent = `${item.name}　${item.cost}枚`;
+    button.addEventListener('click', () => {
+      selectedItem = item.id; $('item-name').textContent = item.name;
+      $('item-effect').textContent = `試用コイン ${item.cost}枚 ／ 満腹度 +${item.fullness}・ごきげん度 +${item.mood}・なかよし +${item.points} Pt`;
+      $('confirmation').hidden = false; renderCare(); $('buy').focus();
+    });
+    $('items').append(button);
+  }
+  $('shop').showModal(); renderCare();
+}
+$('food').addEventListener('click', () => openShop('food'));
+$('toy').addEventListener('click', () => openShop('toy'));
+$('shop-cancel').addEventListener('click', closeShop);
+$('shop').addEventListener('cancel', closeShop);
+$('shop').addEventListener('close', () => { selectedItem = null; });
+$('buy').addEventListener('click', () => {
+  if (!selectedItem || !$('shop').open || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
+  const id = selectedItem; selectedItem = null; // Consume the confirmation before any state change.
+  const result = purchase(care, id, Date.now());
+  if (result.error) { care = result.state; $('shop-message').textContent = result.error; renderCare(); return; }
+  purchaseBusy = true; clearPointer(); model.clearDeferredStroke();
+  applyCare(result.state); model.enter(result.item.kind === 'food' ? 'eat' : 'happy');
+  closeShop(); render(); renderCare();
+});
+$('care-reset').addEventListener('click', () => {
+  if (purchaseBusy || !confirm('育成状態と試用コインを初期状態（120枚）に戻しますか？ 動きの調整はそのままです。')) return;
+  closeShop(); clearPointer(); model.clearDeferredStroke(); care = initialCare(Date.now());
+  $('growth').textContent = ''; growthUntil = 0; renderCare();
+});
+sync(); renderCare();
 async function preload() {
   images = Object.fromEntries(await Promise.all(CHARACTER.frames.map(async frame => {
     const img = new Image(); img.src = CHARACTER.base + frame + '.webp' + new URL(import.meta.url).search;

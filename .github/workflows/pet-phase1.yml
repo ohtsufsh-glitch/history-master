@@ -5,6 +5,8 @@ on:
       - 'pet/**'
       - 'assets/pet/**'
       - 'tests/pet_phase1_test.py'
+      - 'tests/pet_care_test.py'
+      - 'tests/pet_care_model_test.mjs'
       - 'tests/app_version_test.py'
       - 'scripts/check_app_version.py'
       - 'scripts/capture_pet_stage2.py'
@@ -31,9 +33,12 @@ jobs:
       - name: Pet assets, deterministic behavior, browser and version regressions
         run: |
           python -m unittest discover -s tests -p 'pet_phase1_test.py' -v
+          python -m unittest discover -s tests -p 'pet_care_test.py' -v
+          node tests/pet_care_model_test.mjs
           python -m unittest discover -s tests -p 'app_version_test.py' -v
           node --input-type=module --check < pet/pet.js
           node --input-type=module --check < pet/config.js
+          node --input-type=module --check < pet/care.js
           git diff --check origin/main...HEAD
       - uses: actions/upload-artifact@v4
         if: always()
