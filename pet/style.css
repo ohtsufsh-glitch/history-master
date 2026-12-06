@@ -28,3 +28,30 @@ button,select,input,textarea { font:inherit; } button,summary,select { min-heigh
   #room { height:72vh; height:72svh; min-height:220px; }
   .actions { margin-top:6px; }
 }
+
+.care-layout { display:grid; grid-template-areas:"stats" "room" "actions"; gap:10px; }
+#care-status { grid-area:stats; background:#fffdf7; border-radius:16px; padding:10px 16px; }
+#care-status h2 { font-size:1.15rem; margin:0 0 6px; }
+#care-status label { display:grid; grid-template-columns:1fr auto; gap:2px 8px; margin:5px 0; }
+progress { grid-column:1 / -1; width:100%; height:12px; accent-color:#587b61; }
+#care-status p { margin:4px 0; font-size:.9rem; }
+#growth { min-height:1.65em; color:#805226; }
+.care-layout > #room { grid-area:room; height:clamp(200px,34svh,400px); }
+.care-layout > .actions { grid-area:actions; margin-top:0; gap:8px; }
+#stroke { min-width:100px; }
+.memory-note { font-size:.85rem; }
+dialog { width:min(94%,460px); max-height:90svh; overflow:auto; border:1px solid #bba487; border-radius:18px; color:inherit; background:#fffdf7; }
+dialog::backdrop { background:#30271c66; }
+#items { display:grid; gap:8px; }
+#items button { text-align:left; }
+#confirmation button { width:100%; }
+@media (min-width:760px) and (orientation:landscape) {
+  .care-layout { grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr); grid-template-rows:1fr auto; grid-template-areas:"room stats" "room actions"; }
+  .care-layout > #room { height:max(270px,64svh); }
+}
+@media (max-height:500px) and (min-width:760px) and (orientation:landscape) {
+  #care-status { padding:6px 12px; } #care-status p { line-height:1.3; }
+  .care-layout > #room { height:72svh; }
+}
+@media (prefers-reduced-motion:reduce) { progress { transition:none; } }
+@media (max-height:500px) and (orientation:landscape) { .care-layout > #room { min-height:220px; } }
