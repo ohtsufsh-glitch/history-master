@@ -325,7 +325,8 @@ class PetBrowserTest(unittest.TestCase):
         for w,h in [(390,844),(667,375),(844,390),(874,402),(667,280),(820,1180),(1180,820),(320,900),(700,500),(390,844)]:
             self.page.set_viewport_size({'width':w,'height':h});self.step(.02)
             self.page.wait_for_function("document.querySelector('#room').clientWidth>0",polling=50)
-            self.assertTrue(self.page.evaluate("""()=>{const r=document.querySelector('#room').getBoundingClientRect(),p=document.querySelector('#pet').getBoundingClientRect();return p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom&&document.documentElement.scrollWidth<=innerWidth}"""))
+            # ResizeObserver uses the real browser rendering cycle, not __step.
+            self.page.wait_for_function("""()=>{const r=document.querySelector('#room').getBoundingClientRect(),p=document.querySelector('#pet').getBoundingClientRect();return p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom&&document.documentElement.scrollWidth<=innerWidth}""",polling=50)
             self.assertEqual(self.page.evaluate('scrollY'),0)
         self.page.set_viewport_size({'width':667,'height':280})
         self.page.locator('#panel').evaluate('e=>e.open=true')
