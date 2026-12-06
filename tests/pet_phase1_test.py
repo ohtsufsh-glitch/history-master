@@ -1,4 +1,4 @@
-"""Phase 1: real assets, deterministic clock/random, independent browser contexts.
+"""Pet prototype: real assets, deterministic clock/random, independent browser contexts.
 PET_BROWSER=webkit to run with installed Playwright WebKit. No private fixtures.
 """
 import functools
@@ -42,6 +42,50 @@ class AssetTest(unittest.TestCase):
                 self.assertEqual(list(im.getchannel('A').getbbox()), measured['frames'][name]['alpha_gt_0_bbox'])
             self.assertEqual(f['feet_bottom_y'], 438)
             self.assertAlmostEqual(f['feetRatio'], 438 / 512, places=6)
+
+    def test_stage2_assets_and_metadata(self):
+        base = ROOT / 'assets/pet/shiba'
+        expected = {
+            'a': ['sit', 'sit_blink', 'sleep', 'eat_1', 'eat_2', 'happy'],
+            'b': ['walk_back_1', 'walk_back_2', 'walk_back_3', 'walk_back_4', 'jump_ready', 'jump_air', 'jump_land'],
+        }
+        mouth = {'eat_1.webp': [387, 307], 'eat_2.webp': [394, 292]}
+        boxes = {}
+        for stage, frames in expected.items():
+            data = json.loads((base / f'stage2{stage}_metadata.json').read_text())
+            self.assertEqual(data['asset_count'], len(frames))
+            self.assertEqual({item['file'] for item in data['files']}, {f'{name}.webp' for name in frames})
+            canvas = data['canvas']
+            self.assertEqual(canvas.get('nominal_feet_y', canvas.get('nominal_feet_y_px')), 438)
+            self.assertEqual(canvas['feet_ratio'], 438 / 512)
+            for item in data['files']:
+                name = item['file']
+                with self.subTest(frame=name):
+                    path = base / name
+                    raw = path.read_bytes()
+                    self.assertEqual(hashlib.sha256(raw).hexdigest(), item['sha256'])
+                    self.assertEqual(len(raw), item['bytes'])
+                    self.assertEqual((raw[:4], raw[8:16]), (b'RIFF', b'WEBPVP8L'))
+                    self.assertTrue(item['lossless'] and item['alpha'])
+                    with Image.open(path) as image:
+                        self.assertEqual((image.format, image.size, image.mode), ('WEBP', (512, 512), 'RGBA'))
+                        self.assertEqual(item['size_px'], [512, 512])
+                        alpha = image.getchannel('A')
+                        self.assertEqual(alpha.getextrema(), (0, 255))
+                        bbox = alpha.getbbox()
+                        boxes[name] = bbox
+                        self.assertEqual(list(bbox), item['bbox_alpha_gt_0_exclusive'])
+                        self.assertTrue(all(0 < limit < 512 for limit in bbox))
+                        self.assertEqual(item['feet_nominal_px'], [256, 438])
+                        self.assertEqual(item['feet_y_nominal_px'], 438)
+                        self.assertEqual(item['feet_ratio'], 438 / 512)
+                        if name in mouth:
+                            self.assertEqual(item['mouth_anchor_px'], mouth[name])
+                            self.assertGreater(alpha.getpixel(tuple(mouth[name])), 0)
+                            for px, normalized in zip(mouth[name], item['mouth_anchor_normalized']):
+                                self.assertAlmostEqual(px / 512, normalized, places=6)
+        self.assertEqual(boxes['eat_1.webp'], boxes['eat_2.webp'])
+        self.assertEqual(boxes['sit.webp'], boxes['sit_blink.webp'])
 
 class PetBrowserTest(unittest.TestCase):
     @classmethod
@@ -90,6 +134,210 @@ class PetBrowserTest(unittest.TestCase):
 
     def state(self):
         return self.page.locator('#room').get_attribute('data-state')
+
+    def frame(self):
+        return self.page.locator('#sprite').get_attribute('data-frame')
+
+    def room_geometry(self):
+        return self.page.evaluate("""()=>{
+          const rect = id => document.getElementById(id).getBoundingClientRect().toJSON();
+          return Object.fromEntries(['room', 'pet', 'sprite', 'shadow', 'heart'].map(id => [id, rect(id)]));
+        }""")
+
+    def assert_room_geometry(self, grounded=False):
+        geometry = self.room_geometry()
+        room, pet, sprite, shadow = (geometry[key] for key in ('room', 'pet', 'sprite', 'shadow'))
+        self.assertAlmostEqual(pet['left'] + pet['width'] / 2, shadow['left'] + shadow['width'] / 2, delta=.06)
+        for edge in ['top', 'bottom', 'left', 'right']:
+            self.assertAlmostEqual(pet[edge], sprite[edge], delta=.06)
+        self.assertGreaterEqual(sprite['left'], room['left'])
+        self.assertGreaterEqual(sprite['top'], room['top'])
+        self.assertLessEqual(sprite['right'], room['right'])
+        self.assertLessEqual(sprite['bottom'], room['bottom'])
+        if grounded:
+            self.assertAlmostEqual(sprite['top'] + sprite['height'] * 438 / 512,
+                                   shadow['top'] + shadow['height'] / 2, delta=.06)
+        return geometry
+
+    def test_stage2_sit_blink_sleep_eat_and_happy(self):
+        self.mode('sit')
+        self.assertEqual(self.frame(), 'sit')
+        self.step(4.5)
+        self.assertEqual(self.frame(), 'sit_blink')
+        self.step(.14)
+        self.assertEqual(self.frame(), 'sit_blink')
+        self.step(.01)
+        self.assertEqual(self.frame(), 'sit')
+        self.step(2.85)
+        self.assertEqual(self.state(), 'idle')
+        self.mode('sleep')
+        self.assertEqual(self.frame(), 'sleep')
+        before = self.assert_room_geometry(grounded=True)
+        self.step(1.25)
+        after = self.assert_room_geometry(grounded=True)
+        self.assertNotAlmostEqual(before['sprite']['height'], after['sprite']['height'], delta=.05)
+        self.step(13.74)
+        self.assertEqual(self.state(), 'sleep')
+        self.step(.01)
+        self.assertEqual(self.state(), 'idle')
+        self.mode('eat')
+        first = self.room_geometry()['sprite']
+        for seconds, frame in [(.24, 'eat_1'), (.01, 'eat_2'), (.24, 'eat_2'), (.01, 'eat_1')]:
+            self.step(seconds)
+            self.assertEqual(self.frame(), frame)
+            self.assertEqual(self.room_geometry()['sprite'], first)
+        self.step(2.49)
+        self.assertEqual(self.state(), 'eat')
+        self.step(.01)
+        self.assertEqual(self.state(), 'idle')
+        self.page.locator('#replay').evaluate('button => button.click()')
+        self.assertEqual(self.frame(), 'eat_1')
+        self.step(.25)
+        self.assertEqual(self.frame(), 'eat_2')
+        self.page.locator('#replay').evaluate('button => button.click()')
+        self.assertEqual(self.frame(), 'eat_1')
+        self.mode('happy')
+        self.step(.64)
+        self.assertEqual(self.frame(), 'happy')
+        self.step(.01)
+        self.assertEqual(self.state(), 'idle')
+
+    def test_stage2_depth_and_jump_geometry(self):
+        self.mode('still')
+        front = self.assert_room_geometry(grounded=True)
+        self.mode('depth')
+        self.assertEqual(self.frame(), 'walk_back_1')
+        self.step(.17)
+        self.assertEqual(self.frame(), 'walk_back_2')
+        self.step(3.41)
+        self.assertTrue(self.frame().startswith('walk_') and not self.frame().startswith('walk_back_'))
+        far = self.assert_room_geometry()
+        self.assertAlmostEqual(far['sprite']['width'] / front['sprite']['width'], .75, delta=.004)
+        self.assertLess(far['shadow']['top'], front['shadow']['top'])
+        self.mode('jump')  # Repeat at depth, with the floor position held constant.
+        self.assertEqual(self.frame(), 'jump_ready')
+        self.assertTrue(self.page.locator('#replay').is_disabled())
+        ready = self.assert_room_geometry(grounded=True)
+        self.step(.10)
+        self.assertEqual(self.frame(), 'jump_air')
+        self.step(.25)
+        peak = self.assert_room_geometry()
+        self.assertEqual(peak['shadow']['y'], ready['shadow']['y'])
+        self.assertAlmostEqual(ready['sprite']['y'] - peak['sprite']['y'], .15 * peak['sprite']['width'], delta=.06)
+        self.step(.25)
+        self.assertEqual(self.frame(), 'jump_land')
+        self.assert_room_geometry(grounded=True)
+        self.step(.10)
+        self.assertEqual(self.state(), 'idle')
+        self.mode('depth')
+        self.step(7.2)
+        self.assertEqual(self.state(), 'idle')
+
+    def test_stage2_actions_and_stroke_priority(self):
+        for mode in ['sit', 'eat', 'happy', 'depth']:
+            self.mode(mode)
+            self.page.locator('#stroke').evaluate('button => button.click()')
+            self.assertEqual(self.state(), 'pet', mode)
+            self.step(2.1)
+            self.assertEqual(self.state(), 'idle', mode)
+        self.mode('sleep')
+        self.page.locator('#stroke').evaluate('button => button.click()')
+        self.assertEqual(self.state(), 'wake')
+        self.assertEqual(self.frame(), 'idle')
+        self.step(.1)
+        self.assertEqual(self.state(), 'pet')
+        self.mode('jump')
+        self.step(.25)
+        self.page.evaluate("for(let n=0;n<50;n++)document.querySelector('#stroke').click()")
+        self.assertEqual(self.frame(), 'jump_air')
+        self.step(.35)
+        self.assertEqual(self.frame(), 'jump_land')
+        self.step(.10)
+        self.assertEqual(self.state(), 'pet')
+        self.step(2.1)
+        self.assertEqual(self.state(), 'idle')
+        self.assertEqual(self.page.locator('#heart').count(), 1)
+        self.assertEqual(self.page.evaluate('__loops()'), 1)
+
+    def test_stage2_deferred_stroke_clears_and_auto_reduced_motion(self):
+        for cancel in ['visibility', 'mode', 'reset']:
+            self.mode('jump')
+            self.step(.25)
+            self.page.locator('#stroke').evaluate('button => button.click()')
+            if cancel == 'visibility':
+                self.page.evaluate("""()=>{
+                  for(const value of [true,false]){
+                    Object.defineProperty(document,'hidden',{value,configurable:true});
+                    document.dispatchEvent(new Event('visibilitychange'));
+                  }
+                }""")
+                still_air = self.frame()
+                self.step(.01)
+                self.assertEqual(self.frame(), still_air)
+            elif cancel == 'mode':
+                self.mode('pet')
+            else:
+                self.page.locator('#reset').evaluate('button => button.click()')
+            self.step(.8)
+            self.assertEqual(self.state(), 'idle', cancel)
+            self.assertTrue(self.page.locator('#heart').evaluate('e => e.hidden'))
+            self.assertEqual(self.page.evaluate('__loops()'), 1)
+        result = self.page.evaluate("""async()=>{
+          const {PetModel} = await import(document.querySelector('script[type="module"]').src);
+          const defaults = JSON.parse(document.querySelector('#json').value);
+          const nextAction = (random, reduced=false) => {
+            const model = new PetModel(defaults, () => random);
+            model.update(5, 1000, 250, reduced);
+            return model.state;
+          };
+          const jumpStates = [false, true].map(reduced => {
+            const model = new PetModel(defaults, () => .5);
+            model.clock = model.jumpAt;
+            model.update(.01, 1000, 250, reduced);
+            return model.state;
+          });
+          return [[.05,.2,.5,.9].map(random=>nextAction(random)),nextAction(.9,true), ...jumpStates];
+        }""")
+        self.assertEqual(result, [['sleep', 'sit', 'walk', 'depth'], 'sit', 'jump', 'idle'])
+
+    def test_stage2_controls_copy_restore_and_constrained_layout(self):
+        self.page.locator('#panel').evaluate('e => e.open = true')
+        defaults = json.loads(self.page.locator('#json').input_value())
+        additions = {
+            'sitMin': 2, 'sitMax': 8, 'sleepMin': 8, 'sleepMax': 16,
+            'sleepBreathStrength': .013, 'sleepBreathPeriod': 6, 'eatFps': 5, 'eatDuration': 2,
+            'happyDuration': .5, 'depthRange': .35, 'farScale': 1, 'depthSpeed': 1,
+            'jumpHeight': .3, 'jumpAir': 1, 'jumpMin': 7, 'jumpMax': 11,
+        }
+        self.page.evaluate("""changes=>{
+          for (const [id,value] of Object.entries({...changes,size:.7})) {
+            const input=document.getElementById(id);
+            input.value=value;
+            input.dispatchEvent(new Event('input'));
+          }
+          Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.__copied=text},configurable:true});
+          document.getElementById('copy').click();
+        }""", additions)
+        self.page.wait_for_function('window.__copied', polling=50)
+        copied = json.loads(self.page.evaluate('window.__copied'))
+        self.assertEqual({k:copied[k] for k in additions}, additions)
+        self.page.locator('#panel').evaluate('e => e.open = false')
+        self.mode('depth')
+        self.step(1)
+        self.mode('jump')
+        self.step(.6)
+        for width, height in [(320, 900), (667, 280), (390, 844), (1180, 820), (820, 1180)]:
+            self.page.set_viewport_size({'width': width, 'height': height})
+            self.page.wait_for_function("""()=>{
+              const room = document.querySelector('#room').getBoundingClientRect();
+              const pet = document.querySelector('#pet').getBoundingClientRect();
+              return pet.left >= room.left && pet.right <= room.right && pet.top >= room.top && pet.bottom <= room.bottom;
+            }""", polling=50)
+            self.assert_room_geometry()
+            self.assertEqual(self.page.evaluate('scrollY'), 0)
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+        self.page.locator('#reset').evaluate('e => e.click()')
+        self.assertEqual(json.loads(self.page.locator('#json').input_value()), defaults)
 
     def test_model_fps_speed_transitions_and_bounds(self):
         result = self.page.evaluate("""async()=>{
@@ -301,13 +549,18 @@ class PetBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate('__loops()'),1)
 
     def test_layout_frames_and_captures(self):
+        frames = self.page.locator('#frame option').evaluate_all('options=>options.map(option=>option.value)')
+        self.assertEqual(len(frames), 21)
+        self.assertEqual(len(set(frames)), 21)
         for name,w,h in [('iphone-portrait',390,844),('iphone-landscape',844,390),('small-landscape',667,375),('large-landscape',874,402),('browser-bars',667,280),('split-landscape',700,500),('ipad-portrait',820,1180),('ipad-landscape',1180,820),('split-view',320,900)]:
             self.page.set_viewport_size({'width':w,'height':h});self.mode('still')
             if h<=500 and w>h:
                 self.assertGreaterEqual(self.page.locator('#room').bounding_box()['height'],220)
             first_box=None
-            for frame in ['idle','blink','walk_1','walk_2','walk_3','walk_4','pet_1','pet_2']:
+            for frame in frames:
                 self.page.select_option('#frame',frame,force=True);self.step(.02)
+                self.assertEqual(self.frame(), frame)
+                self.assertEqual(self.page.locator('#sprite').evaluate("async e=>{await e.decode();return [e.naturalWidth,e.naturalHeight]}"), [512, 512])
                 box=self.page.locator('#sprite').bounding_box()
                 if first_box is None:first_box=box
                 self.assertEqual(box,first_box)

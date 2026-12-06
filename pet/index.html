@@ -3,26 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>わくわくペット｜段階① 試作</title>
-<link rel="stylesheet" href="style.css?v=1.7.65">
+<title>わくわくペット｜段階②-A/B 試作</title>
+<link rel="stylesheet" href="style.css?v=1.7.66">
 </head>
 <body>
 <main>
-  <header><span class="badge">段階①・独立試作</span><h1>わくわくペット <small>（仮称）</small></h1>
+  <header><span class="badge">段階②-A/B・独立試作</span><h1>わくわくペット <small>（仮称）</small></h1>
   <p>しば犬と、ひとやすみ。<strong>無料・記録なし</strong></p></header>
   <div id="room" aria-label="しば犬の仮のお部屋">
     <div class="window" aria-hidden="true"></div><div class="rug" aria-hidden="true"></div>
+    <div id="shadow" aria-hidden="true" hidden></div>
     <button id="pet" aria-label="しば犬を撫でる" disabled hidden><img id="sprite" alt="" draggable="false" width="512" height="512"></button>
     <span id="heart" aria-hidden="true" hidden>♥</span>
     <p id="loading" role="status">しば犬を呼んでいます…</p>
   </div>
   <p id="error" role="alert" hidden></p>
-  <div class="actions"><button id="stroke" disabled>なでる ♡</button><span id="status" aria-hidden="true">準備中</span></div>
+  <div class="actions">
+    <button id="stroke" disabled>なでる ♡</button>
+    <button id="replay" type="button" disabled hidden>もう一度再生</button>
+    <span id="status" aria-hidden="true">準備中</span>
+  </div>
   <p class="hint">しば犬をタップ、または上で指やマウスを動かしてね。キーボードでもボタンを押せます。</p>
-  <p id="motion-note" hidden>動きを減らす設定に合わせ、自動歩行・呼吸・上下動を控えています。調整パネルでは各動作を確認できます。</p>
+  <p id="motion-note" hidden>動きを減らす設定に合わせ、自動歩行・ジャンプや呼吸の動きを控えています。調整パネルでは各動作を確認できます。</p>
   <details id="panel"><summary>開発用・動きの調整</summary>
-    <p>変更はすぐ反映されます。このページを閉じると初期値に戻ります。</p>
-    <label>確認モード<select id="mode"><option value="auto">自動行動</option><option value="walk">歩行ループ</option><option value="idle">待機・まばたき</option><option value="pet">撫でる動作（ボタンで再生）</option><option value="still">フレーム静止</option></select></label>
+    <p>個別の動きは、お部屋の下の「もう一度再生」で見直せます。このページを閉じると初期値に戻ります。</p>
+    <label>確認モード<select id="mode">
+      <option value="auto">自動行動</option>
+      <option value="walk">左右歩行ループ</option>
+      <option value="idle">待機・まばたき</option>
+      <option value="pet">撫でる動作（ボタンで再生）</option>
+      <option value="sit">おすわり・まばたき</option>
+      <option value="sleep">睡眠</option>
+      <option value="eat">食事</option>
+      <option value="happy">喜び</option>
+      <option value="depth">奥行き移動</option>
+      <option value="jump">ジャンプ</option>
+      <option value="still">フレーム静止</option>
+    </select></label>
     <label>静止フレーム<select id="frame"></select></label>
     <div id="controls"></div>
     <label class="check"><input type="checkbox" id="flip">左右反転確認（歩行以外）</label>
@@ -33,5 +50,5 @@
   </details>
   <footer>動きと操作感を評価するための試作です。育成・コイン・学習データの保存はありません。</footer>
 </main>
-<script type="module" src="pet.js?v=1.7.65"></script>
+<script type="module" src="pet.js?v=1.7.66"></script>
 </body></html>

@@ -1,0 +1,291 @@
+{
+  "project": "歴史マスター / わくわくペット",
+  "asset_pack": "stage_2a_shiba_extra_six",
+  "baseline": "stage 1 shiba 8 frames (unchanged, not included)",
+  "asset_count": 6,
+  "canvas": {
+    "width": 512,
+    "height": 512,
+    "format": "WebP lossless with alpha",
+    "pixel_coordinates": "origin top-left; x right; y down",
+    "bbox_rule": "alpha > 0; [left, top, right, bottom] right/bottom exclusive",
+    "nominal_feet_y": 438,
+    "feet_ratio": 0.85546875,
+    "nominal_feet_is_not_bbox_bottom": true,
+    "natural_horizontal_flip": true
+  },
+  "recommended_animations": {
+    "sitting": {
+      "sequence": [
+        "sit.webp"
+      ],
+      "hold": "until action changes"
+    },
+    "sitting_blink": {
+      "sequence": [
+        "sit.webp",
+        "sit_blink.webp",
+        "sit.webp"
+      ],
+      "blink_hold_ms": 150,
+      "blink_every_seconds": [
+        3,
+        6
+      ]
+    },
+    "sleeping": {
+      "sequence": [
+        "sleep.webp"
+      ],
+      "hold": "until wake-up",
+      "add_transform": "gentle breathing scale 0.5% to 1%"
+    },
+    "eating": {
+      "sequence": [
+        "eat_1.webp",
+        "eat_2.webp"
+      ],
+      "loop": true,
+      "frame_duration_ms": 250,
+      "recommended_fps": 4
+    },
+    "happy": {
+      "sequence": [
+        "happy.webp"
+      ],
+      "hold_ms": 650,
+      "add_transform": "small vertical bob and optional hearts/stars outside asset"
+    }
+  },
+  "files": [
+    {
+      "file": "sit.webp",
+      "pose": "座る",
+      "bytes": 146950,
+      "sha256": "5ad928df20609cf6f7002603e01827ecd8c5fcc12dd4bbd4c3a9d5fdf5f99ef4",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 165277,
+      "alpha_partial_pixels": 96402,
+      "bbox_alpha_gt_0_exclusive": [
+        79,
+        50,
+        433,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true
+    },
+    {
+      "file": "sit_blink.webp",
+      "pose": "座ってまばたき",
+      "bytes": 146762,
+      "sha256": "f80c6dac51512fbb7c3a86852ab32ef04fa13d3e3af27e6ce85605ec9b5ffe17",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 165277,
+      "alpha_partial_pixels": 96402,
+      "bbox_alpha_gt_0_exclusive": [
+        79,
+        50,
+        433,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true
+    },
+    {
+      "file": "sleep.webp",
+      "pose": "眠る",
+      "bytes": 162680,
+      "sha256": "90cd7208f8a961e820d1e4c9cb53d069d913e1b4442f8bbc9833c6a62530041e",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 152616,
+      "alpha_partial_pixels": 109296,
+      "bbox_alpha_gt_0_exclusive": [
+        36,
+        139,
+        476,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true
+    },
+    {
+      "file": "eat_1.webp",
+      "pose": "食事（口を開く）",
+      "bytes": 168420,
+      "sha256": "f838956b2b02d73d087dac173606c21057889584afbed5c7fa60934140919194",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 148094,
+      "alpha_partial_pixels": 113718,
+      "bbox_alpha_gt_0_exclusive": [
+        50,
+        83,
+        463,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "mouth_anchor_px": [
+        387,
+        307
+      ],
+      "mouth_anchor_normalized": [
+        0.755859,
+        0.599609
+      ],
+      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box."
+    },
+    {
+      "file": "eat_2.webp",
+      "pose": "食事（口を閉じる）",
+      "bytes": 168022,
+      "sha256": "d18a49826a8d7e55f8f65aa840a683d3e12bcdca5fa67648e2ec38058cf6aee5",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 148094,
+      "alpha_partial_pixels": 113718,
+      "bbox_alpha_gt_0_exclusive": [
+        50,
+        83,
+        463,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "mouth_anchor_px": [
+        394,
+        292
+      ],
+      "mouth_anchor_normalized": [
+        0.769531,
+        0.570312
+      ],
+      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box."
+    },
+    {
+      "file": "happy.webp",
+      "pose": "喜ぶ",
+      "bytes": 156594,
+      "sha256": "fc2890ab1efd23797bd9966c08f1003a08e6bb92cb690925a8cdf4a5610acd6e",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 157706,
+      "alpha_partial_pixels": 104044,
+      "bbox_alpha_gt_0_exclusive": [
+        63,
+        66,
+        449,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true
+    }
+  ],
+  "notes": [
+    "Nominal ground anchor y=438 differs from measured nontransparent bottom; keep separate in engine.",
+    "eat_1 is mouth-edited from eat_2 for identical head/body registration.",
+    "sit_blink is eyes-edited from sit for identical posture, eliminating a large positional jump.",
+    "No bowl, food, effect, shadows, text or floor is embedded in delivered sprites.",
+    "Sprite design approved as stage-2A source candidate; actual Safari animation inspection for new frames remains to be performed."
+  ]
+}
