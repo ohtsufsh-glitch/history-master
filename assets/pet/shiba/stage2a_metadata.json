@@ -61,8 +61,8 @@
     {
       "file": "sit.webp",
       "pose": "座る",
-      "bytes": 146950,
-      "sha256": "5ad928df20609cf6f7002603e01827ecd8c5fcc12dd4bbd4c3a9d5fdf5f99ef4",
+      "bytes": 181082,
+      "sha256": "76211abf5c3a7d405afa57ff722aa35e93c494962d19e2ca66f940ea6d304f2b",
       "size_px": [
         512,
         512
@@ -74,12 +74,12 @@
         0,
         255
       ],
-      "alpha_zero_pixels": 165277,
-      "alpha_partial_pixels": 96402,
+      "alpha_zero_pixels": 144258,
+      "alpha_partial_pixels": 117001,
       "bbox_alpha_gt_0_exclusive": [
-        79,
-        50,
-        433,
+        61,
+        11,
+        450,
         438
       ],
       "feet_nominal_px": [
@@ -90,13 +90,16 @@
       "feet_ratio": 0.85546875,
       "bbox_bottom_y_exclusive": 438,
       "direction": "right-front",
-      "horizontal_flip_safe": true
+      "horizontal_flip_safe": true,
+      "previous_sha256": "5ad928df20609cf6f7002603e01827ecd8c5fcc12dd4bbd4c3a9d5fdf5f99ef4",
+      "scale_applied": 1.1,
+      "source": "previous approved visual revision; copied byte-for-byte"
     },
     {
       "file": "sit_blink.webp",
       "pose": "座ってまばたき",
-      "bytes": 146762,
-      "sha256": "f80c6dac51512fbb7c3a86852ab32ef04fa13d3e3af27e6ce85605ec9b5ffe17",
+      "bytes": 180236,
+      "sha256": "f0952da78f142bb71ab14ee64a55d3c67a3c5fe74795540023514272c6a0e6c7",
       "size_px": [
         512,
         512
@@ -108,12 +111,12 @@
         0,
         255
       ],
-      "alpha_zero_pixels": 165277,
-      "alpha_partial_pixels": 96402,
+      "alpha_zero_pixels": 144258,
+      "alpha_partial_pixels": 117001,
       "bbox_alpha_gt_0_exclusive": [
-        79,
-        50,
-        433,
+        61,
+        11,
+        450,
         438
       ],
       "feet_nominal_px": [
@@ -124,7 +127,10 @@
       "feet_ratio": 0.85546875,
       "bbox_bottom_y_exclusive": 438,
       "direction": "right-front",
-      "horizontal_flip_safe": true
+      "horizontal_flip_safe": true,
+      "previous_sha256": "f80c6dac51512fbb7c3a86852ab32ef04fa13d3e3af27e6ce85605ec9b5ffe17",
+      "scale_applied": 1.1,
+      "source": "previous approved visual revision; copied byte-for-byte"
     },
     {
       "file": "sleep.webp",
@@ -163,8 +169,8 @@
     {
       "file": "eat_1.webp",
       "pose": "食事（口を開く）",
-      "bytes": 168420,
-      "sha256": "f838956b2b02d73d087dac173606c21057889584afbed5c7fa60934140919194",
+      "bytes": 176648,
+      "sha256": "db2d512f0d9c384824b5bc53e9f7c3d18c15ba850199d6f01e53462801f5cb28",
       "size_px": [
         512,
         512
@@ -201,13 +207,16 @@
         0.755859,
         0.599609
       ],
-      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box."
+      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box.",
+      "previous_sha256": "f838956b2b02d73d087dac173606c21057889584afbed5c7fa60934140919194",
+      "scale_applied": 1,
+      "source": "previous approved visual revision; copied byte-for-byte"
     },
     {
       "file": "eat_2.webp",
       "pose": "食事（口を閉じる）",
-      "bytes": 168022,
-      "sha256": "d18a49826a8d7e55f8f65aa840a683d3e12bcdca5fa67648e2ec38058cf6aee5",
+      "bytes": 176782,
+      "sha256": "91b4c5e340ea5a3cd1f7a478c6352c4e1c52390dbd79003cf6faec467a5af57f",
       "size_px": [
         512,
         512
@@ -244,13 +253,16 @@
         0.769531,
         0.570312
       ],
-      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box."
+      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box.",
+      "previous_sha256": "d18a49826a8d7e55f8f65aa840a683d3e12bcdca5fa67648e2ec38058cf6aee5",
+      "scale_applied": 1,
+      "source": "previous approved visual revision; copied byte-for-byte"
     },
     {
       "file": "happy.webp",
       "pose": "喜ぶ",
-      "bytes": 156594,
-      "sha256": "fc2890ab1efd23797bd9966c08f1003a08e6bb92cb690925a8cdf4a5610acd6e",
+      "bytes": 199488,
+      "sha256": "cc205b37ba785836ba357a92bef68f90b0d25c15a3793efec8b2b78d0653dfb2",
       "size_px": [
         512,
         512
@@ -262,12 +274,12 @@
         0,
         255
       ],
-      "alpha_zero_pixels": 157706,
-      "alpha_partial_pixels": 104044,
+      "alpha_zero_pixels": 130179,
+      "alpha_partial_pixels": 131130,
       "bbox_alpha_gt_0_exclusive": [
-        63,
-        66,
-        449,
+        40,
+        21,
+        472,
         438
       ],
       "feet_nominal_px": [
@@ -278,7 +290,10 @@
       "feet_ratio": 0.85546875,
       "bbox_bottom_y_exclusive": 438,
       "direction": "right-front",
-      "horizontal_flip_safe": true
+      "horizontal_flip_safe": true,
+      "previous_sha256": "fc2890ab1efd23797bd9966c08f1003a08e6bb92cb690925a8cdf4a5610acd6e",
+      "scale_applied": 1.12,
+      "source": "previous approved visual revision; copied byte-for-byte"
     }
   ],
   "notes": [
@@ -287,5 +302,12 @@
     "sit_blink is eyes-edited from sit for identical posture, eliminating a large positional jump.",
     "No bowl, food, effect, shadows, text or floor is embedded in delivered sprites.",
     "Sprite design approved as stage-2A source candidate; actual Safari animation inspection for new frames remains to be performed."
-  ]
+  ],
+  "visual_revision": {
+    "archive": "wakuwaku_pet_shiba_stage2_revised_v2_webp.zip",
+    "archive_sha256": "27eb9fa7dcbeca1cde8a3e79ff2267695a84dda3555f7066037c2e502fe108ca",
+    "metadata_file": "metadata.json",
+    "metadata_sha256": "6542db2c903253bd0a3099978f36872c171ec086193d3e5808452ebca511d263",
+    "pack": "stage2_visual_revision_8_v2"
+  }
 }

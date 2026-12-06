@@ -1,4 +1,4 @@
-import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.66';
+import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.67';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const EPSILON = 1e-9; // Keep exact frame boundaries stable under fractional steps.
@@ -329,7 +329,7 @@ $('copy').addEventListener('click', async () => {
 sync();
 async function preload() {
   images = Object.fromEntries(await Promise.all(CHARACTER.frames.map(async frame => {
-    const img = new Image(); img.src = CHARACTER.base + frame + '.webp';
+    const img = new Image(); img.src = CHARACTER.base + frame + '.webp' + new URL(import.meta.url).search;
     await img.decode();
     if (img.naturalWidth !== CHARACTER.canvas || img.naturalHeight !== CHARACTER.canvas) throw new Error(frame);
     return [frame, img];

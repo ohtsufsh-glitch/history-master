@@ -43,6 +43,40 @@ class AssetTest(unittest.TestCase):
             self.assertEqual(f['feet_bottom_y'], 438)
             self.assertAlmostEqual(f['feetRatio'], 438 / 512, places=6)
 
+    def test_v2_revision_and_unchanged_bytes(self):
+        base = ROOT / 'assets/pet/shiba'
+        fixture = json.loads((ROOT / 'tests/fixtures/pet-stage2-v2.json').read_text())
+        self.assertEqual(len(list(base.glob('*.webp'))), 21)
+        self.assertEqual(len(fixture['unchanged_sha256']), 14)  # 13 images + feet JSON
+        for name, digest in fixture['unchanged_sha256'].items():
+            self.assertEqual(hashlib.sha256((base / name).read_bytes()).hexdigest(), digest, name)
+        actual = {}
+        for stage in ['a', 'b']:
+            data = json.loads((base / f'stage2{stage}_metadata.json').read_text())
+            self.assertEqual(data['visual_revision'], fixture['source'])
+            actual.update({item['file']: item for item in data['files']})
+        for expected in fixture['revised_files']:
+            item = actual[expected['file']]
+            for key, value in expected.items():
+                self.assertEqual(item[key], value, (expected['file'], key))
+            with Image.open(base / expected['file']) as image:
+                histogram = image.getchannel('A').histogram()
+                self.assertEqual(histogram[0], expected['alpha_zero_pixels'])
+                self.assertEqual(sum(histogram[1:255]), expected['alpha_partial_pixels'])
+        # Edits must remain in the face, with the rest of each pose registered exactly.
+        from PIL import ImageChops
+        for first, second, region in [
+            ('sit', 'sit_blink', (286, 123, 441, 204)),
+            ('eat_1', 'eat_2', (351, 269, 422, 338)),
+        ]:
+            with Image.open(base / f'{first}.webp') as a, Image.open(base / f'{second}.webp') as b:
+                diff = ImageChops.difference(a, b)
+                self.assertEqual(diff.convert('RGB').getbbox(), region)
+                left, top, right, bottom = region
+                for box in [(0, 0, 512, top), (0, bottom, 512, 512),
+                            (0, top, left, bottom), (right, top, 512, bottom)]:
+                    self.assertEqual(a.crop(box).tobytes(), b.crop(box).tobytes())
+
     def test_stage2_assets_and_metadata(self):
         base = ROOT / 'assets/pet/shiba'
         expected = {
@@ -158,6 +192,12 @@ class PetBrowserTest(unittest.TestCase):
             self.assertAlmostEqual(sprite['top'] + sprite['height'] * 438 / 512,
                                    shadow['top'] + shadow['height'] / 2, delta=.06)
         return geometry
+
+    def test_image_delivery_cache_version(self):
+        urls = self.page.evaluate("performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('/assets/pet/shiba/'))")
+        self.assertEqual(len(urls), 21)
+        for url in urls:
+            self.assertTrue(url.endswith('?v=' + APP_VERSION[1:]), url)
 
     def test_stage2_sit_blink_sleep_eat_and_happy(self):
         self.mode('sit')
@@ -593,7 +633,7 @@ class PetBrowserTest(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce');self.page.reload();self.page.wait_for_function("!document.querySelector('#stroke').disabled",polling=50);self.step(20)
         self.assertNotEqual(self.state(),'walk')
         self.page.wait_for_function("!document.querySelector('#motion-note').hidden",polling=50)
-        self.page.route('**/assets/pet/shiba/blink.webp',lambda r:r.abort())
+        self.page.route('**/assets/pet/shiba/blink.webp*',lambda r:r.abort())
         self.page.reload();self.page.wait_for_function("!document.querySelector('#error').hidden",polling=50)
         self.assertTrue(self.page.locator('#stroke').is_disabled())
         self.assertEqual(self.page.evaluate('__loops()'),0)

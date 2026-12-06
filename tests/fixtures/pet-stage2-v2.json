@@ -1,0 +1,348 @@
+{
+  "base_commit": "fff597c93304f9ec8bee64dd7feb01b1a00893cb",
+  "source": {
+    "archive": "wakuwaku_pet_shiba_stage2_revised_v2_webp.zip",
+    "archive_sha256": "27eb9fa7dcbeca1cde8a3e79ff2267695a84dda3555f7066037c2e502fe108ca",
+    "metadata_file": "metadata.json",
+    "metadata_sha256": "6542db2c903253bd0a3099978f36872c171ec086193d3e5808452ebca511d263",
+    "pack": "stage2_visual_revision_8_v2"
+  },
+  "revised_files": [
+    {
+      "file": "happy.webp",
+      "pose": "喜ぶ",
+      "bytes": 199488,
+      "sha256": "cc205b37ba785836ba357a92bef68f90b0d25c15a3793efec8b2b78d0653dfb2",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 130179,
+      "alpha_partial_pixels": 131130,
+      "bbox_alpha_gt_0_exclusive": [
+        40,
+        21,
+        472,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "previous_sha256": "fc2890ab1efd23797bd9966c08f1003a08e6bb92cb690925a8cdf4a5610acd6e",
+      "scale_applied": 1.12,
+      "source": "previous approved visual revision; copied byte-for-byte"
+    },
+    {
+      "file": "jump_ready.webp",
+      "action": "jump",
+      "label_ja": "踏み切り",
+      "bytes": 151254,
+      "sha256": "f7f42eeb3c72908f9218a0392b7470f022c78f3055a3d2f4ebc42bfd1d023456",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "bbox_alpha_gt_0_exclusive": [
+        37,
+        80,
+        475,
+        438
+      ],
+      "bbox_definition": "alpha > 0; [left,top,right,bottom], right/bottom exclusive",
+      "alpha_zero_pixels": 141428,
+      "alpha_partial_pixels": 5824,
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "jump_vertical_displacement_embedded_px": 0,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "previous_sha256": "44acdd345f0db88b6412103dfcd2837346f71c66ee94aff4dec80a3214e929a7",
+      "source": "latest approved regenerated pose; alpha cleanup and uniform resize"
+    },
+    {
+      "file": "jump_air.webp",
+      "action": "jump",
+      "label_ja": "空中",
+      "bytes": 155714,
+      "sha256": "b58a03feaa133428e2cfa965086b93e0177ee3f48725ea1afecb2ef0dd83e7a9",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "bbox_alpha_gt_0_exclusive": [
+        40,
+        38,
+        472,
+        438
+      ],
+      "bbox_definition": "alpha > 0; [left,top,right,bottom], right/bottom exclusive",
+      "alpha_zero_pixels": 139038,
+      "alpha_partial_pixels": 6223,
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "jump_vertical_displacement_embedded_px": 0,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "previous_sha256": "9ca4b32cc20280a791d4e619f0fc630f99de7ee5f3975fe29fdf7d283d42c1e9",
+      "source": "latest approved regenerated pose; alpha cleanup and uniform resize"
+    },
+    {
+      "file": "jump_land.webp",
+      "action": "jump",
+      "label_ja": "着地",
+      "bytes": 161842,
+      "sha256": "bdaa3bb12bcfbd7e9cea5d9db7704ef6e271dac011952e0f56dadcaa1a5d5c8d",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "bbox_alpha_gt_0_exclusive": [
+        41,
+        70,
+        471,
+        438
+      ],
+      "bbox_definition": "alpha > 0; [left,top,right,bottom], right/bottom exclusive",
+      "alpha_zero_pixels": 136222,
+      "alpha_partial_pixels": 5734,
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "jump_vertical_displacement_embedded_px": 0,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "previous_sha256": "5936ebb8411fa84bd682ef5966039eed5dac619a70b5ead3981821c61e5fc60f",
+      "source": "latest approved regenerated pose; alpha cleanup and uniform resize"
+    },
+    {
+      "file": "eat_1.webp",
+      "pose": "食事（口を開く）",
+      "bytes": 176648,
+      "sha256": "db2d512f0d9c384824b5bc53e9f7c3d18c15ba850199d6f01e53462801f5cb28",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 148094,
+      "alpha_partial_pixels": 113718,
+      "bbox_alpha_gt_0_exclusive": [
+        50,
+        83,
+        463,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "mouth_anchor_px": [
+        387,
+        307
+      ],
+      "mouth_anchor_normalized": [
+        0.755859,
+        0.599609
+      ],
+      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box.",
+      "previous_sha256": "f838956b2b02d73d087dac173606c21057889584afbed5c7fa60934140919194",
+      "scale_applied": 1,
+      "source": "previous approved visual revision; copied byte-for-byte"
+    },
+    {
+      "file": "eat_2.webp",
+      "pose": "食事（口を閉じる）",
+      "bytes": 176782,
+      "sha256": "91b4c5e340ea5a3cd1f7a478c6352c4e1c52390dbd79003cf6faec467a5af57f",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 148094,
+      "alpha_partial_pixels": 113718,
+      "bbox_alpha_gt_0_exclusive": [
+        50,
+        83,
+        463,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "mouth_anchor_px": [
+        394,
+        292
+      ],
+      "mouth_anchor_normalized": [
+        0.769531,
+        0.570312
+      ],
+      "mouth_anchor_note": "Visually estimated center of mouth feature, for alignment of separate bowl/food asset. Not a bounding box.",
+      "previous_sha256": "d18a49826a8d7e55f8f65aa840a683d3e12bcdca5fa67648e2ec38058cf6aee5",
+      "scale_applied": 1,
+      "source": "previous approved visual revision; copied byte-for-byte"
+    },
+    {
+      "file": "sit.webp",
+      "pose": "座る",
+      "bytes": 181082,
+      "sha256": "76211abf5c3a7d405afa57ff722aa35e93c494962d19e2ca66f940ea6d304f2b",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 144258,
+      "alpha_partial_pixels": 117001,
+      "bbox_alpha_gt_0_exclusive": [
+        61,
+        11,
+        450,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "previous_sha256": "5ad928df20609cf6f7002603e01827ecd8c5fcc12dd4bbd4c3a9d5fdf5f99ef4",
+      "scale_applied": 1.1,
+      "source": "previous approved visual revision; copied byte-for-byte"
+    },
+    {
+      "file": "sit_blink.webp",
+      "pose": "座ってまばたき",
+      "bytes": 180236,
+      "sha256": "f0952da78f142bb71ab14ee64a55d3c67a3c5fe74795540023514272c6a0e6c7",
+      "size_px": [
+        512,
+        512
+      ],
+      "format": "WebP",
+      "lossless": true,
+      "alpha": true,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "alpha_zero_pixels": 144258,
+      "alpha_partial_pixels": 117001,
+      "bbox_alpha_gt_0_exclusive": [
+        61,
+        11,
+        450,
+        438
+      ],
+      "feet_nominal_px": [
+        256,
+        438
+      ],
+      "feet_y_nominal_px": 438,
+      "feet_ratio": 0.85546875,
+      "bbox_bottom_y_exclusive": 438,
+      "direction": "right-front",
+      "horizontal_flip_safe": true,
+      "previous_sha256": "f80c6dac51512fbb7c3a86852ab32ef04fa13d3e3af27e6ce85605ec9b5ffe17",
+      "scale_applied": 1.1,
+      "source": "previous approved visual revision; copied byte-for-byte"
+    }
+  ],
+  "unchanged_sha256": {
+    "blink.webp": "db3504f0def22f1e03dfd04e9b6e9af3a022c527774b2e36a1a5b20f8ef4ebd8",
+    "feet_positions.json": "0a9cab95b3b1cace91051c1ff4953feb86a583312af7581da0ae0872c3636907",
+    "idle.webp": "f3be88177d53012f460b7efffcabe8743fe3e26706683626f3a3347d98db62b1",
+    "pet_1.webp": "39a9b222ab24378e252d16e31e2450528b606faf8ca9930198e2b6cf118313b2",
+    "pet_2.webp": "f565d20880d69f85fee7320c9010ce17ea2903543a161969d682a1aa0b666107",
+    "sleep.webp": "90cd7208f8a961e820d1e4c9cb53d069d913e1b4442f8bbc9833c6a62530041e",
+    "walk_1.webp": "7debbc81ea4b3943c60cd80c82bea32fa9fbf126b6d814b6d70a928587f7f9cf",
+    "walk_2.webp": "cc243f2379409fa052e638403d6a99f16ee6c78022c38b5c6d7c2be210b9a61d",
+    "walk_3.webp": "32f4af3f4f3d34de40fe27cebb12972797706b7cd334de9a72c0d6b356138a66",
+    "walk_4.webp": "511a7408b653eb6b69b1c8916f0be26934f7dd322a03857c8d659b3b71390f72",
+    "walk_back_1.webp": "5ac154f93fbbe5093ddb6d99a46c372825da296937cba5b563969a2575f3dd39",
+    "walk_back_2.webp": "029c8a4d462d6f672327a3174e9679ef9468ee7f65f0580d24b4157cd9e66cc5",
+    "walk_back_3.webp": "41d7660321244a697559a9c89f0478e51da4944a74eab76f0ed73bade25077c7",
+    "walk_back_4.webp": "8c1dfe352345a8a6aa32ad088d954234f2481b4a50d0e93750a86e4cbcbf0010"
+  }
+}
