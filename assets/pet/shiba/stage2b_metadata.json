@@ -187,8 +187,8 @@
       "file": "jump_ready.webp",
       "action": "jump",
       "label_ja": "踏み切り",
-      "bytes": 141310,
-      "sha256": "62d28a1045c1d6620c0292850d2a7740eb255f74d84986b76b2a12fbe7cf5b47",
+      "bytes": 151254,
+      "sha256": "f7f42eeb3c72908f9218a0392b7470f022c78f3055a3d2f4ebc42bfd1d023456",
       "size_px": [
         512,
         512
@@ -197,14 +197,14 @@
       "lossless": true,
       "alpha": true,
       "bbox_alpha_gt_0_exclusive": [
-        70,
-        83,
-        441,
+        37,
+        80,
+        475,
         438
       ],
       "bbox_definition": "alpha > 0; [left,top,right,bottom], right/bottom exclusive",
-      "alpha_zero_pixels": 160707,
-      "alpha_partial_pixels": 3929,
+      "alpha_zero_pixels": 141428,
+      "alpha_partial_pixels": 5824,
       "feet_nominal_px": [
         256,
         438
@@ -214,14 +214,20 @@
       "bbox_bottom_y_exclusive": 438,
       "direction": "right-front",
       "horizontal_flip_safe": true,
-      "jump_vertical_displacement_embedded_px": 0
+      "jump_vertical_displacement_embedded_px": 0,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "previous_sha256": "44acdd345f0db88b6412103dfcd2837346f71c66ee94aff4dec80a3214e929a7",
+      "source": "latest approved regenerated pose; alpha cleanup and uniform resize"
     },
     {
       "file": "jump_air.webp",
       "action": "jump",
       "label_ja": "空中",
-      "bytes": 142308,
-      "sha256": "2ffadb4b01ee34391c02994fd2c5ec8f92de6aae966e49976d7292671345cc50",
+      "bytes": 155714,
+      "sha256": "b58a03feaa133428e2cfa965086b93e0177ee3f48725ea1afecb2ef0dd83e7a9",
       "size_px": [
         512,
         512
@@ -230,14 +236,14 @@
       "lossless": true,
       "alpha": true,
       "bbox_alpha_gt_0_exclusive": [
-        58,
-        43,
-        454,
+        40,
+        38,
+        472,
         438
       ],
       "bbox_definition": "alpha > 0; [left,top,right,bottom], right/bottom exclusive",
-      "alpha_zero_pixels": 148838,
-      "alpha_partial_pixels": 4611,
+      "alpha_zero_pixels": 139038,
+      "alpha_partial_pixels": 6223,
       "feet_nominal_px": [
         256,
         438
@@ -247,14 +253,20 @@
       "bbox_bottom_y_exclusive": 438,
       "direction": "right-front",
       "horizontal_flip_safe": true,
-      "jump_vertical_displacement_embedded_px": 0
+      "jump_vertical_displacement_embedded_px": 0,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "previous_sha256": "9ca4b32cc20280a791d4e619f0fc630f99de7ee5f3975fe29fdf7d283d42c1e9",
+      "source": "latest approved regenerated pose; alpha cleanup and uniform resize"
     },
     {
       "file": "jump_land.webp",
       "action": "jump",
       "label_ja": "着地",
-      "bytes": 136824,
-      "sha256": "e0c67c75bf5a8b55bd3176808859832863d12fd24c78ed3b8f0266842628c2df",
+      "bytes": 161842,
+      "sha256": "bdaa3bb12bcfbd7e9cea5d9db7704ef6e271dac011952e0f56dadcaa1a5d5c8d",
       "size_px": [
         512,
         512
@@ -263,14 +275,14 @@
       "lossless": true,
       "alpha": true,
       "bbox_alpha_gt_0_exclusive": [
-        64,
-        83,
-        448,
+        41,
+        70,
+        471,
         438
       ],
       "bbox_definition": "alpha > 0; [left,top,right,bottom], right/bottom exclusive",
-      "alpha_zero_pixels": 156090,
-      "alpha_partial_pixels": 4029,
+      "alpha_zero_pixels": 136222,
+      "alpha_partial_pixels": 5734,
       "feet_nominal_px": [
         256,
         438
@@ -280,7 +292,13 @@
       "bbox_bottom_y_exclusive": 438,
       "direction": "right-front",
       "horizontal_flip_safe": true,
-      "jump_vertical_displacement_embedded_px": 0
+      "jump_vertical_displacement_embedded_px": 0,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "previous_sha256": "5936ebb8411fa84bd682ef5966039eed5dac619a70b5ead3981821c61e5fc60f",
+      "source": "latest approved regenerated pose; alpha cleanup and uniform resize"
     }
   ],
   "notes": [
@@ -291,5 +309,12 @@
     "The jumps use posture changes only; the renderer must manage jump height. The feet anchor at y=438 is nominal, independent of actual paws in each pose.",
     "Automated validation and static dark/light preview are complete, but real-time Safari animation QA has not been performed.",
     "Do not replace approved basic 8 sprites or previously delivered stage②-A 6 sprites."
-  ]
+  ],
+  "visual_revision": {
+    "archive": "wakuwaku_pet_shiba_stage2_revised_v2_webp.zip",
+    "archive_sha256": "27eb9fa7dcbeca1cde8a3e79ff2267695a84dda3555f7066037c2e502fe108ca",
+    "metadata_file": "metadata.json",
+    "metadata_sha256": "6542db2c903253bd0a3099978f36872c171ec086193d3e5808452ebca511d263",
+    "pack": "stage2_visual_revision_8_v2"
+  }
 }
