@@ -122,6 +122,19 @@ class CheckVersionTest(unittest.TestCase):
         head = self.commit({"assets/new.webp": "new", "index.html": html("v1.7.4")})
         self.assertIn("OK:", check.check_versions(self.base, head))
 
+    def test_pet_delivery_changes_require_bump(self):
+        pet_base = self.commit({"pet/pet.js": "fixture"})
+        for files in ({"pet/index.html": "new"}, {"pet/style.css": "style"},
+                      {"pet/config.js": "config"}, {"pet/pet.js": "modified"},
+                      {"pet/pet.js": None}, {"pet/pet.js": None, "docs/pet.js": "fixture"}):
+            with self.subTest(files=files):
+                self.run_git("reset", "--hard", pet_base)
+                head = self.commit(files)
+                with self.assertRaises(bump.VersionError):
+                    check.check_versions(pet_base, head)
+        head = self.commit({"pet/index.html": "new", "index.html": html("v1.7.4")})
+        self.assertIn("OK:", check.check_versions(pet_base, head))
+
     def test_runner_add_modify_delete_and_move_require_bump(self):
         runner_base = self.commit({"runner/game.js": "fixture"})
         cases = (
