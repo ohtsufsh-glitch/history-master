@@ -1,5 +1,7 @@
 # わくわくペット 段階①：独立試作
 
+Safari実機評価後の限定改善（v1.7.65）の現行動作と検証は [PET_SAFARI_IMPROVEMENTS.md](PET_SAFARI_IMPROVEMENTS.md) を参照。以下は初回実装時の記録。
+
 Refs #152。基準mainは `01fb8e652db6c7921bc442cebee784df02167b2a`、APP_VERSION v1.7.63 → v1.7.64。
 しば犬の動き・操作感だけを評価する無料・記録なしの画面。ホーム入口は追加しない。
 
