@@ -1,11 +1,13 @@
-import { CHARACTER, DEFAULTS, CONTROLS } from './config.js?v=1.7.64';
+import { CHARACTER, DEFAULTS, CONTROLS } from './config.js?v=1.7.65';
+
+const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 
 // Pure elapsed-time state machine, also used by deterministic tests.
 export class PetModel {
   constructor(settings = { ...DEFAULTS }, random = Math.random) {
     this.settings = settings; this.random = random; this.x = .5; this.direction = 1;
     this.clock = 0; this.walkPhase = 0; this.mode = settings.mode;
-    this.enter('idle'); this.nextBlink = this.range('blink');
+    this.clearStroke(); this.enter('idle'); this.nextBlink = this.range('blink');
   }
   range(kind) {
     const a = this.settings[`${kind}Min`], b = this.settings[`${kind}Max`];
@@ -20,7 +22,9 @@ export class PetModel {
     if (this.state === 'pet' || this.state === 'afterglow') return false;
     this.enter('pet'); return true; // No queue, no timer reset, one bounded heart.
   }
-  setMode() { this.mode = this.settings.mode; this.enter(this.mode === 'walk' ? 'walk' : 'idle'); }
+  moveStroke() { this.lastStrokeMove = this.clock; return this.stroke(); }
+  clearStroke() { this.lastStrokeMove = -Infinity; }
+  setMode() { this.clearStroke(); this.mode = this.settings.mode; this.enter(this.mode === 'walk' ? 'walk' : 'idle'); }
   update(dt, width, size, reduced = false) {
     const c = this.settings;
     if (this.mode !== c.mode) this.setMode();
@@ -32,7 +36,11 @@ export class PetModel {
       return;
     }
     if (this.state === 'afterglow') {
-      if (this.elapsed >= c.afterglow) { this.enter(c.mode === 'walk' ? 'walk' : 'idle'); this.nextBlink = this.range('blink'); }
+      if (this.elapsed >= c.afterglow) {
+        this.enter('idle');
+        if (this.clock - this.lastStrokeMove <= STROKE_GRACE) this.stroke();
+        else { this.enter(c.mode === 'walk' ? 'walk' : 'idle'); this.nextBlink = this.range('blink'); }
+      }
       return;
     }
     if (c.mode === 'still' || c.mode === 'pet') return;
@@ -91,6 +99,10 @@ function render() {
   const frame = model.frame();
   if (sprite.dataset.frame !== frame) { sprite.src = images[frame].src; sprite.dataset.frame = frame; }
   heart.hidden = !(model.state === 'pet' || model.state === 'afterglow');
+  // Reuse one heart, with a fresh pulse at each accepted reaction.
+  const pulse = model.state === 'pet' ? Math.min(1, model.elapsed / .2) : 1;
+  heart.style.transform = `translateY(${-8 * pulse}px) scale(${.7 + .3 * pulse})`;
+  heart.style.opacity = model.state === 'afterglow' ? Math.max(0, 1 - model.elapsed / settings.afterglow) : 1;
   heart.style.left = `${model.x * width + size * .2}px`;
   heart.style.top = `${Math.max(4, floor - size * .8)}px`;
   const labels = { idle: 'のんびり', blink: 'まばたき', walk: 'おさんぽ', pet: 'うれしい！', afterglow: 'ほっこり' };
@@ -107,17 +119,21 @@ function tick(now) {
 function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
 function clearPointer() {
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
-  activePointer = null; previousPointer = null; pointerDistance = 0;
+  activePointer = null; previousPointer = null; pointerDistance = 0; model.clearStroke();
 }
 function stop() { if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); }
 function stroke() { if (ready) { model.stroke(); render(); } }
-pet.addEventListener('click', stroke); // Includes VoiceOver and keyboard activation.
+// Pointer activation is handled on down; ignore its later synthesized click,
+// including after a long hold. detail=0 retains keyboard/VoiceOver activation.
+pet.addEventListener('click', e => { if (e.detail === 0) stroke(); });
 pet.addEventListener('pointerdown', e => {
-  if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (!ready || !pageActive || document.hidden || !e.isPrimary || activePointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
   activePointer = e.pointerId; pointerDistance = 0; previousPointer = { x: e.clientX, y: e.clientY };
   pet.setPointerCapture(e.pointerId); stroke();
 });
 pet.addEventListener('pointermove', e => {
+  if (!ready || !pageActive || document.hidden) return;
+  if (activePointer !== null && e.pointerId !== activePointer) return;
   const rect = pet.getBoundingClientRect();
   const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
   if (!inside) { clearPointer(); return; }
@@ -125,8 +141,8 @@ pet.addEventListener('pointermove', e => {
   if (previousPointer) {
     pointerDistance += Math.hypot(e.clientX - previousPointer.x, e.clientY - previousPointer.y);
     if (pointerDistance >= 6) {
-      pointerDistance %= 6; // Consume requests even during pet/afterglow; never queue them.
-      stroke();
+      pointerDistance %= 6; // One recent movement timestamp, never an input queue.
+      model.moveStroke(); render();
     }
   }
   previousPointer = { x: e.clientX, y: e.clientY };

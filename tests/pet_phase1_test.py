@@ -202,6 +202,65 @@ class PetBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate('__loops()'),1)
         cdp.detach()
 
+    def test_continuous_touch_stop_release_and_long_hold(self):
+        if os.environ.get('PET_BROWSER','chromium')!='chromium':
+            self.skipTest('Native touch injection requires Chromium CDP')
+        self.mode('walk'); self.step(.1)
+        box=self.page.locator('#pet').bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        cdp=self.context.new_cdp_session(self.page)
+        def touch(kind, dx=0):
+            cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind in ['touchEnd','touchCancel'] else [{'x':x+dx,'y':y}]})
+        touch('touchStart'); self.assertEqual(self.state(),'pet')
+        # A real held touch must not replay on release via synthesized click.
+        self.step(3); self.assertEqual(self.state(),'walk')
+        touch('touchEnd'); self.assertEqual(self.state(),'walk')
+        self.mode('walk'); self.step(.1)
+        box=self.page.locator('#pet').bounding_box();x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        touch('touchStart'); start=self.page.locator('#pet').bounding_box()['x']
+        states=[]; pulses=[]
+        for i in range(100):  # 10s, 2px moves; a 6px threshold every 0.3s.
+            touch('touchMove',2 if i%2 else 0);self.step(.1)
+            states.append(self.state())
+            pulses.append(self.page.locator('#heart').evaluate('e=>e.style.opacity'))
+            self.assertAlmostEqual(self.page.locator('#pet').bounding_box()['x'],start,places=2)
+        self.assertGreaterEqual(sum(a=='afterglow' and b=='pet' for a,b in zip(states,states[1:])),4)
+        self.assertIn('1',pulses);self.assertTrue(any(float(v)<.5 for v in pulses))
+        self.assertEqual(self.page.locator('#heart').count(),1)
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+        # Stop moving while still down: finish the current reaction, then walk.
+        self.step(2.5);self.assertEqual(self.state(),'walk')
+        touch('touchEnd');self.assertEqual(self.state(),'walk')
+        cdp.detach()
+
+    def test_recent_movement_is_cleared_on_all_release_paths(self):
+        for release in ['pointerup','pointercancel','lostpointercapture','pointerleave','outside','hidden','mode']:
+            self.mode('pet');self.page.locator('#stroke').click(force=True)
+            box=self.page.locator('#pet').bounding_box();x,y=box['x']+20,box['y']+20
+            for i in range(19):
+                for dx in [0,2,4,6]:
+                    self.page.locator('#pet').dispatch_event('pointermove',{'pointerType':'mouse','clientX':x+dx,'clientY':y})
+                self.step(.1)
+            if release=='outside':
+                self.page.locator('#pet').dispatch_event('pointermove',{'pointerType':'mouse','clientX':0,'clientY':0})
+            elif release=='hidden':
+                self.page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+                self.page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow'))")
+            elif release=='mode': self.mode('idle');self.mode('pet')
+            else: self.page.locator('#pet').dispatch_event(release,{'pointerId':1})
+            self.step(.5);self.assertEqual(self.state(),'idle',release)
+            self.step(3);self.assertEqual(self.state(),'idle',release)
+
+    def test_pet_focus_and_touch_style_are_scoped(self):
+        self.page.locator('#pet').tap(force=True)
+        styles=self.page.locator('#pet').evaluate("e=>{let s=getComputedStyle(e);return [s.webkitTapHighlightColor,s.appearance,s.outlineStyle]}")
+        self.assertEqual(styles,['rgba(0, 0, 0, 0)','none','none'])
+        self.page.keyboard.press('Tab');self.page.keyboard.press('Shift+Tab')
+        self.assertEqual(self.page.locator('#pet').evaluate('e=>getComputedStyle(e).outlineWidth'),'3px')
+        self.page.keyboard.press('Tab')
+        self.assertEqual(self.page.locator('#stroke').evaluate('e=>getComputedStyle(e).outlineWidth'),'3px')
+        self.assertEqual(self.page.locator('#pet').get_attribute('aria-label'),'しば犬を撫でる')
+
     def test_real_pointer_release_and_no_page_scroll_lock(self):
         self.mode('idle')
         box=self.page.locator('#pet').bounding_box()
@@ -242,8 +301,10 @@ class PetBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate('__loops()'),1)
 
     def test_layout_frames_and_captures(self):
-        for name,w,h in [('iphone-portrait',390,844),('iphone-landscape',844,390),('ipad-portrait',820,1180),('ipad-landscape',1180,820),('split-view',320,900)]:
+        for name,w,h in [('iphone-portrait',390,844),('iphone-landscape',844,390),('small-landscape',667,375),('large-landscape',874,402),('browser-bars',667,280),('split-landscape',700,500),('ipad-portrait',820,1180),('ipad-landscape',1180,820),('split-view',320,900)]:
             self.page.set_viewport_size({'width':w,'height':h});self.mode('still')
+            if h<=500 and w>h:
+                self.assertGreaterEqual(self.page.locator('#room').bounding_box()['height'],220)
             first_box=None
             for frame in ['idle','blink','walk_1','walk_2','walk_3','walk_4','pet_1','pet_2']:
                 self.page.select_option('#frame',frame,force=True);self.step(.02)
@@ -258,6 +319,22 @@ class PetBrowserTest(unittest.TestCase):
             # Captures are made separately using the real browser clock.
             self.mode('walk');self.step(20)
             self.assertEqual(self.state(),'walk')
+
+    def test_rotation_panel_and_natural_scroll(self):
+        self.mode('walk');self.step(10)
+        for w,h in [(390,844),(667,375),(844,390),(874,402),(667,280),(820,1180),(1180,820),(320,900),(700,500),(390,844)]:
+            self.page.set_viewport_size({'width':w,'height':h});self.step(.02)
+            self.page.wait_for_function("document.querySelector('#room').clientWidth>0",polling=50)
+            # ResizeObserver uses the real browser rendering cycle, not __step.
+            self.page.wait_for_function("""()=>{const r=document.querySelector('#room').getBoundingClientRect(),p=document.querySelector('#pet').getBoundingClientRect();return p.left>=r.left&&p.right<=r.right&&p.top>=r.top&&p.bottom<=r.bottom&&document.documentElement.scrollWidth<=innerWidth}""",polling=50)
+            self.assertEqual(self.page.evaluate('scrollY'),0)
+        self.page.set_viewport_size({'width':667,'height':280})
+        self.page.locator('#panel').evaluate('e=>e.open=true')
+        self.assertEqual(self.page.evaluate('scrollY'),0)
+        self.page.locator('#copy').scroll_into_view_if_needed()
+        self.assertGreater(self.page.evaluate('scrollY'),0)
+        self.assertTrue(self.page.locator('#copy').is_visible())
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),667)
 
     def test_reduced_motion_and_loading_failure(self):
         self.page.emulate_media(reduced_motion='reduce');self.page.reload();self.page.wait_for_function("!document.querySelector('#stroke').disabled",polling=50);self.step(20)

@@ -1,0 +1,54 @@
+[
+  {
+    "viewport": "667x375",
+    "before": {
+      "room": 206.25,
+      "pet": 157.75,
+      "buttonBottom": 399.640625
+    },
+    "after": {
+      "room": 270,
+      "pet": 157.75,
+      "buttonBottom": 363
+    }
+  },
+  {
+    "viewport": "844x390",
+    "before": {
+      "room": 214.5,
+      "pet": 182.78128051757812,
+      "buttonBottom": 414.890625
+    },
+    "after": {
+      "room": 280.796875,
+      "pet": 202,
+      "buttonBottom": 373.796875
+    }
+  },
+  {
+    "viewport": "874x402",
+    "before": {
+      "room": 221.09375,
+      "pet": 188.65621948242188,
+      "buttonBottom": 421.484375
+    },
+    "after": {
+      "room": 289.4375,
+      "pet": 209.5,
+      "buttonBottom": 382.4375
+    }
+  },
+  {
+    "viewport": "667x280",
+    "before": {
+      "room": 154,
+      "pet": 123.15625,
+      "buttonBottom": 347.390625
+    },
+    "after": {
+      "room": 220,
+      "pet": 157.75,
+      "buttonBottom": 313
+    }
+  }
+]
