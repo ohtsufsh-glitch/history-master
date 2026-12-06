@@ -68,7 +68,7 @@ const $ = id => document.getElementById(id);
 const settings = { ...DEFAULTS }, model = new PetModel(settings);
 const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
-let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null;
+let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let geometry = { width: 1, height: 1, size: 1, floor: 1 };
 export function measure(width, height, c) {
   // Reserve both the entire common canvas and the maximum intentional motion.
@@ -107,14 +107,14 @@ function tick(now) {
 function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
 function clearPointer() {
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
-  activePointer = null; previousPointer = null;
+  activePointer = null; previousPointer = null; pointerDistance = 0;
 }
 function stop() { if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); }
 function stroke() { if (ready) { model.stroke(); render(); } }
 pet.addEventListener('click', stroke); // Includes VoiceOver and keyboard activation.
 pet.addEventListener('pointerdown', e => {
   if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  activePointer = e.pointerId; previousPointer = { x: e.clientX, y: e.clientY };
+  activePointer = e.pointerId; pointerDistance = 0; previousPointer = { x: e.clientX, y: e.clientY };
   pet.setPointerCapture(e.pointerId); stroke();
 });
 pet.addEventListener('pointermove', e => {
@@ -122,7 +122,13 @@ pet.addEventListener('pointermove', e => {
   const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
   if (!inside) { clearPointer(); return; }
   if (e.pointerType !== 'mouse' && e.pointerId !== activePointer) return;
-  if (previousPointer && Math.hypot(e.clientX - previousPointer.x, e.clientY - previousPointer.y) >= 6) stroke();
+  if (previousPointer) {
+    pointerDistance += Math.hypot(e.clientX - previousPointer.x, e.clientY - previousPointer.y);
+    if (pointerDistance >= 6) {
+      pointerDistance %= 6; // Consume requests even during pet/afterglow; never queue them.
+      stroke();
+    }
+  }
   previousPointer = { x: e.clientX, y: e.clientY };
 });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, clearPointer);

@@ -6,6 +6,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import threading
@@ -14,6 +15,8 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+APP_VERSION = re.search(r'^const APP_VERSION = "(v[0-9]+\.[0-9]+\.[0-9]+)";',
+                        (ROOT / 'index.html').read_text(), re.MULTILINE)[1]
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -90,8 +93,9 @@ class PetBrowserTest(unittest.TestCase):
 
     def test_model_fps_speed_transitions_and_bounds(self):
         result = self.page.evaluate("""async()=>{
-          const {PetModel}=await import('/pet/pet.js?v=1.7.64');
-          const {DEFAULTS}=await import('/pet/config.js?v=1.7.64');
+          const moduleURL=document.querySelector('script[type="module"]').src;
+          const {PetModel}=await import(moduleURL);
+          const {character,feetRatio,...DEFAULTS}=JSON.parse(document.querySelector('#json').value);
           let c={...DEFAULTS,mode:'walk'}, m=new PetModel(c,()=>.5);
           m.setMode();let frames=[];
           for(let i=0;i<5;i++){frames.push(m.frame());m.update(1/6,1000,250)}
@@ -136,6 +140,67 @@ class PetBrowserTest(unittest.TestCase):
         self.assertEqual(self.state(),'pet')
         self.step(2.1);self.assertEqual(self.state(),'idle')
         self.page.locator('#pet').focus();self.page.keyboard.press('Space');self.assertEqual(self.state(),'pet')
+
+    def test_small_mouse_moves_accumulate_and_reset(self):
+        self.mode('pet')  # Stable idle canvas, no auto-walk or breathing.
+        box=self.page.locator('#pet').bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        self.page.mouse.move(x,y)
+        # Back-and-forth path length counts, not displacement from the start.
+        for dx in [2,0]:
+            self.page.mouse.move(x+dx,y)
+            self.assertEqual(self.state(),'idle')
+        self.page.mouse.move(x+2,y)
+        self.assertEqual(self.state(),'pet')  # 2 + 2 + 2 CSS px
+        for _ in range(10):
+            self.page.mouse.move(x,y);self.page.mouse.move(x+2,y)
+        self.step(2.1);self.assertEqual(self.state(),'idle')
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+        self.assertEqual(self.page.locator('#heart').count(),1)
+        # Every release path clears both the last point and partial distance.
+        for release in ['pointerup','pointercancel','lostpointercapture','pointerleave','outside','hidden']:
+            self.page.locator('#pet').dispatch_event('pointerleave')
+            self.page.mouse.move(x,y);self.page.mouse.move(x+2,y);self.page.mouse.move(x+4,y)
+            self.assertEqual(self.state(),'idle')
+            if release=='outside':
+                self.page.mouse.move(1,1)
+            elif release=='hidden':
+                self.page.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+                self.page.evaluate("Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))")
+            else:
+                self.page.locator('#pet').dispatch_event(release,{'pointerId':1})
+            # First event establishes a new origin; 4 px still cannot react.
+            self.page.locator('#pet').dispatch_event('pointermove',{'pointerType':'mouse','clientX':x,'clientY':y})
+            for dx in [2,4]:
+                self.page.locator('#pet').dispatch_event('pointermove',{'pointerType':'mouse','clientX':x+dx,'clientY':y})
+                self.assertEqual(self.state(),'idle',release)
+            self.page.locator('#pet').dispatch_event('pointermove',{'pointerType':'mouse','clientX':x+6,'clientY':y})
+            self.assertEqual(self.state(),'pet',release)
+            self.step(2.1);self.assertEqual(self.state(),'idle')
+
+    def test_small_touch_pointer_moves_accumulate(self):
+        if os.environ.get('PET_BROWSER','chromium')!='chromium':
+            self.skipTest('Native touch injection uses Chromium CDP; Safari/WebKit still unverified')
+        self.mode('pet')
+        box=self.page.locator('#pet').bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        self.page.evaluate("""window.__touchMoves=[];document.querySelector('#pet').addEventListener('pointermove',e=>{
+          if(e.pointerType==='touch')__touchMoves.push([e.clientX,e.clientY]);
+        })""")
+        cdp=self.context.new_cdp_session(self.page)
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+        self.assertEqual(self.state(),'pet')  # Direct touch still reacts immediately.
+        self.step(2.1);self.assertEqual(self.state(),'idle')
+        for dx in [2,4]:
+            cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx,'y':y}]})
+            self.assertEqual(self.state(),'idle')
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+6,'y':y}]})
+        self.assertEqual(self.state(),'pet')
+        self.assertEqual(len(self.page.evaluate('__touchMoves')),3)
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchCancel','touchPoints':[]})
+        self.step(2.1);self.assertEqual(self.state(),'idle')
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+        cdp.detach()
 
     def test_real_pointer_release_and_no_page_scroll_lock(self):
         self.mode('idle')
@@ -208,5 +273,5 @@ class PetBrowserTest(unittest.TestCase):
         page.wait_for_function("document.querySelectorAll('#era-list button').length===10")
         self.assertTrue(page.locator('#home').is_visible())
         self.assertEqual(page.evaluate('[DB_VERSION,BACKUP_VERSION]'),[10,10])
-        self.assertEqual(page.evaluate('APP_VERSION'),'v1.7.64')
+        self.assertEqual(page.evaluate('APP_VERSION'),APP_VERSION)
         context.close()

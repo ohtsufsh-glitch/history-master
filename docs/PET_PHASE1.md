@@ -49,7 +49,7 @@ IndexedDB・Storage・課金・親iframe連携・Service Worker・外部CDNへ�
 pet_1 → pet_2 → afterglow（idle画像）→ 通常行動。切替でpet_2 → pet_1 → idleの比較もできる。
 **petとafterglowの間は再受付・キュー追加・時間延長をしない。** 余韻が終わった後の次の入力を受け付ける。
 一つのハート要素を再利用する。連打やドラッグでタイマー・ループ・ハートが増えない。
-ドラッグは6 CSS px以上の移動を受付単位にし、マウスはホバーでの撫でも受付。
+ドラッグは移動距離を累積し、6 CSS pxごとに要求する（解除時に累積値もリセット）。マウスはホバーでの撫でも受付。
 Pointer Captureは操作中のみ。up/cancel/leave/領域外移動/lostcapture/非表示で解除。
 `touch-action:none`はペットボタンの共通キャンバス領域に限定し、ページスクロールを許可する。
 
@@ -121,7 +121,7 @@ python scripts/check_app_version.py --base origin/main --head HEAD
 git diff --check origin/main...HEAD
 ```
 
-ローカルChromium：試作8件、版検査10件、既存画像問題/編集19件を確認。
+ローカルChromium：試作10件、版検査10件、既存画像問題/編集19件を確認。
 試作は乱数0.5・仮想経過時間で再現。モデルの速度/fps/境界/状態、タップ・移動・ボタン・キーボード、連打、pointercancel/領域外解除、復帰後の単一ループ、設定反映/復元/コピー両経路、画像エラー、軽減設定、DB非接続、本体起動を検査。
 5種類の表示幅で8枚の共通倍率・足元原点・領域内収容・反転を検査。ライフサイクルはイベントを合成して検証しており、実際のSafari BFCache退避やOSのプロセス終了を再現したものではない。
 本体ページでのAPP_VERSION、DB/backup v10とホームの起動を別コンテキストで確認。
