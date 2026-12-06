@@ -1,5 +1,5 @@
-import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.69';
-import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.69';
+import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.70';
+import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.70';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const EPSILON = 1e-9; // Keep exact frame boundaries stable under fractional steps.
