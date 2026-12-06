@@ -1,0 +1,79 @@
+{
+  "definition": "alpha > 0; [left, top, right, bottom]; right/bottom exclusive; canvas origin top-left; original metadata retained unchanged",
+  "feet_y": 438,
+  "feetRatio": 0.85546875,
+  "frames": {
+    "idle": {
+      "alpha_gt_0_bbox": [
+        38,
+        54,
+        480,
+        440
+      ],
+      "sha256": "f3be88177d53012f460b7efffcabe8743fe3e26706683626f3a3347d98db62b1"
+    },
+    "blink": {
+      "alpha_gt_0_bbox": [
+        37,
+        54,
+        476,
+        441
+      ],
+      "sha256": "db3504f0def22f1e03dfd04e9b6e9af3a022c527774b2e36a1a5b20f8ef4ebd8"
+    },
+    "walk_1": {
+      "alpha_gt_0_bbox": [
+        38,
+        56,
+        479,
+        443
+      ],
+      "sha256": "7debbc81ea4b3943c60cd80c82bea32fa9fbf126b6d814b6d70a928587f7f9cf"
+    },
+    "walk_2": {
+      "alpha_gt_0_bbox": [
+        38,
+        58,
+        475,
+        440
+      ],
+      "sha256": "cc243f2379409fa052e638403d6a99f16ee6c78022c38b5c6d7c2be210b9a61d"
+    },
+    "walk_3": {
+      "alpha_gt_0_bbox": [
+        38,
+        54,
+        475,
+        440
+      ],
+      "sha256": "32f4af3f4f3d34de40fe27cebb12972797706b7cd334de9a72c0d6b356138a66"
+    },
+    "walk_4": {
+      "alpha_gt_0_bbox": [
+        39,
+        54,
+        475,
+        440
+      ],
+      "sha256": "511a7408b653eb6b69b1c8916f0be26934f7dd322a03857c8d659b3b71390f72"
+    },
+    "pet_1": {
+      "alpha_gt_0_bbox": [
+        38,
+        30,
+        479,
+        440
+      ],
+      "sha256": "39a9b222ab24378e252d16e31e2450528b606faf8ca9930198e2b6cf118313b2"
+    },
+    "pet_2": {
+      "alpha_gt_0_bbox": [
+        39,
+        76,
+        471,
+        440
+      ],
+      "sha256": "f565d20880d69f85fee7320c9010ce17ea2903543a161969d682a1aa0b666107"
+    }
+  }
+}

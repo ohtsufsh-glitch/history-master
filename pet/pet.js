@@ -1,0 +1,173 @@
+import { CHARACTER, DEFAULTS, CONTROLS } from './config.js?v=1.7.64';
+
+// Pure elapsed-time state machine, also used by deterministic tests.
+export class PetModel {
+  constructor(settings = { ...DEFAULTS }, random = Math.random) {
+    this.settings = settings; this.random = random; this.x = .5; this.direction = 1;
+    this.clock = 0; this.walkPhase = 0; this.mode = settings.mode;
+    this.enter('idle'); this.nextBlink = this.range('blink');
+  }
+  range(kind) {
+    const a = this.settings[`${kind}Min`], b = this.settings[`${kind}Max`];
+    return Math.min(a, b) + this.random() * Math.abs(b - a);
+  }
+  enter(state) {
+    this.state = state; this.elapsed = 0;
+    if (state === 'idle' || state === 'walk') this.remaining = this.range(state);
+    if (state === 'walk') this.walkPhase = 0;
+  }
+  stroke() {
+    if (this.state === 'pet' || this.state === 'afterglow') return false;
+    this.enter('pet'); return true; // No queue, no timer reset, one bounded heart.
+  }
+  setMode() { this.mode = this.settings.mode; this.enter(this.mode === 'walk' ? 'walk' : 'idle'); }
+  update(dt, width, size, reduced = false) {
+    const c = this.settings;
+    if (this.mode !== c.mode) this.setMode();
+    const half = Math.min(.5, size / width / 2);
+    this.x = Math.max(half, Math.min(1 - half, this.x));
+    this.clock += dt; this.elapsed += dt;
+    if (this.state === 'pet') {
+      if (this.elapsed >= c.pet1 + c.pet2 + (c.returnViaPet1 ? c.pet1 : 0)) this.enter('afterglow');
+      return;
+    }
+    if (this.state === 'afterglow') {
+      if (this.elapsed >= c.afterglow) { this.enter(c.mode === 'walk' ? 'walk' : 'idle'); this.nextBlink = this.range('blink'); }
+      return;
+    }
+    if (c.mode === 'still' || c.mode === 'pet') return;
+    if (this.state === 'blink') {
+      if (this.elapsed >= c.blinkDuration) { this.state = 'idle'; this.elapsed = 0; this.nextBlink = this.range('blink'); }
+      return;
+    }
+    if (this.state === 'walk') {
+      if (reduced && c.mode === 'auto') { this.enter('idle'); return; }
+      this.walkPhase += dt * c.fps;
+      this.x += this.direction * c.speed * dt;
+      if (this.x >= 1 - half) { this.x = 1 - half; this.direction = -1; }
+      if (this.x <= half) { this.x = half; this.direction = 1; }
+      this.remaining -= dt;
+      if (c.mode === 'auto' && this.remaining <= 0) this.enter('idle');
+    } else {
+      this.remaining -= dt; this.nextBlink -= dt;
+      if (c.mode === 'walk' || (c.mode === 'auto' && !reduced && this.remaining <= 0)) this.enter('walk');
+      else if (this.nextBlink <= 0) this.enter('blink');
+    }
+  }
+  frame() {
+    const c = this.settings;
+    if (this.state === 'pet') return this.elapsed < c.pet1 ? 'pet_1' : this.elapsed < c.pet1 + c.pet2 ? 'pet_2' : 'pet_1';
+    if (this.state === 'afterglow') return 'idle';
+    if (c.mode === 'still') return c.frame;
+    if (this.state === 'walk') return `walk_${Math.floor(this.walkPhase + 1e-9) % 4 + 1}`;
+    return this.state === 'blink' ? 'blink' : 'idle';
+  }
+}
+
+const $ = id => document.getElementById(id);
+const settings = { ...DEFAULTS }, model = new PetModel(settings);
+const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart');
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null;
+let geometry = { width: 1, height: 1, size: 1, floor: 1 };
+export function measure(width, height, c) {
+  // Reserve both the entire common canvas and the maximum intentional motion.
+  const margin = 12, motionRoom = 1 + c.breathStrength + c.bob;
+  const size = Math.max(1, Math.min(width * c.size, (width - margin * 2) / motionRoom, (height - margin * 2) / motionRoom));
+  return { width, height, size, floor: height - margin - size * (1 - CHARACTER.feetRatio) };
+}
+function layout() { geometry = measure(room.clientWidth, room.clientHeight, settings); model.update(0, geometry.width, geometry.size, motion.matches); render(); }
+function render() {
+  if (!ready) return;
+  const { width, size, floor } = geometry, ratio = CHARACTER.feetRatio;
+  const walking = model.state === 'walk', idle = model.state === 'idle' || model.state === 'blink';
+  const breath = !motion.matches && idle && settings.mode !== 'still' && settings.mode !== 'pet' ? settings.breathStrength * (.5 + .5 * Math.sin(model.clock * 2 * Math.PI / settings.breathPeriod)) : 0;
+  // Upward only; feet never deliberately sink below the common floor.
+  const bob = !motion.matches && walking ? size * settings.bob * Math.abs(Math.sin(model.walkPhase * Math.PI / 2)) : 0;
+  const flipped = walking ? model.direction < 0 : settings.flip !== (model.direction < 0);
+  pet.style.width = pet.style.height = `${size}px`;
+  pet.style.transform = `translate(${model.x * width - size / 2}px, ${floor - size * ratio - bob}px)`;
+  sprite.style.transform = `scale(${flipped ? -1 : 1}, ${1 + breath})`;
+  const frame = model.frame();
+  if (sprite.dataset.frame !== frame) { sprite.src = images[frame].src; sprite.dataset.frame = frame; }
+  heart.hidden = !(model.state === 'pet' || model.state === 'afterglow');
+  heart.style.left = `${model.x * width + size * .2}px`;
+  heart.style.top = `${Math.max(4, floor - size * .8)}px`;
+  const labels = { idle: 'のんびり', blink: 'まばたき', walk: 'おさんぽ', pet: 'うれしい！', afterglow: 'ほっこり' };
+  const label = settings.mode === 'still' ? `静止：${frame}` : labels[model.state];
+  if ($('status').textContent !== label) $('status').textContent = label;
+  room.dataset.state = model.state;
+}
+function tick(now) {
+  raf = null;
+  if (!ready || document.hidden || !pageActive) { last = null; return; }
+  const dt = last === null ? 0 : Math.min((now - last) / 1000, .25); last = now;
+  model.update(dt, geometry.width, geometry.size, motion.matches); render(); schedule();
+}
+function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
+function clearPointer() {
+  if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
+  activePointer = null; previousPointer = null;
+}
+function stop() { if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); }
+function stroke() { if (ready) { model.stroke(); render(); } }
+pet.addEventListener('click', stroke); // Includes VoiceOver and keyboard activation.
+pet.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  activePointer = e.pointerId; previousPointer = { x: e.clientX, y: e.clientY };
+  pet.setPointerCapture(e.pointerId); stroke();
+});
+pet.addEventListener('pointermove', e => {
+  const rect = pet.getBoundingClientRect();
+  const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  if (!inside) { clearPointer(); return; }
+  if (e.pointerType !== 'mouse' && e.pointerId !== activePointer) return;
+  if (previousPointer && Math.hypot(e.clientX - previousPointer.x, e.clientY - previousPointer.y) >= 6) stroke();
+  previousPointer = { x: e.clientX, y: e.clientY };
+});
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, clearPointer);
+$('stroke').addEventListener('click', stroke);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { last = null; schedule(); } });
+window.addEventListener('pagehide', () => { pageActive = false; stop(); });
+window.addEventListener('pageshow', () => { pageActive = true; last = null; schedule(); });
+new ResizeObserver(layout).observe(room);
+window.visualViewport?.addEventListener('resize', layout);
+motion.addEventListener('change', () => { $('motion-note').hidden = !motion.matches; layout(); });
+$('motion-note').hidden = !motion.matches;
+
+for (const frame of CHARACTER.frames) $('frame').add(new Option(frame, frame));
+for (const [key, label, min, max, step] of CONTROLS) {
+  const wrapper = document.createElement('label'), text = document.createElement('span'), input = document.createElement('input');
+  text.textContent = label; input.type = 'range'; input.id = key; input.min = min; input.max = max; input.step = step;
+  const value = document.createElement('output'); value.htmlFor = key;
+  wrapper.append(text, input, value); $('controls').append(wrapper);
+  input.addEventListener('input', () => { settings[key] = Number(input.value); sync(); layout(); });
+}
+function sync() {
+  for (const [key] of CONTROLS) { $(key).value = settings[key]; $(key).nextElementSibling.value = settings[key]; }
+  for (const key of ['mode', 'frame']) $(key).value = settings[key];
+  for (const key of ['flip', 'returnViaPet1']) $(key).checked = settings[key];
+  $('json').value = JSON.stringify({ character: CHARACTER.id, feetRatio: CHARACTER.feetRatio, ...settings }, null, 2);
+}
+for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventListener('change', () => {
+  settings[key] = $(key).type === 'checkbox' ? $(key).checked : $(key).value;
+  if (key === 'mode') { clearPointer(); model.setMode(); }
+  sync(); layout();
+});
+$('reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
+$('copy').addEventListener('click', async () => {
+  sync();
+  try { await navigator.clipboard.writeText($('json').value); $('copy-status').textContent = 'コピーしました。'; }
+  catch { $('copy-status').textContent = '下のJSONを選択してコピーしてください。'; $('json').focus({ preventScroll: true }); $('json').select(); }
+});
+sync();
+async function preload() {
+  images = Object.fromEntries(await Promise.all(CHARACTER.frames.map(async frame => {
+    const img = new Image(); img.src = CHARACTER.base + frame + '.webp';
+    await img.decode();
+    if (img.naturalWidth !== CHARACTER.canvas || img.naturalHeight !== CHARACTER.canvas) throw new Error(frame);
+    return [frame, img];
+  })));
+  ready = true; pet.hidden = false; pet.disabled = $('stroke').disabled = false; $('loading').hidden = true; layout(); schedule();
+}
+preload().catch(() => { $('loading').hidden = true; $('error').hidden = false; $('error').textContent = '画像を読み込めませんでした。通信環境を確認して、このページを再読み込みしてください。'; });

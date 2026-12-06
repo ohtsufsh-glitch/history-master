@@ -1,0 +1,39 @@
+name: Pet phase 1
+on:
+  pull_request:
+    paths:
+      - 'pet/**'
+      - 'assets/pet/**'
+      - 'tests/pet_phase1_test.py'
+      - 'tests/app_version_test.py'
+      - 'scripts/check_app_version.py'
+      - 'docs/PET_ASSET_MEASUREMENTS.json'
+      - '.github/workflows/pet-phase1.yml'
+permissions:
+  contents: read
+jobs:
+  pet-phase1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright pillow
+      - run: python -m playwright install --with-deps chromium
+      - name: Pet assets, deterministic behavior, browser and version regressions
+        run: |
+          python -m unittest discover -s tests -p 'pet_phase1_test.py' -v
+          python -m unittest discover -s tests -p 'app_version_test.py' -v
+          node --input-type=module --check < pet/pet.js
+          node --input-type=module --check < pet/config.js
+          git diff --check origin/main...HEAD
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet-phase1-captures
+          path: docs/pet-phase1/*.png
