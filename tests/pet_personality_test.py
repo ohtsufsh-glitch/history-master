@@ -32,6 +32,8 @@ class PersonalityTest(unittest.TestCase):
             for key in ['sleepMin','sleepMax']:
                 self.assertEqual(self.page.locator('#'+key).get_attribute('max'),'120')
             if id=='sloth':
+                self.assertEqual([c[k] for k in ['sleepWeight','walkWeight','depthWeight','sitWeight']], [85,5,2,8])
+                self.assertEqual((c['walkMin'],c['walkMax'],c['jumpMin'],c['jumpMax']),(3,6,60,90))
                 self.assertEqual((c['sleepMin'],c['sleepMax']),(80,110))
             for key in ['walkWeight','depthWeight','sitWeight','sleepWeight','walkMin','walkMax','idleMin','idleMax','speed','depthSpeed','sleepMin','sleepMax']:
                 self.page.locator('#'+key).evaluate('e=>{e.value=e.min;e.dispatchEvent(new Event("input"))}')

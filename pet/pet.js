@@ -1,6 +1,6 @@
-import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.78';
-import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.78';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.78';
+import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.79';
+import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.79';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.79';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
