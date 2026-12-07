@@ -46,7 +46,7 @@ export const CONTROLS = Object.freeze([
   ['pet1', 'pet_1（秒）', .01, 1, .01], ['pet2', 'pet_2（秒）', .01, 2, .01],
   ['afterglow', '余韻（秒）', .1, 3, .1],
   ['sitMin', '座る時間・最小（秒）', 1, 20, .5], ['sitMax', '座る時間・最大（秒）', 1, 30, .5],
-  ['sleepMin', '眠る時間・最小（秒）', 1, 60, .5], ['sleepMax', '眠る時間・最大（秒）', 1, 60, .5],
+  ['sleepMin', '眠る時間・最小（秒）', 1, 120, .5], ['sleepMax', '眠る時間・最大（秒）', 1, 120, .5],
   ['sleepBreathPeriod', '睡眠時の呼吸周期（秒）', 2, 10, .1],
   ['sleepBreathStrength', '睡眠時の呼吸の強さ', 0, .03, .001],
   ['eatFps', '食事フレームレート（fps）', 1, 12, 1], ['eatDuration', '食事の時間（秒）', .5, 10, .1],
@@ -63,6 +63,6 @@ export const CONTROLS = Object.freeze([
 // Approved personality settings (Issue #170); other values retain asset metadata defaults.
 export const CHARACTERS = Object.freeze({
   shiba: { ...CHARACTER, name: 'しば犬', settings: {"walkWeight": 60, "depthWeight": 25, "sitWeight": 10, "sleepWeight": 5, "speed": 0.144, "fps": 7, "depthFps": 7, "depthSpeed": 0.336, "walkMin": 4, "walkMax": 7, "idleMin": 1, "idleMax": 3, "sleepMin": 5, "sleepMax": 10, "jumpMin": 6, "jumpMax": 12} },
-  sloth: { ...CHARACTER, id: 'sloth', name: 'なまけもの', base: '../assets/pet/sloth/', settings: {"speed": 0.024, "fps": 1, "depthFps": 1, "pet1": 0.24, "pet2": 0.96, "eatFps": 3, "eatDuration": 3.0, "happyDuration": 0.8, "sitMin": 8.0, "sitMax": 15.0, "sleepMin": 35, "sleepMax": 55, "sleepWeight": 65, "jumpReady": 0.15, "jumpAir": 0.5, "jumpLand": 0.15, "jumpHeight": 0.1, "jumpMin": 60, "jumpMax": 90, "walkWeight": 12, "depthWeight": 8, "sitWeight": 15, "depthSpeed": 0.056, "walkMin": 3, "walkMax": 6, "idleMin": 2, "idleMax": 5}, mouth: {"eat_1": {"x": 403, "y": 294}, "eat_2": {"x": 403, "y": 294}} },
+  sloth: { ...CHARACTER, id: 'sloth', name: 'なまけもの', base: '../assets/pet/sloth/', settings: {"speed": 0.012, "fps": 1, "depthFps": 1, "pet1": 0.24, "pet2": 0.96, "eatFps": 3, "eatDuration": 3.0, "happyDuration": 0.8, "sitMin": 8.0, "sitMax": 15.0, "sleepMin": 80, "sleepMax": 110, "sleepWeight": 90, "jumpReady": 0.15, "jumpAir": 0.5, "jumpLand": 0.15, "jumpHeight": 0.1, "jumpMin": 60, "jumpMax": 90, "walkWeight": 4, "depthWeight": 2, "sitWeight": 4, "depthSpeed": 0.028, "walkMin": 3, "walkMax": 6, "idleMin": 2, "idleMax": 5}, mouth: {"eat_1": {"x": 403, "y": 294}, "eat_2": {"x": 403, "y": 294}} },
   bear: { ...CHARACTER, id: 'bear', name: 'くま', base: '../assets/pet/bear/', settings: {"speed": 0.102, "fps": 5, "depthFps": 5, "pet1": 0.18, "pet2": 0.72, "eatFps": 4, "eatDuration": 3.0, "happyDuration": 0.65, "sitMin": 5.0, "sitMax": 10.0, "sleepMin": 10, "sleepMax": 20, "sleepWeight": 15, "jumpReady": 0.1, "jumpAir": 0.5, "jumpLand": 0.1, "jumpHeight": 0.15, "jumpMin": 15, "jumpMax": 30, "walkWeight": 40, "depthWeight": 25, "sitWeight": 20, "depthSpeed": 0.28, "walkMin": 3, "walkMax": 6, "idleMin": 2, "idleMax": 5}, mouth: {"eat_1": {"x": 383, "y": 310}, "eat_2": {"x": 383, "y": 310}} },
 });

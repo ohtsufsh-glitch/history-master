@@ -29,6 +29,32 @@ class PetImagesTest(unittest.TestCase):
     def wait_images(self):
         self.page.wait_for_function("window.__residents && [...__residents.values()].every(e=>e.imageStatus==='ready'||e.imageStatus==='failed')",polling=10)
 
+    def test_loading_names_and_shop_wait_for_actual_residents(self):
+        self.assertIn('role="status">ペットを呼んでいます…', (pet.ROOT/'pet/index.html').read_text())
+        self.three(); full=self.record()
+        names={'shiba':'しば犬','sloth':'なまけもの','bear':'くま'}
+        for ids in [('shiba',),('sloth',),('bear',),('shiba','sloth'),('shiba','sloth','bear')]:
+            with self.subTest(ids=ids):
+                record={**full,'pets':{id:full['pets'][id] for id in ids},'selectedPetId':ids[0]}
+                self.put(record)
+                pending=[]
+                self.page.route('**/assets/pet/**',lambda r:pending.append(r))
+                self.page.reload(wait_until='domcontentloaded');self.settle()
+                text='・'.join(names[id] for id in ids)+'を呼んでいます…'
+                self.page.wait_for_function('text=>document.querySelector("#loading").textContent===text',arg=text)
+                self.assertTrue(self.page.locator('#loading').is_visible())
+                self.page.locator('#food').evaluate('e=>e.click()')
+                for id in ids:
+                    self.page.select_option('#shop-target',id,force=True)
+                    self.assertEqual(self.page.locator('.item-reason').first.inner_text(),names[id]+'を呼んでいます…少し待ってね。')
+                    self.assertTrue(self.page.locator('#items button').first.is_disabled())
+                self.page.locator('#shop').evaluate('e=>e.close()')
+                self.page.unroute('**/assets/pet/**')
+                for route in pending:route.continue_()
+                self.wait_images();self.step(.01)
+                self.assertTrue(self.page.locator('#loading').is_hidden())
+                self.assertEqual(self.page.evaluate('__loops()'),1)
+
     def test_each_species_first_adoption_and_decode_rejection(self):
         self.expose()
         self.page.evaluate('''()=>{window.__decodeCalls=0;HTMLImageElement.prototype.decode=function(){__decodeCalls++;return Promise.reject(new DOMException('injected decode failure','EncodingError'))}}''')
@@ -70,7 +96,13 @@ class PetImagesTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate('__loops()'),1)
         saved=self.record()
         self.page.unroute('**/assets/pet/sloth/blink.webp*')
+        pending=[]
+        self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:pending.append(r))
         self.page.locator('#image-retry').evaluate('e=>{e.click();e.click()}')
+        self.assertEqual(self.page.locator('#loading').inner_text(),'なまけものを呼んでいます…')
+        self.assertTrue(self.page.locator('#image-retry').is_disabled())
+        self.page.unroute('**/assets/pet/sloth/blink.webp*')
+        for route in pending:route.continue_()
         self.wait_images();self.step(.01)
         self.assertEqual(self.record(),saved)  # image retry performs zero DB writes
         self.assertEqual(saved['coins'],before['coins'])
