@@ -1,11 +1,11 @@
-import { CHARACTERS } from './config.js?v=1.7.73';
-import { initialCare, elapse, strokeCare, purchase, dayJST } from './care.js?v=1.7.73';
+import { CHARACTERS } from './config.js?v=1.7.74';
+import { initialCare, elapse, strokeCare, purchase, dayJST, PET_PRICE } from './care.js?v=1.7.74';
 
 // This database never opens or migrates the main application's database.
 export const DB_NAME = 'history-master-pet-trial-v1';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 const PET_IDS = ['shiba', 'sloth', 'bear'];
-export const PET_PRICE = 1000;
+export { PET_PRICE };
 const STORE = 'trial', KEY = 'state';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const number = (value, max) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max;
@@ -14,10 +14,10 @@ const timestamp = value => integer(value, 8640000000000000);
 
 export class TrialDataError extends Error {}
 export class TrialTargetError extends TrialDataError {}
-export function validateRecord(record, version = 2) {
+export function validateRecord(record, version = 3) {
   if (!object(record) || record.schemaVersion !== version) throw new TrialDataError('保存データのバージョンを読み取れません。');
   if (!object(record.pets) || !integer(record.coins, version === 1 ? 120 : Number.MAX_SAFE_INTEGER) ||
-      !Object.hasOwn(record.pets, record.selectedPetId) || Object.keys(record.pets).length < 1 ||
+      (!(Object.keys(record.pets).length === 0 && version === 3 && record.selectedPetId === null) && !Object.hasOwn(record.pets, record.selectedPetId)) ||
       Object.keys(record.pets).length > 3 || (version === 1 && (record.selectedPetId !== 'shiba' || Object.keys(record.pets).length !== 1)))
     throw new TrialDataError('保存データの形式が正しくありません。');
   for (const [id, s] of Object.entries(record.pets)) {
@@ -30,12 +30,12 @@ export function validateRecord(record, version = 2) {
   return record;
 }
 export function migrateRecord(record) {
-  if (record?.schemaVersion === 1) return { ...validateRecord(record, 1), schemaVersion: 2 };
+  if ([1, 2].includes(record?.schemaVersion)) return { ...validateRecord(record, record.schemaVersion), schemaVersion: 3 };
   return validateRecord(record);
 }
 export function initialRecord(now) {
-  const { coins, ...state } = initialCare(now);
-  return { schemaVersion: 2, selectedPetId: 'shiba', coins, pets: { shiba: { petId: 'shiba', ...state } } };
+  const { coins } = initialCare(now);
+  return { schemaVersion: 3, selectedPetId: null, coins, pets: {} };
 }
 export function selectedCare(record, targetId = record.selectedPetId) {
   return { ...record.pets[targetId], coins: record.coins };
@@ -78,21 +78,27 @@ export async function transact(action = 'load', id, now = Date.now(), observedAt
           const target = targetId ?? record.selectedPetId;
           const time = action === 'reset' ? now : Math.max(now, observedAt, ...Object.values(record.pets).map(p => p.updatedAt));
           record = { ...record, pets: Object.fromEntries(Object.entries(record.pets).map(([key, pet]) => [key, elapse(pet, time)])) };
-          if (!Object.hasOwn(record.pets, target) && action !== 'reset') throw new TrialTargetError('お世話するペットを確認してください。');
+          if (!Object.hasOwn(record.pets, target) && ['stroke', 'buy', 'select'].includes(action)) throw new TrialTargetError('お世話するペットを確認してください。');
           const before = selectedCare(record, action === 'reset' ? record.selectedPetId : target);
           let state = before, error, item;
           if (action === 'stroke') { if (now >= state.updatedAt) state = strokeCare(state, now); }
           else if (action === 'buy') ({ state, error, item } = purchase(state, id, now));
           else if (action === 'select') record.selectedPetId = target;
-          else if (action === 'adopt') {
+          else if (action === 'adopt' || action === 'adopt-free') {
             if (!PET_IDS.includes(id) || !CHARACTERS[id]) error = 'このペットは準備中です。';
+            else if (action === 'adopt-free' && Object.keys(record.pets).length) error = '初回のお迎えは別のタブで完了しました。';
             else if (Object.hasOwn(record.pets, id)) error = 'すでにお迎えしています。';
-            else if (record.coins < PET_PRICE) error = '試用コインが足りません。';
+            else if (Object.keys(record.pets).length > 0 && record.coins < PET_PRICE) error = '試用コインが足りません。';
             else {
               const { coins, ...pet } = initialCare(time);
-              record.coins -= PET_PRICE;
+              if (Object.keys(record.pets).length > 0) record.coins -= PET_PRICE;
               record.pets[id] = { ...pet, petId: id };
+              record.selectedPetId = id;
             }
+          }
+          else if (action === 'grant') {
+            if (record.coins > Number.MAX_SAFE_INTEGER - 1000) error = '試用コインの上限です。';
+            else record.coins += 1000;
           }
           else if (!['load', 'reset'].includes(action)) throw new Error('Unknown trial action');
           if (['stroke', 'buy'].includes(action)) {
@@ -102,7 +108,7 @@ export async function transact(action = 'load', id, now = Date.now(), observedAt
           }
           record = validateRecord(record);
           if (exists.result === 0 || action === 'reset' || JSON.stringify(record) !== JSON.stringify(read.result)) store.put(record, KEY);
-          result = { record, state: selectedCare(record), error, item, gained: state.points - before.points, oldPoints: before.points };
+          result = { record, state: selectedCare(record), error, item, gained: (state.points ?? 0) - (before.points ?? 0), oldPoints: before.points ?? 0 };
         } catch (e) { failure = e; tx.abort(); }
       };
     });

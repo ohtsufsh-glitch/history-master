@@ -30,8 +30,8 @@ s=elapse(s,t+7200000,false); assert.equal(s.fullness,68);
 s=elapse(s,t+10800000); assert.equal(s.fullness,67);
 s=elapse(s,t+1e12); assert.equal(s.fullness,0); assert.equal(s.mood,0);
 for (const item of ITEMS) {
-  s=initialCare(t); const result=purchase(s,item.id,t);
-  assert.equal(result.state.coins,120-item.cost); assert.equal(s.coins,120);
+  s={...initialCare(t),coins:1000}; const result=purchase(s,item.id,t);
+  assert.equal(result.state.coins,1000-item.cost); assert.equal(s.coins,1000);
   assert.equal(result.state.fullness,Math.min(100,70+item.fullness));
   assert.equal(result.state.mood,Math.min(100,70+item.mood));
   assert.equal(result.state.points,item.points); assert.equal(result.state.strokes,0);

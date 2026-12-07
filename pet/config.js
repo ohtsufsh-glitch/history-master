@@ -21,9 +21,14 @@ export const DEFAULTS = Object.freeze({
   eatFps: 4, eatDuration: 3, happyDuration: .65,
   depthRange: .25, farScale: .75, depthSpeed: .28,
   jumpHeight: .15, jumpAir: .5, jumpMin: 15, jumpMax: 30,
+  depthFps: 6, sleepWeight: 15, jumpReady: .1, jumpLand: .1,
   mode: 'auto', frame: 'idle', flip: false
 });
 export const CONTROLS = Object.freeze([
+  ['depthFps', '奥向き歩行（fps）', 1, 16, 1],
+  ['sleepWeight', '睡眠の選択重み', 0, 50, .5],
+  ['jumpReady', 'ジャンプ準備（秒）', .05, .5, .01],
+  ['jumpLand', 'ジャンプ着地（秒）', .05, .5, .01],
   ['fps', '歩行フレームレート（fps）', 1, 16, 1],
   ['speed', '歩行速度（部屋幅/秒）', .01, .4, .01],
   ['size', '表示サイズ（部屋幅比）', .1, .7, .01],
@@ -50,5 +55,9 @@ export const CONTROLS = Object.freeze([
   ['jumpMax', '自動ジャンプ間隔・最大（秒）', 5, 90, 1]
 ]);
 
-// Only approved artwork is publicly available. Test routes may inject fixtures.
-export const CHARACTERS = Object.freeze({ shiba: { ...CHARACTER, name: 'しば犬' } });
+// Approved defaults from each metadata.json; unlisted values inherit shiba.
+export const CHARACTERS = Object.freeze({
+  shiba: { ...CHARACTER, name: 'しば犬' },
+  sloth: { ...CHARACTER, id: 'sloth', name: 'なまけもの', base: '../assets/pet/sloth/', settings: {"speed": 0.066, "fps": 3, "depthFps": 3, "pet1": 0.24, "pet2": 0.96, "eatFps": 3, "eatDuration": 3.0, "happyDuration": 0.8, "sitMin": 8.0, "sitMax": 15.0, "sleepMin": 18.0, "sleepMax": 30.0, "sleepWeight": 25.5, "jumpReady": 0.15, "jumpAir": 0.5, "jumpLand": 0.15, "jumpHeight": 0.1, "jumpMin": 25.0, "jumpMax": 45.0}, mouth: {"eat_1": {"x": 403, "y": 294}, "eat_2": {"x": 403, "y": 294}} },
+  bear: { ...CHARACTER, id: 'bear', name: 'くま', base: '../assets/pet/bear/', settings: {"speed": 0.102, "fps": 5, "depthFps": 5, "pet1": 0.18, "pet2": 0.72, "eatFps": 4, "eatDuration": 3.0, "happyDuration": 0.65, "sitMin": 5.0, "sitMax": 10.0, "sleepMin": 10.0, "sleepMax": 20.0, "sleepWeight": 15.0, "jumpReady": 0.1, "jumpAir": 0.5, "jumpLand": 0.1, "jumpHeight": 0.15, "jumpMin": 15.0, "jumpMax": 30.0}, mouth: {"eat_1": {"x": 383, "y": 310}, "eat_2": {"x": 383, "y": 310}} },
+});

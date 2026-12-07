@@ -49,10 +49,18 @@ def serve():
             thread.join()
 
 
+def adopt_shiba(page):
+    page.locator('[data-adopt="shiba"]').wait_for()
+    page.wait_for_function("!document.querySelector('[data-adopt=\"shiba\"]').disabled", polling=50)
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.locator('[data-adopt="shiba"]').click()
+
+
 def open_pet(browser, url, width, height):
     page = browser.new_page(viewport={'width': width, 'height': height}, has_touch=True)
     page.add_init_script(CLOCK)
     page.goto(url)
+    adopt_shiba(page)
     page.wait_for_function("!document.getElementById('stroke').disabled", polling=50)
     page.evaluate('advance(10)')
     return page
