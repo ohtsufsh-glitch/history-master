@@ -127,3 +127,31 @@ class PetImagesTest(unittest.TestCase):
         self.assertEqual(self.record()['coins'],120)
         self.assertTrue(self.page.locator('#error').is_hidden())
         self.assertEqual(self.page.evaluate('__loops()'),1)
+
+    def test_legacy_parallel_decode_diagnostic(self):
+        # Diagnostic only: deliberately exercise the old 63-way decode pattern.
+        # Production never uses this path. Record decode failures without treating
+        # them as asset corruption when the browser's load event succeeds.
+        import json
+        from pathlib import Path
+        paths=[f'/assets/pet/{id}/{p.name}?v={pet.APP_VERSION[1:]}' for id in ['shiba','sloth','bear'] for p in sorted((pet.ROOT/'assets/pet'/id).glob('*.webp'))]
+        results=self.page.evaluate('''async paths=>Promise.all(paths.map(async url=>{
+          const img=new Image();let timer;
+          const load=new Promise(ok=>{
+            timer=setTimeout(()=>ok('timeout'),10000);
+            img.onload=()=>{clearTimeout(timer);ok('load')};img.onerror=()=>{clearTimeout(timer);ok('error')};
+          });
+          img.src=url;let decodeTimer;
+          const decode=await Promise.race([
+            img.decode().then(()=>'ok',e=>e.name+': '+e.message),
+            new Promise(ok=>decodeTimer=setTimeout(()=>ok('decode timeout'),5000))
+          ]);clearTimeout(decodeTimer);
+          return {url,load:await load,decode,width:img.naturalWidth,height:img.naturalHeight};
+        }))''',paths)
+        kind=self.browser.browser_type.name
+        Path(f'/tmp/pet-legacy-{kind}.json').write_text(json.dumps(results,indent=2))
+        print(f'Legacy decode diagnostic {kind}: {len(results)} loads, {sum(r["decode"]!="ok" for r in results)} decode failures')
+        self.assertEqual(len(results),63)
+        for row in results:
+            self.assertEqual(row['load'],'load',row)
+            self.assertEqual([row['width'],row['height']],[512,512],row)

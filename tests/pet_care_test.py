@@ -349,7 +349,8 @@ class CareBrowserTest(unittest.TestCase):
                         self.step(seconds)
                         box=prop.bounding_box();shadow=self.page.locator('#shadow').bounding_box()
                         room=self.page.locator('#room').bounding_box()
-                        self.assertAlmostEqual(box['y']+box['height'],shadow['y']+shadow['height']/2,delta=.1)
+                        # WebKit rounds fractional CSS transforms differently (under 1/4 CSS px).
+                        self.assertAlmostEqual(box['y']+box['height'],shadow['y']+shadow['height']/2,delta=.25)
                         self.assertGreaterEqual(box['x'],room['x'])
                         self.assertLessEqual(box['x']+box['width'],room['x']+room['width'])
                         petbox=self.page.locator('#pet').bounding_box()

@@ -97,4 +97,6 @@ jobs:
         if: always()
         with:
           name: pet-image-delivery
-          path: ${{ runner.temp }}/pet-image-delivery.json
+          path: |
+            ${{ runner.temp }}/pet-image-delivery.json
+            /tmp/pet-legacy-webkit.json
