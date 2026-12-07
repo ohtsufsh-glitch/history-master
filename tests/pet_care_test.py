@@ -299,7 +299,7 @@ class CareBrowserTest(unittest.TestCase):
         self.shop()
         self.assertFalse(self.buy().is_disabled())
         # Change balance after rendering; the commit must still reject the click.
-        self.page.evaluate('''async ()=>{const db=await new Promise(r=>{const q=indexedDB.open('history-master-pet-trial-v1',1);q.onsuccess=()=>r(q.result)});await new Promise(r=>{const tx=db.transaction('trial','readwrite'),s=tx.objectStore('trial'),q=s.get('state');q.onsuccess=()=>s.put({...q.result,coins:0},'state');tx.oncomplete=r});db.close()}''')
+        self.page.evaluate('''async ()=>{const db=await new Promise(r=>{const q=indexedDB.open('history-master-pet-trial-v1',2);q.onsuccess=()=>r(q.result)});await new Promise(r=>{const tx=db.transaction('trial','readwrite'),s=tx.objectStore('trial'),q=s.get('state');q.onsuccess=()=>s.put({...q.result,coins:0},'state');tx.oncomplete=r});db.close()}''')
         self.purchase_item()
         self.assertIn('足りません',self.page.locator('#shop-message').inner_text())
         self.assertTrue(self.page.locator('#item-prop').is_hidden())

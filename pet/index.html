@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>わくわくペット｜段階③-B 試作</title>
-<link rel="stylesheet" href="style.css?v=1.7.72">
+<title>わくわくペット｜段階④-A 試作</title>
+<link rel="stylesheet" href="style.css?v=1.7.73">
 </head>
 <body>
 <main>
-  <header><span class="badge">段階③-B・独立試作</span><h1>わくわくペット <small>（仮称）</small></h1>
+  <header><span class="badge">段階④-A・独立試作</span><h1>わくわくペット <small>（仮称）</small></h1>
   <p>しば犬と、ひとやすみ。<strong>試用コイン・この端末に保存</strong></p></header>
   <div class="care-layout">
   <section id="care-status" aria-label="しば犬の育成状態">
-    <h2>しば犬 <span id="level">Lv.1</span></h2>
+    <div class="care-heading"><h2><span id="pet-name">しば犬</span> <span id="level">Lv.1</span></h2>
+    <nav id="pet-list" aria-label="お世話するペット"></nav></div>
     <label>なかよし <span id="points">0 / 40 Pt</span><progress id="friendship" max="1" value="0" aria-label="次のなかよしレベルまで"></progress></label>
     <label>満腹度 <output id="fullness-value">70</output><progress id="fullness" max="100" value="70" aria-label="満腹度"></progress></label>
     <label>ごきげん度 <output id="mood-value">70</output><progress id="mood" max="100" value="70" aria-label="ごきげん度"></progress></label>
@@ -20,7 +21,7 @@
     <p>試用コイン：<strong id="coins">120枚</strong></p>
     <p id="growth" role="status" aria-live="polite" aria-atomic="true"></p>
   </section>
-  <div id="room" aria-label="しば犬の仮のお部屋">
+  <div id="room" aria-label="みんなのお部屋">
     <div class="window" aria-hidden="true"></div><div class="rug" aria-hidden="true"></div>
     <div id="shadow" aria-hidden="true" hidden></div>
     <button id="pet" aria-label="しば犬を撫でる" disabled hidden><img id="sprite" alt="" draggable="false" width="512" height="512"></button>
@@ -37,6 +38,7 @@
     <span id="status" aria-hidden="true">準備中</span>
   </div>
   </div>
+  <div id="adoptions" aria-label="新しいペット"></div>
   <p class="memory-note">育成データと試用コインは、利用中のブラウザ・端末に保存されます。端末間の自動同期には対応していません。Safariのサイトデータ削除などで消えることがあります。学習データや正式コインにはつながりません。</p>
   <p class="hint">しば犬をタップ、または上で指やマウスを動かしてね。キーボードでもボタンを押せます。</p>
   <p id="motion-note" hidden>動きを減らす設定に合わせ、自動歩行・ジャンプや呼吸の動きを控えています。調整パネルでは各動作を確認できます。</p>
@@ -75,5 +77,5 @@
   </dialog>
   <footer>基本育成・お世話の独立試作です。試用データはこのブラウザに保存されます。</footer>
 </main>
-<script type="module" src="pet.js?v=1.7.72"></script>
+<script type="module" src="pet.js?v=1.7.73"></script>
 </body></html>

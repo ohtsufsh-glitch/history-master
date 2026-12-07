@@ -1,6 +1,6 @@
-import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.72';
-import { transact, TrialDataError } from './storage.js?v=1.7.72';
-import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.72';
+import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.73';
+import { transact, initialRecord, TrialDataError } from './storage.js?v=1.7.73';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.73';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
@@ -193,8 +193,12 @@ export class PetModel {
 }
 
 const $ = id => document.getElementById(id);
-const settings = { ...DEFAULTS }, model = new PetModel(settings);
-const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart'), shadow = $('shadow');
+let settings = { ...DEFAULTS }, model = new PetModel(settings);
+const room = $('room');
+let pet = $('pet'), sprite = $('sprite'), heart = $('heart'), shadow = $('shadow');
+const residents = new Map();
+let selectedId = 'shiba', record;
+const template = Object.fromEntries(['pet','sprite','shadow','heart','item-prop','prop-content'].map(id => [id, $(id).cloneNode(true)]));
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false;
@@ -219,7 +223,9 @@ async function refreshCare() {
   try {
     const result = await transact('load', undefined, Date.now(), care.updatedAt);
     if (ticket !== generation) return;
-    care = result.state; storageSuccess();
+    if (!result.record.pets[selectedId]) { clearProp(); clearPointer(); purchaseBusy = false; }
+    const next = ($('shop').open || purchaseBusy) && result.record.pets[selectedId] ? { ...result.record, selectedPetId: selectedId } : result.record;
+    acceptRecord(next); storageSuccess();
   } catch (error) { if (ticket === generation) storageFailure(error); }
   finally {
     if (ticket === generation) { refreshing = false; renderCare(); }
@@ -227,21 +233,87 @@ async function refreshCare() {
 }
 async function commitCare(action, id) {
   saving = true; ++generation;
-  const activeLifecycle = lifecycle;
+  const activeLifecycle = lifecycle, target = selectedId;
   renderCare();
   try {
-    const result = await transact(action, id, Date.now(), care.updatedAt);
+    const result = await transact(action, id, Date.now(), care.updatedAt, target);
     storageSuccess();
     // Reward notifications describe this transaction only, not another tab's gain.
+    acceptRecord(result.record);
     applyCare(result.state, result.gained, result.oldPoints);
     return { ...result, animate: activeLifecycle === lifecycle && pageActive && !document.hidden };
   } catch (error) { storageFailure(error); }
   finally {
     saving = false; renderCare();
-    if (refreshPending) { refreshPending = false; void refreshCare(); }
   }
 }
-const prop = $('item-prop');
+let prop = $('item-prop');
+function acceptRecord(next) {
+  record = next;
+  for (const id of residents.keys()) if (!next.pets[id]) {
+    const entity = residents.get(id);
+    for (const node of [entity.pet, entity.shadow, entity.heart, entity.prop]) node.remove();
+    entity.choice.remove(); residents.delete(id);
+  }
+  for (const id of Object.keys(next.pets)) {
+    if (residents.has(id)) continue;
+    const character = CHARACTERS[id];
+    if (!character) throw new TrialDataError('このペットの画像はまだ利用できません。');
+    const first = id === 'shiba' && residents.size === 0 && $('pet');
+    const nodes = {};
+    for (const key of ['pet','shadow','heart','item-prop']) {
+      nodes[key] = first ? $(key) : template[key].cloneNode(true);
+      if (!first) { nodes[key].id = `${key}-${id}`; room.append(nodes[key]); }
+    }
+    const image = nodes.pet.querySelector('img'), content = nodes['item-prop'].firstElementChild;
+    if (!first) { image.id = `sprite-${id}`; content.id = `prop-content-${id}`; }
+    const c = first ? settings : { ...DEFAULTS, ...character.settings }, m = first ? model : new PetModel(c);
+    const index = residents.size;
+    m.x = Object.keys(next.pets).length === 1 ? .5 : [.25, .75, .5][index];
+    m.depth = [0, .65, .3][index];
+    const choice = document.createElement('button'); choice.textContent = character.name;
+    choice.dataset.petId = id; choice.addEventListener('click', () => void selectPet(id));
+    $('pet-list').append(choice);
+    const entity = { id, character, settings:c, model:m, pet:nodes.pet, sprite:image,
+      shadow:nodes.shadow, heart:nodes.heart, prop:nodes['item-prop'], content, choice,
+      geometry: measure(room.clientWidth, room.clientHeight, c, character), images:null, activeProp:null };
+    nodes.pet.classList.add('pet'); image.classList.add('sprite');
+    nodes.shadow.classList.add('shadow'); nodes.heart.classList.add('heart');
+    entity.prop.classList.add('item-prop'); content.classList.add('prop-content');
+    nodes.pet.setAttribute('aria-label', `${character.name}を撫でる`);
+    bindPet(entity); residents.set(id, entity);
+    if (residents.size > 1) [...residents.values()].forEach((resident, index) => {
+      resident.model.x = [.25, .75, .5][index];
+    });
+    ready = false;
+    void loadImages(entity).catch(error => {
+      $('loading').hidden = true; $('error').hidden = false;
+      $('error').textContent = '画像を読み込めませんでした。通信環境を確認して、このページを再読み込みしてください。';
+      storageFailure(error);
+    });
+  }
+  if (selectedId !== next.selectedPetId) clearPointer();
+  selectedId = next.selectedPetId;
+  const entity = residents.get(selectedId);
+  ({ settings, model, pet, sprite, shadow, heart, prop } = entity);
+  geometry = entity.geometry; images = entity.images;
+  activeProp = entity.activeProp;
+  care = { ...next.pets[selectedId], coins: next.coins };
+  sync(); layout();
+}
+function selectionLocked() {
+  return !ready || !careReady || saving || refreshing || purchaseBusy || $('shop').open || activePointer !== null;
+}
+async function selectPet(id) {
+  if (selectionLocked() || !residents.has(id)) return false;
+  clearPointer(); model.clearDeferredStroke();
+  // The target is explicit, even if another tab changes its selected ID.
+  const previous = selectedId; selectedId = id;
+  const result = await commitCare('select');
+  if (!result) selectedId = previous;
+  return !!result;
+}
+
 // Transparent vector silhouettes avoid emoji bounds plus rectangular CSS plates.
 const FOOD_ART = {
   meal: '<path fill="#668e94" d="M3 23Q5 40 24 40T45 23Z"/><ellipse cx="24" cy="23" rx="21" ry="6" fill="#d9edef"/><path fill="#fff9e7" d="M7 23Q6 16 12 15Q13 8 20 10Q26 4 31 11Q39 10 40 17Q45 20 41 24Z"/>',
@@ -249,14 +321,17 @@ const FOOD_ART = {
   feast: '<path fill="#b88439" d="M3 21Q4 40 24 40T45 21Z"/><ellipse cx="24" cy="21" rx="21" ry="7" fill="#f8e4b9"/><path fill="#e5a34c" d="M8 20Q9 11 17 13Q20 6 27 12Q37 8 40 20Z"/><path fill="#79a460" d="m12 20 4-8 5 10zm18 1 4-9 5 8Z"/><circle cx="25" cy="18" r="4" fill="#bc6449"/>'
 };
 function showProp(item) {
-  activeProp = item; prop.dataset.item = item.id;
-  if (item.kind === 'food') $('prop-content').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" aria-hidden="true">${FOOD_ART[item.id]}</svg>`;
-  else $('prop-content').textContent = item.id === 'ball' ? '⚽' : '🧸';
+  activeProp = item; residents.get(selectedId).activeProp = item; prop.dataset.item = item.id;
+  if (item.kind === 'food') residents.get(selectedId).content.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" aria-hidden="true">${FOOD_ART[item.id]}</svg>`;
+  else residents.get(selectedId).content.textContent = item.id === 'ball' ? '⚽' : '🧸';
 }
-function clearProp() { activeProp = null; prop.hidden = true; prop.removeAttribute('data-item'); }
+function clearProp() {
+  activeProp = null;
+  for (const entity of residents.values()) { entity.activeProp = null; entity.prop.hidden = true; entity.prop.removeAttribute('data-item'); }
+}
 let geometry = { width: 1, height: 1, size: 1, floor: 1, depthRange: 0 };
-export function measure(width, height, c) {
-  const margin = 12, ratio = CHARACTER.feetRatio;
+export function measure(width, height, c, character = CHARACTER) {
+  const margin = 12, ratio = character.feetRatio;
   const lift = Math.max(c.jumpHeight, c.bob, ratio * c.breathStrength, ratio * c.sleepBreathStrength);
   const size = Math.max(1, Math.min(width * c.size, width - margin * 2, (height - margin * 2) / (1 + lift)));
   const floor = height - margin - size * (1 - ratio);
@@ -266,10 +341,22 @@ export function measure(width, height, c) {
     floor - margin - size * c.farScale * (ratio + lift)));
   return { width, height, size, floor, depthRange };
 }
-function layout() { geometry = measure(room.clientWidth, room.clientHeight, settings); model.update(0, geometry.width, geometry.size, motion.matches); render(); }
+function layout() {
+  for (const entity of residents.values()) {
+    entity.geometry = measure(room.clientWidth, room.clientHeight, entity.settings, entity.character);
+    entity.model.update(0, entity.geometry.width, entity.geometry.size, motion.matches);
+  }
+  geometry = residents.get(selectedId)?.geometry ?? measure(room.clientWidth, room.clientHeight, settings);
+  render();
+}
 function render() {
   if (!ready) return;
-  const ratio = CHARACTER.feetRatio;
+  for (const entity of residents.values()) renderEntity(entity);
+}
+function renderEntity(entity) {
+  const { model, settings, pet, sprite, shadow, heart, geometry, images, prop } = entity;
+  if (!images) return;
+  const ratio = entity.character.feetRatio;
   const size = geometry.size * model.scale();
   const x = model.x * geometry.width, floor = geometry.floor - model.depth * geometry.depthRange;
   const walking = model.state === 'walk' || model.state === 'depth';
@@ -294,7 +381,12 @@ function render() {
   shadow.style.opacity = .22 - air * .35;
   const frame = model.frame();
   if (sprite.dataset.frame !== frame) { sprite.src = images[frame].src; sprite.dataset.frame = frame; }
-  renderProp(size, x, floor, flipped, frame);
+  const order = 10 + Math.round(floor * 10);
+  shadow.style.zIndex = order; pet.style.zIndex = order + 1;
+  prop.style.zIndex = order + 2; heart.style.zIndex = order + 3;
+  pet.dataset.selected = String(entity.id === selectedId);
+  pet.hidden = shadow.hidden = false;
+  renderProp(entity, size, x, floor, flipped, frame);
   heart.hidden = !(model.state === 'pet' || model.state === 'afterglow');
   // Reuse one heart, with a fresh pulse at each accepted reaction.
   const pulse = model.state === 'pet' ? Math.min(1, model.elapsed / .2) : 1;
@@ -307,6 +399,7 @@ function render() {
     sit: 'おすわり', sleep: 'すやすや', wake: 'お目覚め', eat: 'もぐもぐ',
     play: 'あそんでいるよ', happy: 'やった！', jump: 'ジャンプ', pet: 'うれしい！', afterglow: 'ほっこり'
   };
+  if (entity.id !== selectedId) return;
   const label = settings.mode === 'still' ? `静止：${frame}` : labels[model.state];
   if ($('status').textContent !== label) $('status').textContent = label;
   updateCare('replay', 'disabled', !model.canPreview());
@@ -314,10 +407,11 @@ function render() {
 }
 // A single decorative node follows the same canvas and floor as the pet.
 // No timers: the existing animation state owns its complete lifetime.
-function renderProp(size, x, floor, flipped, frame) {
+function renderProp(entity, size, x, floor, flipped, frame) {
+  const { activeProp, prop, model, geometry } = entity;
   if (!activeProp) return;
   const food = activeProp.kind === 'food';
-  if (model.state !== (food ? 'eat' : 'play')) { clearProp(); return; }
+  if (model.state !== (food ? 'eat' : 'play')) { entity.activeProp = null; prop.hidden = true; prop.removeAttribute('data-item'); return; }
   const chew = !motion.matches && food && frame === 'eat_2';
   const phase = model.elapsed * Math.PI * 3;
   const ball = activeProp.id === 'ball';
@@ -343,6 +437,13 @@ function updateCare(id, property, value) {
   if (element[property] !== value) element[property] = value;
 }
 function renderCare() {
+  updateCare('pet-name', 'textContent', CHARACTERS[selectedId]?.name ?? 'しば犬');
+  $('care-status').setAttribute('aria-label', `${CHARACTERS[selectedId]?.name ?? 'しば犬'}の育成状態`);
+  for (const entity of residents.values()) {
+    entity.choice.disabled = selectionLocked();
+    entity.choice.setAttribute('aria-pressed', String(entity.id === selectedId));
+    entity.pet.disabled = !ready || !careReady || refreshing || purchaseBusy || saving || $('shop').open;
+  }
   const p = progress(care.points), start = LEVELS[p.level - 1];
   updateCare('level', 'textContent', `Lv.${p.level}${p.level === 10 ? ' MAX' : ''}`);
   updateCare('points', 'textContent', p.next === undefined ? 'MAX' : `${care.points - start} / ${p.next - start} Pt`);
@@ -369,7 +470,7 @@ function renderCare() {
   }
   updateCare('stroke', 'disabled', !ready || !careReady || refreshing || purchaseBusy);
   if ($('stroke').getAttribute('aria-disabled') !== String(saving)) $('stroke').setAttribute('aria-disabled', String(saving));
-  updateCare('pet', 'disabled', !ready || !careReady || refreshing || purchaseBusy);
+
   updateCare('care-reset', 'disabled', saving || refreshing || purchaseBusy);
   updateCare('shop-cancel', 'disabled', saving);
   const panelLocked = saving || purchaseBusy;
@@ -396,13 +497,20 @@ function tick(now) {
   if (!ready || document.hidden || !pageActive) { last = null; return; }
   const dt = last === null ? 0 : Math.min((now - last) / 1000, .25); last = now;
   const wasJump = model.state === 'jump';
-  model.update(dt, geometry.width, geometry.size, motion.matches);
+  for (const entity of residents.values()) {
+    entity.model.update(dt, entity.geometry.width, entity.geometry.size, motion.matches);
+    if (record) record.pets[entity.id] = elapse(record.pets[entity.id], Date.now());
+  }
   if (wasJump && model.state === 'pet' && pendingCare && settings.mode === 'auto') {
     // Delay the reaction until the queued award is durably committed.
     model.resume(); void stroke();
   }
   if (model.state !== 'jump') pendingCare = false;
-  if (purchaseBusy && !['eat', 'play'].includes(model.state)) purchaseBusy = false;
+  if (purchaseBusy && !['eat', 'play'].includes(model.state)) {
+    purchaseBusy = false;
+    if (refreshPending) { refreshPending = false; void refreshCare(); }
+  }
+  if (refreshPending && !saving && !refreshing && !purchaseBusy && !$('shop').open) { refreshPending = false; void refreshCare(); }
   care = elapse(care, Date.now()); renderCare(); render(); schedule();
 }
 function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
@@ -429,29 +537,44 @@ async function stroke(moving = false) {
 }
 // Pointer activation is handled on down; ignore its later synthesized click,
 // including after a long hold. detail=0 retains keyboard/VoiceOver activation.
-pet.addEventListener('click', e => { if (e.detail === 0) stroke(); });
-pet.addEventListener('pointerdown', e => {
-  if (!ready || !pageActive || document.hidden || !e.isPrimary || activePointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
-  activePointer = e.pointerId; pointerDistance = 0; previousPointer = { x: e.clientX, y: e.clientY };
-  pet.setPointerCapture(e.pointerId); stroke();
-});
-pet.addEventListener('pointermove', e => {
-  if (!ready || !pageActive || document.hidden) return;
-  if (activePointer !== null && e.pointerId !== activePointer) return;
-  const rect = pet.getBoundingClientRect();
-  const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
-  if (!inside) { clearPointer(); return; }
-  if (e.pointerType !== 'mouse' && e.pointerId !== activePointer) return;
-  if (previousPointer) {
-    pointerDistance += Math.hypot(e.clientX - previousPointer.x, e.clientY - previousPointer.y);
-    if (pointerDistance >= 6) {
-      pointerDistance %= 6; // One recent movement timestamp, never an input queue.
-      stroke(true);
+function bindPet(entity) {
+  const pet = entity.pet;
+  entity.input = { down: null };
+  async function activate(moving = false) {
+    if (entity.id !== selectedId) {
+      if (!await selectPet(entity.id)) return;
     }
+    return stroke(moving);
   }
-  previousPointer = { x: e.clientX, y: e.clientY };
-});
-for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, clearPointer);
+  pet.addEventListener('click', e => { if (e.detail === 0) void activate(); });
+  pet.addEventListener('pointerdown', async e => {
+    if (!ready || !pageActive || document.hidden || !e.isPrimary || activePointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (selectionLocked()) return;
+    entity.input.down = e.pointerId;
+    if (entity.id !== selectedId && !await selectPet(entity.id)) return;
+    if (entity.input.down !== e.pointerId) { void stroke(); return; }
+    activePointer = e.pointerId; pointerDistance = 0; previousPointer = { x: e.clientX, y: e.clientY };
+    pet.setPointerCapture(e.pointerId); stroke();
+  });
+  pet.addEventListener('pointermove', e => {
+    if (entity.id !== selectedId) { if (e.pointerType === 'mouse' && !selectionLocked()) void activate(true); return; }
+    if (!ready || !pageActive || document.hidden) return;
+    if (activePointer !== null && e.pointerId !== activePointer) return;
+    const rect = pet.getBoundingClientRect();
+    const inside = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+    if (!inside) { clearPointer(); return; }
+    if (e.pointerType !== 'mouse' && e.pointerId !== activePointer) return;
+    if (previousPointer) {
+      pointerDistance += Math.hypot(e.clientX - previousPointer.x, e.clientY - previousPointer.y);
+      if (pointerDistance >= 6) {
+        pointerDistance %= 6; // One recent movement timestamp, never an input queue.
+        stroke(true);
+      }
+    }
+    previousPointer = { x: e.clientX, y: e.clientY };
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, () => { entity.input.down = null; if (entity.id === selectedId) clearPointer(); });
+}
 $('stroke').addEventListener('click', () => stroke());
 function resumePage() {
   pageActive = true; ++lifecycle; clearProp();
@@ -509,7 +632,7 @@ function openShop(kind) {
   if (!ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
   clearPointer(); model.clearDeferredStroke();
   $('items').replaceChildren(); $('shop-message').textContent = '';
-  $('shop-title').textContent = kind === 'food' ? 'ごはんを購入する' : 'おもちゃを購入する';
+  $('shop-title').textContent = `${CHARACTERS[selectedId].name}の${kind === 'food' ? 'ごはん' : 'おもちゃ'}を購入する`;
   for (const item of ITEMS.filter(item => item.kind === kind)) {
     const section = document.createElement('section'), name = document.createElement('h3');
     name.textContent = item.name;
@@ -546,16 +669,31 @@ $('care-reset').addEventListener('click', async () => {
   closeShop(); clearProp(); clearPointer(); model.clearDeferredStroke();
   $('growth').textContent = ''; growthUntil = 0; renderCare();
 });
-sync(); renderCare();
-async function preload() {
-  images = Object.fromEntries(await Promise.all(CHARACTER.frames.map(async frame => {
-    const img = new Image(); img.src = CHARACTER.base + frame + '.webp' + new URL(import.meta.url).search;
+acceptRecord(initialRecord(Date.now()));
+renderCare();
+async function loadImages(entity) {
+  entity.images = Object.fromEntries(await Promise.all(entity.character.frames.map(async frame => {
+    const img = new Image(); img.src = entity.character.base + frame + '.webp' + new URL(import.meta.url).search;
     await img.decode();
-    if (img.naturalWidth !== CHARACTER.canvas || img.naturalHeight !== CHARACTER.canvas) throw new Error(frame);
+    if (img.naturalWidth !== entity.character.canvas || img.naturalHeight !== entity.character.canvas) throw new Error(frame);
     return [frame, img];
   })));
-  ready = true; pet.hidden = shadow.hidden = false; renderCare(); $('loading').hidden = true; layout(); schedule();
+  if (entity.id === selectedId) images = entity.images;
+  ready = [...residents.values()].every(p => p.images);
+  if (ready) { $('loading').hidden = true; layout(); renderCare(); schedule(); }
 }
-preload().catch(() => { $('loading').hidden = true; $('error').hidden = false; $('error').textContent = '画像を読み込めませんでした。通信環境を確認して、このページを再読み込みしてください。'; });
-
+// Future approved characters use the same atomic purchase path; no fixture is
+// registered here and unavailable characters never reach a confirmation dialog.
+export async function adoptPet(id) {
+  if (selectionLocked() || !CHARACTERS[id] || record.pets[id]) return;
+  if (!confirm(`${CHARACTERS[id].name}を試用コイン1000枚でお迎えしますか？`)) return;
+  const result = await commitCare('adopt', id);
+  if (result?.error) $('save-status').textContent = result.error;
+}
+for (const id of ['sloth', 'bear']) {
+  const button = document.createElement('button');
+  button.textContent = `${id === 'sloth' ? 'なまけもの' : 'くま'}（準備中）`;
+  button.disabled = !CHARACTERS[id];
+  button.addEventListener('click', () => void adoptPet(id)); $('adoptions').append(button);
+}
 void refreshCare();
