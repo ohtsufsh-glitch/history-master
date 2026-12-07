@@ -185,13 +185,13 @@ class DeliveryVersionTest(unittest.TestCase):
         version = bump.find_version((root / 'index.html').read_text())["version"][1:]
         refs = []
         for name in ['index.html', 'runner/index.html', 'runner/game.js',
-                     'pet/index.html', 'pet/pet.js', 'pet/storage.js']:
+                     'pet/index.html', 'pet/pet.js', 'pet/storage.js', 'pet/formal.js', 'pet/formal.html']:
             values = re.findall(r'[?&]v=([0-9]+\.[0-9]+\.[0-9]+)', (root / name).read_text())
             self.assertTrue(values, name)
             self.assertTrue(all(value == version for value in values), (name, values, version))
             refs.extend(values)
         # 18 existing references + storage -> approved character catalog.
-        self.assertEqual(len(refs), 19)
+        self.assertEqual(len(refs), 25)
         self.assertTrue(check.is_app_path('pet/storage.js'))
 
 

@@ -666,8 +666,8 @@
     .runner-retire-actions button { flex:1 1 10rem; min-height:48px; overflow-wrap:anywhere; }
     #runner-retire-confirm { color:#8b2438; border:2px solid #a94b5a; background:#fff; }
   </style>
-  <link rel="stylesheet" href="./runner/balance.css?v=1.7.79">
-  <link rel="stylesheet" href="./runner/selection.css?v=1.7.79">
+  <link rel="stylesheet" href="./runner/balance.css?v=1.7.80">
+  <link rel="stylesheet" href="./runner/selection.css?v=1.7.80">
 </head>
 <body>
 <!-- 立体的な金貨イラスト：ホーム・正解時に共用 -->
@@ -747,6 +747,11 @@
       <button id="open-runner" class="primary arcade-entry" type="button">ランナーで遊ぶ →</button>
     </section>
 
+    <div class="home-panel arcade-home-panel">
+      <div class="panel-head"><div><span class="section-kicker">PET</span><h3>わくわくペット</h3></div><div class="arcade-home-cost">入場無料</div></div>
+      <p>最初の1匹は無料</p><p id="pet-home-status">所有状況を確認しています…</p>
+      <button id="open-pet" class="primary arcade-entry" type="button">ペットに会いに行く →</button>
+    </div>
     </div>
 
     <div id="collection" class="home-panel collection-panel">
@@ -793,6 +798,11 @@
     </div>
     <p id="runner-retire-status" role="status" aria-live="polite"></p>
   </dialog>
+  <section id="pet" class="card hidden" aria-label="わくわくペット">
+    <button id="pet-home" class="game-home" type="button">← 学習ホームへ</button>
+    <p id="pet-host-status" role="status"></p>
+    <div id="pet-frame-host"></div>
+  </section>
   <section id="arcade" class="card arcade-screen hidden" aria-label="ぬいぐるみキャッチャー">
     <button id="arcade-back" type="button" class="game-home">← 学習ホームへ戻る</button>
     <div class="arcade-title-row"><div><span class="section-kicker">PLUSH CATCHER</span><h2>🧸 ぬいぐるみキャッチャー</h2></div><div class="arcade-balance"><img src="assets/coins/crown-gold.webp" alt="" width="33" height="33">コイン <strong id="arcade-balance">0枚</strong></div></div>
@@ -1055,11 +1065,11 @@
     <div class="manager-actions"><button id="feedback-save" class="primary" type="submit">保存する</button><button id="feedback-cancel" type="button">キャンセル</button></div>
   </form>
 </dialog>
-<script src="./question-images.js?v=1.7.79"></script>
+<script src="./question-images.js?v=1.7.80"></script>
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.79";
+const APP_VERSION = "v1.7.80";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -1087,7 +1097,7 @@ const SAMPLE_QUESTIONS = [
 
 // データベース名は以前と同じ（回答履歴を引き継ぐため変更しない）。
 const DB_NAME = "history-master-sample-v1";
-const DB_VERSION = 10; // runnerPlaysを追加。既存16ストアは保持。
+const DB_VERSION = 11; // petStates/petTransactionsを追加。既存17ストアは保持。
 let QUESTIONS = [...SAMPLE_QUESTIONS]; // 出題対象（削除・非表示を除く）
 let importedQuestions = []; // 削除済みも含めて保管
 let hiddenSampleIds = new Set();
@@ -2188,6 +2198,8 @@ function openDatabase() {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
+      if (!database.objectStoreNames.contains("petStates")) database.createObjectStore("petStates", {keyPath:"profile"});
+      if (!database.objectStoreNames.contains("petTransactions")) database.createObjectStore("petTransactions", {keyPath:"id"});
       if (!database.objectStoreNames.contains("progress")) database.createObjectStore("progress", {keyPath:"key"});
       if (!database.objectStoreNames.contains("runnerPlays")) database.createObjectStore("runnerPlays", {keyPath:"id"});
       if (!database.objectStoreNames.contains("studySets")) database.createObjectStore("studySets", {keyPath:"key"});
@@ -2210,7 +2222,7 @@ function openDatabase() {
     request.onsuccess = () => {
       const database=request.result;
       database.onversionchange=()=>{
-        database.close(); appReady=false; closeFeedback();
+        closeFormalPet(); database.close(); appReady=false; closeFeedback();
         notice("別タブでデータベースが更新されます。このページを再読み込みしてください。データは削除しません。");
       };
       resolve(database);
@@ -3242,8 +3254,8 @@ $("feedback-improvement-selected").addEventListener("click",()=>exportImprovemen
 window.addEventListener("focus",()=>{if(appReady&&!$("admin").classList.contains("hidden")&&!$("feedback-panel").classList.contains("hidden"))renderFeedback().catch(err);});
 
 const BACKUP_FORMAT = "history-master-backup";
-const BACKUP_VERSION = 10;
-const BACKUP_STORES = ["questions", "progress", "sessions", "answers", "awards", "sampleSettings", "coinClaims", "coinEvents", "coinMeta", "reviewEvents", "coinSpends", "arcadePlays", "arcadePrizes", "arcadeBoards", "questionFeedback", "studySets", "runnerPlays"];
+const BACKUP_VERSION = 11;
+const BACKUP_STORES = ["questions", "progress", "sessions", "answers", "awards", "sampleSettings", "coinClaims", "coinEvents", "coinMeta", "reviewEvents", "coinSpends", "arcadePlays", "arcadePrizes", "arcadeBoards", "questionFeedback", "studySets", "runnerPlays", "petStates", "petTransactions"];
 function snapshotAllStores() {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(BACKUP_STORES, "readonly");
@@ -3352,7 +3364,7 @@ function summarizeRunnerPlays(records, who) {
 // C3-B 内部API。無料試遊のURL/選択UIからは呼ばない。
 let runnerModelPromise;
 function loadRunnerModel() {
-  return runnerModelPromise ||= import('./runner/game.js?v=1.7.79');
+  return runnerModelPromise ||= import('./runner/game.js?v=1.7.80');
 }
 function runnerTransaction(names, action, {mode='readwrite', keys={}}={}) {
   return new Promise((resolve,reject)=>{
@@ -3799,13 +3811,56 @@ async function startFormalRunner(ctx,d,m) {
   const frame=current.frame;
   frame.title='わくわくランナー';frame.className='runner-formal-frame';
   frame.onload=()=>{if(formalRunner===current){frame.contentWindow.mountFormalRunner(current.bridge);choices();}};
-  frame.src='./runner/?embedded=1&v=1.7.79';
+  frame.src='./runner/?embedded=1&v=1.7.80';
   $('runner-frame-host').replaceChildren(frame);choices();
 }
+// Parent owns profile, database and the lifetime of each bridge closure.
+let petContract, formalPet=null;
+function closeFormalPet() {
+  if(formalPet) {formalPet.active=false;formalPet.frame.remove();formalPet=null;}
+}
+async function renderFormalPet() {
+  closeFormalPet();
+  const frame=document.createElement('iframe'), who=profile;
+  frame.title='わくわくペット';frame.style.cssText='display:block;width:100%;border:0;height:900px;overflow:hidden;overflow-anchor:none';
+  const session={frame,profile:who,epoch:null,active:true};formalPet=session;
+  $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'学習でためたコインで育てよう。';
+  frame.src='./pet/formal.html?v=1.7.80';$('pet-frame-host').replaceChildren(frame);
+}
+window.connectFormalPet = source => {
+  const session=formalPet;
+  const current=()=>session?.active && formalPet===session && source===session.frame.contentWindow && profile===session.profile && !$('pet').classList.contains('hidden');
+  if(!current())throw new Error('有効なペット連携がありません。');
+  return Object.freeze({
+    free:session.profile==='test',
+    viewportHeight:()=>window.visualViewport?.height||window.innerHeight,
+    resize(height) {if(current()&&Number.isFinite(height)&&height>0&&height<20000)session.frame.style.height=Math.ceil(height)+'px';},
+    async transact(action,id,now,observedAt,target,transactionId) {
+      if(!current()||document.hidden)throw new Error('画面が切り替わりました。');
+      const result=await runnerTransaction(['petStates','petTransactions','coinEvents','reviewEvents','coinSpends','arcadePlays','runnerPlays'],(tx,d)=>{
+        if(!current()||document.hidden)throw new Error('画面が切り替わりました。');
+        return petContract.apply(tx,d,session,{action,id,target,transactionId,observedAt},availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,session.profile));
+      });
+      if(!current())throw new Error('画面が切り替わりました。');
+      session.epoch=result.record.epoch;
+      return result;
+    }
+  });
+};
+window.addEventListener('resize',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-layout')));
+window.visualViewport?.addEventListener('resize',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-layout')));
+window.addEventListener('focus',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-resume')));
+$('open-pet').addEventListener('click',()=>navigate('pet').catch(err));
+$('pet-home').addEventListener('click',()=>navigateHome().catch(err));
 $('open-runner').addEventListener('click',()=>navigate('runner').catch(err));
 $('runner-home').addEventListener('click',()=>navigateHome().catch(err));
 // resize/画像読込はユーザーのスクロール位置を変えない。
 
+function petRestoreNote(data) {
+  return (backupSourceVersions.get(data)||BACKUP_VERSION)<11
+    ? '旧バックアップ：現在の両プロフィールの正式ペット・育成・取引を消去します（試用版は保持）。'
+    : `正式ペット：${data.petStates.reduce((n,s)=>n+Object.keys(s.pets).length,0)}匹。現在の両プロフィールの所有・育成・取引を置き換えます。`;
+}
 function runnerRestoreNote(data) {
   return (backupSourceVersions.get(data)||BACKUP_VERSION)<10
     ? '旧バックアップにはランナー記録がありません。復元すると現在の両プロフィールのランナー記録（途中状態・クリア・最高得点）はすべて削除されます。'
@@ -3813,9 +3868,10 @@ function runnerRestoreNote(data) {
 }
 
 function validateBackup(obj) {
-  if (!obj || typeof obj !== "object" || Array.isArray(obj) || obj.backupFormat !== BACKUP_FORMAT || ![1, 2, 3, 4, 5, 6, 7, 8, 9, BACKUP_VERSION].includes(obj.backupVersion) || !obj.data || typeof obj.data !== "object") {
-    throw new Error("このアプリのバックアップ形式ではありません（バージョン1〜10が必要です）。");
+  if (!obj || typeof obj !== "object" || Array.isArray(obj) || obj.backupFormat !== BACKUP_FORMAT || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, BACKUP_VERSION].includes(obj.backupVersion) || !obj.data || typeof obj.data !== "object") {
+    throw new Error("このアプリのバックアップ形式ではありません（バージョン1〜11が必要です）。");
   }
+  if(obj.backupVersion<11 && Array.isArray(obj.data.coinSpends) && obj.data.coinSpends.some(s=>s?.game==='pet'))throw new Error('旧バックアップにペット支出が混入しています。');
   if(obj.backupVersion<10 && Array.isArray(obj.data.coinSpends) && obj.data.coinSpends.some(s=>s?.game==='runner'))throw new Error('旧バックアップにランナー消費履歴が混入しています。');
   // v1〜v3からの復元では旧履歴の報酬済み情報のみ作成し、コイン残高は0枚。
   const legacy=obj.backupVersion<4;
@@ -3837,7 +3893,11 @@ function validateBackup(obj) {
   if(obj.backupVersion<8)delete data.questionFeedback; // 旧形式はローカル指摘を保持する。混入した値も採用しない。
   if(obj.backupVersion<9)data.studySets=[]; // 旧形式に混入したセットも採用しない。
   if(obj.backupVersion<10)data.runnerPlays=[];
-  const maxSizes = {runnerPlays:100000,studySets:12,questionFeedback:100000,questions:20000, progress:100000, sessions:100, answers:300000, awards:20, sampleSettings:9, coinClaims:100000, coinEvents:100000, coinMeta:2, reviewEvents:300000, coinSpends:100000, arcadePlays:100000, arcadePrizes:100000, arcadeBoards:2};
+  if(obj.backupVersion<11) {
+    if(data.coinSpends.some(s=>s?.game==='pet'))throw new Error('旧バックアップにペット支出が混入しています。');
+    data.petStates=[];data.petTransactions=[];
+  }
+  const maxSizes = {petStates:2,petTransactions:100000,runnerPlays:100000,studySets:12,questionFeedback:100000,questions:20000, progress:100000, sessions:100, answers:300000, awards:20, sampleSettings:9, coinClaims:100000, coinEvents:100000, coinMeta:2, reviewEvents:300000, coinSpends:100000, arcadePlays:100000, arcadePrizes:100000, arcadeBoards:2};
   for (const name of BACKUP_STORES) {
     if(name==="questionFeedback"&&obj.backupVersion<8)continue;
     if (!Array.isArray(data[name]) || data[name].length > maxSizes[name]) throw new Error(`${name} のデータ件数が不正です。`);
@@ -3926,15 +3986,16 @@ function validateBackup(obj) {
   }
   const runnerPlays=validateRunnerPlays(data.runnerPlays);
   for(const id of runnerPlays.keys())if(plays.has(id))throw new Error("ゲーム間でプレイIDが重複しています。");
+  const petTransactions=petContract.validateData(data.petStates,data.petTransactions,data.coinSpends,new Set([...plays.keys(),...runnerPlays.keys()]));
   const spends=new Set();
   for(const s of data.coinSpends) {
-    const play=s?.game==='runner'?runnerPlays.get(s.id):s?.game==='crane'?plays.get(s.id):null;
+    const play=s?.game==='pet'?petTransactions.get(s.id):s?.game==='runner'?runnerPlays.get(s.id):s?.game==='crane'?plays.get(s.id):null;
     // クレーンの日時条件はv9互換。開始日時との一致は新規ランナーだけに要求する。
-    const validAmount=s?.game==='runner'?s.amount===(s.profile==='test'?0:30):(s?.amount===CRANE_COST||(s?.profile==='test'&&s.amount===0));
-    if(!s || !isNonemptyString(s.id,100) || spends.has(s.id) || !isProfile(s.profile) || !play || play.profile!==s.profile || !validAmount || !isNonemptyString(s.at,64) || (s.game==='runner' && s.at!==play.startedAt)) throw new Error("コイン消費履歴が不正です。");
+    const validAmount=s?.game==='pet'?s.amount===play?.amount:s?.game==='runner'?s.amount===(s.profile==='test'?0:30):(s?.amount===CRANE_COST||(s?.profile==='test'&&s.amount===0));
+    if(!s || !isNonemptyString(s.id,100) || spends.has(s.id) || !isProfile(s.profile) || !play || play.profile!==s.profile || !validAmount || !isNonemptyString(s.at,64) || (s.game==='runner' && s.at!==play.startedAt) || (s.game==='pet' && s.at!==play.at)) throw new Error("コイン消費履歴が不正です。");
     spends.add(s.id);
   }
-  if(spends.size!==plays.size+runnerPlays.size) throw new Error("ゲームの料金記録が不足しています。");
+  if(spends.size!==plays.size+runnerPlays.size+petTransactions.size) throw new Error("ゲームの料金記録が不足しています。");
   const prizeRecords=new Set();
   for(const a of data.arcadePrizes) {
     const play=plays.get(a?.id);
@@ -3980,7 +4041,7 @@ async function previewRestore() {
     if($("backup-file").files?.[0]!==file)return;
     pendingRestore = data;
     setBackupPreview(`検査OK（${file.name}）\n取り込み問題：${data.questions.length}問\n学習履歴：${data.progress.length}件\n時代別中断情報：${data.sessions.length}件\n新モードのセット：${data.studySets.length}件\n回答記録：${data.answers.length}件\n獲得カード：${data.awards.length}枚\n学習用コイン：${availableCoins(data.coinEvents,data.reviewEvents,data.coinSpends,"student")}枚\nテスト用コイン：${availableCoins(data.coinEvents,data.reviewEvents,data.coinSpends,"test")}枚\nクレーン履歴：${data.arcadePlays.length}件\nぬいぐるみ獲得：${data.arcadePrizes.length}体\n非表示サンプル：${data.sampleSettings.length}問\n\n「復元する」を押すと、現在の問題と本番・テスト両方の学習履歴がすべて置き換わります。\n${data.questionFeedback?`指摘${data.questionFeedback.length}件を復元し、現在の指摘${localFeedback}件も置き換えます。`:`旧バックアップ：現在の指摘${localFeedback}件は保持します。復元後に問題の内容・版が変わった指摘は要確認になります。`}`);
-    $("backup-preview").textContent += "\n"+runnerRestoreNote(pendingRestore);
+    $("backup-preview").textContent += "\n"+runnerRestoreNote(pendingRestore)+"\n"+petRestoreNote(pendingRestore);
     $("backup-preview").textContent += (backupSourceVersions.get(pendingRestore)||9)<9 ? "\n旧バックアップには新モードの途中状態がありません。復元すると現在の新モードの途中セットを破棄します。問題・回答履歴・習得状況はバックアップから復元します。" : "\nv9以降：新モードの途中状態も復元します。";
     $("backup-restore").classList.remove("hidden");
   } catch (error) {
@@ -4003,8 +4064,8 @@ function activeResetLabels(choice, counts) {
   return [
     choice.hideSamples && `内蔵サンプルを非表示：${counts.visibleSamples}問`,
     choice.hideImported && `取り込み問題を非表示：${counts.activeImported}問`,
-    choice.student && `娘さん用の履歴消去：回答${counts.student.answers}件／習得${counts.student.progress}件／途中${counts.student.sessions}件／カード${counts.student.awards}枚／コイン${counts.student.coins}枚／クレーン${counts.student.plays}回／景品${counts.student.plush}体／景品配置${counts.student.boards}面／ランナー${counts.student.runnerPlays}回`,
-    choice.test && `テスト用の履歴消去：回答${counts.test.answers}件／習得${counts.test.progress}件／途中${counts.test.sessions}件／カード${counts.test.awards}枚／コイン${counts.test.coins}枚／クレーン${counts.test.plays}回／景品${counts.test.plush}体／景品配置${counts.test.boards}面／ランナー${counts.test.runnerPlays}回`
+    choice.student && `娘さん用の履歴消去：回答${counts.student.answers}件／習得${counts.student.progress}件／途中${counts.student.sessions}件／カード${counts.student.awards}枚／コイン${counts.student.coins}枚／クレーン${counts.student.plays}回／景品${counts.student.plush}体／景品配置${counts.student.boards}面／ペット${counts.student.pets}匹／ペット取引${counts.student.petTransactions}件／ランナー${counts.student.runnerPlays}回`,
+    choice.test && `テスト用の履歴消去：回答${counts.test.answers}件／習得${counts.test.progress}件／途中${counts.test.sessions}件／カード${counts.test.awards}枚／コイン${counts.test.coins}枚／クレーン${counts.test.plays}回／景品${counts.test.plush}体／景品配置${counts.test.boards}面／ペット${counts.test.pets}匹／ペット取引${counts.test.petTransactions}件／ランナー${counts.test.runnerPlays}回`
   ].filter(Boolean);
 }
 async function updateResetPreview() {
@@ -4016,6 +4077,8 @@ async function updateResetPreview() {
     answers: snapshot.answers.filter(x => x.profile === who).length,
     awards: snapshot.awards.filter(x => x.profile === who).length,
     coins:availableCoins(snapshot.coinEvents,snapshot.reviewEvents,snapshot.coinSpends,who),
+    pets:snapshot.petStates.filter(x=>x.profile===who).reduce((n,s)=>n+Object.keys(s.pets).length,0),
+    petTransactions:snapshot.petTransactions.filter(x=>x.profile===who).length,
     runnerPlays:snapshot.runnerPlays.filter(x=>x.profile===who).length,
     plays:snapshot.arcadePlays.filter(x=>x.profile===who).length,
     plush:snapshot.arcadePrizes.filter(x=>x.profile===who).length,
@@ -4029,14 +4092,19 @@ async function updateResetPreview() {
     allStores: Object.fromEntries(BACKUP_STORES.map(name => [name, snapshot[name].length]))
   };
   const chosen = activeResetLabels(resetSelection(), resetCounts);
-  const feedbackNote=`\n指摘：${snapshot.questionFeedback.length}件（履歴初期化・問題非表示では保持、完全初期化では消去）`;
+  const feedbackNote=`\n正式ペット：${snapshot.petStates.reduce((n,s)=>n+Object.keys(s.pets).length,0)}匹（プロフィールの履歴初期化で消去、試用版は保持）\n指摘：${snapshot.questionFeedback.length}件（履歴初期化・問題非表示では保持、完全初期化では消去）`;
   $("reset-preview").textContent = chosen.length ? `実行対象（現在の件数）：\n${chosen.join("\n")}\n\n選択していないデータは保持します。${feedbackNote}` : "初期化する項目を選択してください。"+feedbackNote;
   $("reset-apply").disabled = !chosen.length || !$("reset-ack").checked || resetting;
 }
 // すべての操作を一つのトランザクションで実行する。途中の失敗では全処理が戻る。
 function performReset(choice, complete=false) {
+  closeFormalPet();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(BACKUP_STORES, "readwrite");
+    const oldPetStates=tx.objectStore('petStates').getAll();
+    oldPetStates.onsuccess=()=>{
+      for(const state of oldPetStates.result) if(complete||choice[state.profile])tx.objectStore('petStates').put(petContract.emptyState(state.profile));
+    };
     if (complete) {
       for (const name of BACKUP_STORES) tx.objectStore(name).clear();
     } else {
@@ -4055,7 +4123,7 @@ function performReset(choice, complete=false) {
         };
       }
       if (choice.student || choice.test) {
-        for (const name of ["progress", "sessions", "studySets", "answers", "awards", "coinClaims", "coinEvents", "reviewEvents", "coinSpends", "arcadePlays", "arcadePrizes", "arcadeBoards", "runnerPlays"]) {
+        for (const name of ["progress", "sessions", "studySets", "answers", "awards", "coinClaims", "coinEvents", "reviewEvents", "coinSpends", "arcadePlays", "arcadePrizes", "arcadeBoards", "runnerPlays", "petTransactions"]) {
           const store = tx.objectStore(name);
           if (choice.student && choice.test) {
             store.clear();
@@ -4072,6 +4140,7 @@ function performReset(choice, complete=false) {
         }
       }
     }
+    // Existing formal sessions retain an empty tombstone with a new epoch.
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error("初期化処理に失敗しました"));
     tx.onabort = () => reject(tx.error || new Error("初期化処理が中止されました"));
@@ -4156,7 +4225,7 @@ async function applyFullReset() {
   if (feedbackSaving || feedbackImporting || saving || importing || backingUp || managing || resetting || updatingQuestions) return;
   const snapshot = await snapshotAllStores();
   const count = snapshot.questions.length;
-  if (!confirm(`【完全初期化】\n取り込み問題 ${count}問（削除済みを含む）と、指摘 ${snapshot.questionFeedback.length}件、娘さん用・テスト用のすべての学習データ・獲得カード・コイン・サンプル非表示設定を永久に消去します。\n内蔵サンプル9問が再表示されます。\n\n必要なバックアップは保存しましたか？`)) return;
+  if (!confirm(`【完全初期化】\n取り込み問題 ${count}問（削除済みを含む）と、指摘 ${snapshot.questionFeedback.length}件、正式ペット ${snapshot.petStates.reduce((n,s)=>n+Object.keys(s.pets).length,0)}匹と取引 ${snapshot.petTransactions.length}件、娘さん用・テスト用のすべての学習データ・獲得カード・コイン・サンプル非表示設定を永久に消去します。\n内蔵サンプル9問が再表示されます。\n\n必要なバックアップは保存しましたか？`)) return;
   const typed = prompt("完全初期化するには『初期化』と入力してください。キャンセルや他の文字では実行しません。");
   if (typed !== "初期化") return;
   resetting = true;
@@ -4181,14 +4250,24 @@ async function applyFullReset() {
 }
 
 function replaceAllStores(data) {
+  closeFormalPet();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(BACKUP_STORES, "readwrite");
+    const oldPetStates=tx.objectStore('petStates').getAll();
+    oldPetStates.onsuccess=()=>{
+      const whoSet=new Set([...oldPetStates.result,...data.petStates].map(s=>s.profile));
+      for(const who of whoSet) {
+        const state=data.petStates.find(s=>s.profile===who)||petContract.emptyState(who);
+        tx.objectStore('petStates').put({...state,epoch:crypto.randomUUID()});
+      }
+    };
     for (const name of BACKUP_STORES) {
       if(name==="questionFeedback"&&!Object.hasOwn(data,name))continue; // v1〜v7では絶対にクリアしない。
       const store = tx.objectStore(name);
       try {store.clear();for (const entry of data[name]) store.put(entry);}
       catch(error){tx.abort();reject(error);return;}
     }
+
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error || new Error("復元エラー"));
     tx.onabort = () => reject(tx.error || new Error("復元中止"));
@@ -4197,7 +4276,7 @@ function replaceAllStores(data) {
 async function applyRestore() {
   if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions || !pendingRestore) return;
   const feedbackNote=pendingRestore.questionFeedback?`現在の指摘もバックアップの指摘${pendingRestore.questionFeedback.length}件で置き換えます。`:"旧バックアップ：現在の指摘は保持します。問題が変わった指摘は要確認になります。";
-  if (!confirm("現在の問題・学習履歴・カード・コイン・クレーン景品・景品配置とプレイ履歴を、バックアップの内容ですべて置き換えます。\n"+feedbackNote+((backupSourceVersions.get(pendingRestore)||9)<9?"\n新モードの途中セットは破棄します。":"\n新モードの途中状態も置き換えます。")+"\n"+runnerRestoreNote(pendingRestore)+"\n現在のデータのバックアップは作成しましたか？\n\n復元を実行しますか？")) return;
+  if (!confirm("現在の問題・学習履歴・カード・コイン・クレーン景品・景品配置とプレイ履歴を、バックアップの内容ですべて置き換えます。\n"+feedbackNote+((backupSourceVersions.get(pendingRestore)||9)<9?"\n新モードの途中セットは破棄します。":"\n新モードの途中状態も置き換えます。")+"\n"+runnerRestoreNote(pendingRestore)+"\n"+petRestoreNote(pendingRestore)+"\n現在のデータのバックアップは作成しましたか？\n\n復元を実行しますか？")) return;
   backingUp = true;
   $("backup-restore").disabled = true;
   const data = pendingRestore;
@@ -4236,7 +4315,7 @@ async function applyRestore() {
 // 履歴は画面の入口だけ。進行・選択肢・報酬の正本はsessions / studySets。
 function historyRoute(state) {
   if(state?.app!=="history-master" || state.version!==1 ||
-    !["home","quiz","study","admin","arcade","runner"].includes(state.screen) ||
+    !["home","quiz","study","admin","arcade","runner","pet"].includes(state.screen) ||
     !["student","test"].includes(state.profile) ||
     (state.screen==="quiz"&&!ERAS.some(([id])=>id===state.era)) ||
     (state.screen==="study"&&!validStudyMode(state.mode,state.genre))) return null;
@@ -4306,6 +4385,7 @@ async function restoreRoute(target,{allowCreate=false}={}) {
   else if(target.screen==="home") await renderHome();
   else if(target.screen==="arcade") await renderArcade();
   else if(target.screen==="runner") await renderRunnerLobby();
+  else if(target.screen==="pet") await renderFormalPet();
   else await refreshCoinDisplay();
 }
 function reconcileVisiblePage() {
@@ -4340,13 +4420,14 @@ window.addEventListener("focus",()=>{
   }
 });
 function show(sectionId) {
+  if(sectionId!=="pet")closeFormalPet();
   if(sectionId!=="quiz"){questionImageToken++;questionImageState=null;}
   closeFeedback();
   closePlushDetail(false);
   if(sectionId!=="arcade")clearArcadeResult();
   // どの画面へ移っても、プレイ中のアーム位置を一度保存する。
   if(sectionId!=="arcade" && !$("arcade").classList.contains("hidden")) stopCraneSweep(true);
-  for (const id of ["home", "admin", "quiz", "finished", "study-finished", "arcade", "runner"]) $(id).classList.toggle("hidden", id !== sectionId);
+  for (const id of ["home", "admin", "quiz", "finished", "study-finished", "arcade", "runner", "pet"]) $(id).classList.toggle("hidden", id !== sectionId);
   const inAdmin = sectionId === "admin";
   $("header-mode").textContent = inAdmin ? "🔧 保護者用" : profile === "test" ? "🔧 テスト中" : "📖 学習用";
   $("header-mode").classList.toggle("testtag", inAdmin || profile === "test");
@@ -4382,6 +4463,8 @@ async function renderHome({stay=false}={}) {
   const ctx=viewContext(),request=++homeRender;
   await refreshCoinDisplay().catch(error=>{if(viewCurrent(ctx))err(error);});
   await refreshRunnerHome(ctx);
+  const pets=await readAll("petStates");
+  if(viewCurrent(ctx)) $("pet-home-status").textContent=`所有：${Object.keys(pets.find(s=>s.profile===ctx.who)?.pets||{}).length} / 3匹`;
   const allProgress=await readAll("progress");
   const records=new Map(allProgress.filter(x=>x.profile===ctx.who).map(x=>[x.questionId,x]));
   const awards=await readAll("awards");
@@ -5276,6 +5359,7 @@ $("plush-detail-dialog").addEventListener("click",event=>{
 (async () => {
   try {
     $("app-version").textContent=`アプリバージョン：${APP_VERSION}`;
+    petContract = await import("./pet/formal.js?v=1.7.80");
     db = await openDatabase();
     populateManagementEras();
     for(const [id,label] of ERAS) {

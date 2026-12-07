@@ -1,6 +1,22 @@
-import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.79';
-import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.79';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.79';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.80';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.80';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.80';
+
+// Formal entry never calls the trial database. URL selects the locked UI only;
+// the live parent closure supplies all authority and the fixed profile.
+const formal = location.pathname.endsWith('/formal.html');
+let bridge;
+if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
+const ITEMS = formal && bridge?.free ? TRIAL_ITEMS.map(i=>({...i,cost:0})) : TRIAL_ITEMS;
+const PET_PRICE = formal && bridge?.free ? 0 : TRIAL_PET_PRICE;
+const purchase = (state,id,now) => trialPurchase(formal && bridge?.free ? {...state,coins:TRIAL_ITEMS.find(i=>i.id===id)?.cost??0}:state,id,now);
+const initialRecord = now => formal ? {schemaVersion:3,selectedPetId:null,pets:{},coins:0} : trialInitialRecord(now);
+const transact = (action,id,now,observedAt,target) => {
+  if(!formal)return trialTransact(action,id,now,observedAt,target);
+  if(!bridge)return Promise.reject(new Error('学習ホームからペットを開いてください。'));
+  if(!['load','stroke','select','buy','adopt','adopt-free'].includes(action))return Promise.reject(new Error('正式画面では利用できません。'));
+  return bridge.transact(action,id,now,observedAt,target,crypto.randomUUID());
+};
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
@@ -217,7 +233,7 @@ let generation = 0, lifecycle = 0, pointerGeneration = 0;
 function storageFailure(error) {
   careReady = false;
   $('save-status').textContent = error instanceof TrialDataError ?
-    `${error.message} データはそのまま残しています。再読み込みしても直らない場合は「試用データを初期化」でやり直せます。` :
+    `${error.message} データはそのまま残しています。${formal ? "学習ホームから入り直してください。" : "再読み込みしても直らない場合は「試用データを初期化」でやり直せます。"}` :
     '育成データを読み込み・保存できませんでした。育成とコインの使用を止めています。別のタブやブラウザの保存設定を確認し、「保存を読み直す」を押してください。';
   if ($('shop').open) $('shop-message').textContent = $('save-status').textContent;
 }
@@ -526,7 +542,7 @@ function renderCare() {
       const label = '購入する';
       const item = ITEMS.find(item => item.id === button.dataset.item);
       button.setAttribute('aria-label', `${CHARACTERS[shopTargetId]?.name}に${item.name}を購入する`);
-      button.parentElement.querySelector('.item-reason').textContent = reason || result.error || (blocked ? '操作が終わるまで待ってね。' : '');
+      button.parentElement.querySelector('.item-reason').textContent = reason || (formal ? result.error?.replace('試用コイン','コイン') : result.error) || (blocked ? '操作が終わるまで待ってね。' : '');
       if (button.disabled !== disabled) button.disabled = disabled;
       if (button.textContent !== label) button.textContent = label;
     }
@@ -680,7 +696,8 @@ function resumePage() {
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else resumePage(); });
 window.addEventListener('pagehide', () => { pageActive = false; stop(); });
 window.addEventListener('pageshow', resumePage);
-window.addEventListener('focus', () => { if (!document.hidden) resumePage(); });
+window.addEventListener('focus', () => { if (!formal && !document.hidden) resumePage(); });
+window.addEventListener('formal-resume', () => {if(formal && !document.hidden) resumePage();});
 $('save-retry').addEventListener('click', () => void refreshCare());
 new ResizeObserver(layout).observe(room);
 window.visualViewport?.addEventListener('resize', layout);
@@ -694,6 +711,7 @@ for (const [key, label, min, max, step] of CONTROLS) {
   const value = document.createElement('output'); value.htmlFor = key;
   wrapper.append(text, input, value); $('controls').append(wrapper);
   input.addEventListener('input', () => {
+    if(formal)return;
     settings[key] = Number(input.value);
     if (key === 'jumpMin' || key === 'jumpMax') model.scheduleJump();
     sync(); layout();
@@ -707,15 +725,16 @@ function sync() {
   $('json').value = JSON.stringify({ character: selectedId, feetRatio: CHARACTERS[selectedId]?.feetRatio ?? CHARACTER.feetRatio, ...settings }, null, 2);
 }
 for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventListener('change', () => {
+  if(formal)return;
   settings[key] = $(key).type === 'checkbox' ? $(key).checked : $(key).value;
   if (key === 'mode') { clearProp(); clearPointer(); model.setMode(); }
   sync(); layout();
 });
-$('reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS, CHARACTERS[selectedId]?.settings); clearProp(); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
-$('replay').addEventListener('click', () => {
+$('reset').addEventListener('click', () => { if(formal)return; Object.assign(settings, DEFAULTS, CHARACTERS[selectedId]?.settings); clearProp(); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
+$('replay').addEventListener('click', () => { if(formal)return;
   if (residents.size && ready && pageActive && !document.hidden) { model.preview(); render(); }
 });
-$('copy').addEventListener('click', async () => {
+$('copy').addEventListener('click', async () => { if(formal)return;
   sync();
   try { await navigator.clipboard.writeText($('json').value); $('copy-status').textContent = 'コピーしました。'; }
   catch { $('copy-status').textContent = '下のJSONを選択してコピーしてください。'; $('json').focus({ preventScroll: true }); $('json').select(); }
@@ -781,7 +800,7 @@ async function buyItem(id) {
   }
   render(); renderCare();
 }
-$('care-reset').addEventListener('click', async () => {
+$('care-reset').addEventListener('click', async () => { if(formal)return;
   if (saving || refreshing || purchaseBusy || !confirm('ペットの所有・育成・動きの調整を初期化し、未所有・試用コイン120枚に戻しますか？ このブラウザのペット試用データだけを初期化します。')) return;
   const result = await commitCare('reset');
   if (!result) return;
@@ -893,9 +912,9 @@ $('image-retry').addEventListener('click', () => {
 export async function adoptPet(id) {
   if (selectionLocked() || !CHARACTERS[id] || record.pets[id]) return;
   const price = Object.keys(record.pets).length ? PET_PRICE : 0;
-  if (!confirm(`${CHARACTERS[id].name}を${price ? `試用コイン${PET_PRICE}枚` : '無料'}でお迎えしますか？（残高：${record.coins}枚）`)) return;
+  if (!confirm(`${CHARACTERS[id].name}を${price ? `${formal?'コイン':'試用コイン'}${PET_PRICE}枚` : '無料'}でお迎えしますか？（残高：${record.coins}枚）`)) return;
   $('adoption-message').textContent = '';
-  const result = await commitCare(price ? 'adopt' : 'adopt-free', id);
+  const result = await commitCare(Object.keys(record.pets).length ? 'adopt' : 'adopt-free', id);
   $('adoption-message').textContent = !result ?
     `${CHARACTERS[id].name}のお迎えを保存できませんでした。${$('save-status').textContent}` :
     result.error ? `${CHARACTERS[id].name}：${result.error}` : `${CHARACTERS[id].name}をお迎えしました。`;
@@ -916,7 +935,7 @@ function renderAdoptions() {
     card.append(button, reason); $('adoptions').append(card);
   }
 }
-$('grant-coins').addEventListener('click', async () => {
+$('grant-coins').addEventListener('click', async () => { if(formal)return;
   if (!careReady || saving || refreshing || purchaseBusy) return;
   const result = await commitCare('grant');
   if (result?.error) $('save-status').textContent = result.error;
@@ -924,3 +943,12 @@ $('grant-coins').addEventListener('click', async () => {
 acceptRecord(initialRecord(Date.now()));
 renderCare();
 void refreshCare();
+
+if(formal) {
+  for(const id of ['panel','care-reset','replay']) $(id).hidden=true;
+  const viewport=()=>document.documentElement.style.setProperty('--formal-vh',`${bridge?.viewportHeight()||600}px`);
+  window.addEventListener('formal-layout',viewport);viewport();
+  const resize=()=>{const style=getComputedStyle(document.body);bridge?.resize(document.querySelector('main').getBoundingClientRect().height+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));};
+  new ResizeObserver(resize).observe(document.querySelector('main'));
+  resize();
+}

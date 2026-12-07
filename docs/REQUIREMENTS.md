@@ -137,3 +137,8 @@ Codexは以下を簡潔に報告すること: ①変更対象と目的、②変�
 ## Issue #93 正式ランナー統合（PR提案）
 
 ホームから料金確認・ステージ/キャラ選択・正式購入・中断再開・帰還を接続する。保存仕様はDB/backup v10を維持。詳細とデモURLの扱いは [RUNNER_INTEGRATION.md](RUNNER_INTEGRATION.md)。最高点詳細UIはIssue #94へ分離する。
+
+## わくわくペット正式連携（段階⑤、Issue #174）
+
+正式DB v11 / BACKUP_VERSION v11、旧17ストア保持。試用版は独立DB v3のまま保持し移行しない。
+承認済みの保存・取引・無料料金・世代管理・旧バックアップ警告は [PET_INTEGRATION.md](PET_INTEGRATION.md) を参照。

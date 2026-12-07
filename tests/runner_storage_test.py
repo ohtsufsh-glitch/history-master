@@ -65,8 +65,10 @@ class RunnerStorageTest(unittest.TestCase):
         self.assertEqual(len(before),16)
         self.page.unroute(self.url);self.page.reload();self.page.wait_for_function('appReady')
         after=self.page.evaluate('snapshotAllStores()')
-        self.assertEqual(self.page.evaluate('[db.name,db.version]'),['history-master-sample-v1',10])
+        self.assertEqual(self.page.evaluate('[db.name,db.version]'),['history-master-sample-v1',11])
         self.assertEqual(after.pop('runnerPlays'),[])
+        self.assertEqual(after.pop('petStates'),[])
+        self.assertEqual(after.pop('petTransactions'),[])
         self.assertEqual(after,before)
         self.assertEqual(self.page.evaluate("async()=>{const d=await snapshotAllStores();return availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,'student');}"),balance)
 
@@ -156,7 +158,7 @@ class RunnerStorageTest(unittest.TestCase):
             self.page.locator('#backup-export').click()
         from pathlib import Path
         backup=json.loads(Path(event.value.path()).read_text())
-        self.assertEqual(backup['backupVersion'],10)
+        self.assertEqual(backup['backupVersion'],11)
         self.assertEqual(backup['data'],before)
         self.page.locator('#backup-file').set_input_files({'name':'synthetic-v10.json','mimeType':'application/json','buffer':json.dumps(backup).encode()})
         self.page.wait_for_function("$('backup-preview').textContent.startsWith('検査OK')")
@@ -179,7 +181,7 @@ class RunnerStorageTest(unittest.TestCase):
         self.page.evaluate('async()=>{await replaceAllStores(pendingRestore);}')
         after=self.page.evaluate('snapshotAllStores()')
         self.assertEqual(after['runnerPlays'],[])
-        self.assertEqual(after,backup['data'] | {'runnerPlays':[]})
+        self.assertEqual(after,backup['data'] | {'runnerPlays':[],'petStates':[],'petTransactions':[]})
 
     def test_async_restore_failure_rolls_back_and_other_profile_reset(self):
         self.assertTrue(self.page.evaluate("""async()=>{
@@ -230,7 +232,7 @@ class RunnerStorageTest(unittest.TestCase):
         }""")
         self.assertEqual(legacy['backupVersion'],9)
         self.page.unroute(self.url);self.page.reload();self.page.wait_for_function('appReady')
-        expected=legacy['data'] | {'runnerPlays':[]}
+        expected=legacy['data'] | {'runnerPlays':[],'petStates':[],'petTransactions':[]}
         self.assertEqual(self.page.evaluate('snapshotAllStores()'),expected)
         # 旧v9バックアップをv10の検証・復元に通しても元レコードを変更しない。
         self.page.evaluate('async backup=>replaceAllStores(validateBackup(backup))',legacy)
@@ -239,7 +241,7 @@ class RunnerStorageTest(unittest.TestCase):
             self.page.evaluate('exportBackup()')
         from pathlib import Path
         exported=json.loads(Path(event.value.path()).read_text())
-        self.assertEqual(exported['backupVersion'],10)
+        self.assertEqual(exported['backupVersion'],11)
         self.assertEqual(exported['data'],expected)
         self.page.evaluate('async backup=>replaceAllStores(validateBackup(backup))',exported)
         self.assertEqual(self.page.evaluate('snapshotAllStores()'),expected)

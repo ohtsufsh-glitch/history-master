@@ -73,8 +73,8 @@ class StudyModesTest(unittest.TestCase):
                     self.page.set_viewport_size({'width': width, 'height': height})
                     result = self.page.evaluate(r"""() => {
                       const selectors=['#dashboard','.eras-panel','section[aria-label="苦手克服モード"]',
-                        '#game-center-home','#collection'];
-                      const panels=[...document.querySelectorAll('#home > .home-panel')];
+                        '.arcade-home-grid','#collection'];
+                      const panels=[...document.querySelectorAll('#home > .home-panel, #home > .arcade-home-grid')];
                       const ids=[...document.querySelectorAll('[id]')].map(el=>el.id);
                       const refs=[...document.querySelectorAll('[aria-labelledby],[aria-describedby],[aria-controls],[for]')]
                         .flatMap(el=>['aria-labelledby','aria-describedby','aria-controls','for']
@@ -361,7 +361,7 @@ class StudyModesTest(unittest.TestCase):
         self.page.evaluate('nextStudy()')
         self.start('genre', 'culture')
         before=self.snapshot()
-        self.assertEqual(self.page.evaluate('BACKUP_VERSION'), 10)
+        self.assertEqual(self.page.evaluate('BACKUP_VERSION'), 11)
         self.page.evaluate("""async()=>{
           const data=validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:9,data:await snapshotAllStores()});
           await replaceAllStores(data);await reconcilePage();
@@ -483,7 +483,7 @@ class StudyModesTest(unittest.TestCase):
         page.unroute(self.url)
         page.reload()
         self.ready(page)
-        self.assertEqual(page.evaluate('[db.version,db.objectStoreNames.length]'),[10,17])
+        self.assertEqual(page.evaluate('[db.version,db.objectStoreNames.length]'),[11,19])
         after=self.snapshot(page)
         for name in before:self.assertEqual(before[name],after[name])
         self.assertEqual(after['studySets'],[])

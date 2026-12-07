@@ -93,7 +93,7 @@ class RunnerSlothTest(unittest.TestCase):
           await c.close();const records=await readAll('runnerPlays'),spends=await readAll('coinSpends');
           validateRunnerPlays(records);
           return c.view.state.supportId==='ground'&&records.length===1&&spends.length===1&&spends[0].amount===30&&
-            DB_VERSION===10&&BACKUP_VERSION===10&&records[0].snapshot.version===2;
+            DB_VERSION===11&&BACKUP_VERSION===11&&records[0].snapshot.version===2;
         }''', dict(checkpoint=checkpoint, id=play_id)))
 
     def test_old_paid_ground_and_airborne_records_retained_with_known_physics_change(self):
