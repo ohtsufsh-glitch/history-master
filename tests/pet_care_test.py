@@ -68,7 +68,7 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.points(),'3 / 40 Pt')
         self.step(.3);self.assertEqual(self.page.locator('#sprite').get_attribute('data-frame'),'eat_2')
         self.step(3);self.assertFalse(self.page.locator('#mode').is_disabled())
-        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.74')).transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
+        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.75')).transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
         self.shop('toy');self.purchase_item()
         self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'play')
         self.assertEqual(self.page.locator('#coins').inner_text(),'990枚')
@@ -86,7 +86,7 @@ class CareBrowserTest(unittest.TestCase):
         self.page.locator('#care-reset').click();self.settle();self.assertEqual(self.points(),'0 / 40 Pt')
         self.assertEqual(self.page.locator('#coins').inner_text(),'120枚')
         self.page.once('dialog',lambda d:d.accept());self.page.locator('[data-adopt="shiba"]').click();self.settle()
-        self.page.wait_for_function('!document.querySelector("#stroke").disabled')
+        self.page.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
         self.page.evaluate('window.__wall=Date.now(); Date.now=()=>__wall; __wall+=3600000; window.dispatchEvent(new Event("pageshow"));window.dispatchEvent(new Event("pageshow"))')
         self.assertEqual(self.page.locator('#fullness-value').inner_text(),'69')
         self.assertEqual(self.page.evaluate('__loops()'),1)
@@ -122,7 +122,7 @@ class CareBrowserTest(unittest.TestCase):
 
     def test_level_notification_insufficient_and_jump_guard(self):
         self.page.emulate_media(reduced_motion='reduce')
-        self.page.evaluate("async ()=>{const {transact}=await import('/pet/storage.js?v=1.7.74');for(let i=0;i<2;i++)await transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
+        self.page.evaluate("async ()=>{const {transact}=await import('/pet/storage.js?v=1.7.75');for(let i=0;i<2;i++)await transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
         for i in range(26):
             self.shop('toy'); self.purchase_item(); self.step(3)
             if i==7:
@@ -201,7 +201,7 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate('__loops()'),1)
 
     def fund(self):
-        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.74')).transact('grant')}")
+        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.75')).transact('grant')}")
         self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
 
     def test_all_props_purchase_lifetime_and_motion(self):
@@ -247,7 +247,7 @@ class CareBrowserTest(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce')
         self.settle()
         self.page.once('dialog',lambda d:d.accept());self.page.locator('[data-adopt="shiba"]').click();self.settle()
-        self.page.wait_for_function('!document.querySelector("#stroke").disabled')
+        self.page.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
         self.fund();self.fund()
         prop=self.page.locator('.item-prop')
         for _ in range(26):
@@ -349,7 +349,8 @@ class CareBrowserTest(unittest.TestCase):
                         self.step(seconds)
                         box=prop.bounding_box();shadow=self.page.locator('#shadow').bounding_box()
                         room=self.page.locator('#room').bounding_box()
-                        self.assertAlmostEqual(box['y']+box['height'],shadow['y']+shadow['height']/2,delta=.1)
+                        # WebKit rounds fractional CSS transforms differently (under 1/4 CSS px).
+                        self.assertAlmostEqual(box['y']+box['height'],shadow['y']+shadow['height']/2,delta=.25)
                         self.assertGreaterEqual(box['x'],room['x'])
                         self.assertLessEqual(box['x']+box['width'],room['x']+room['width'])
                         petbox=self.page.locator('#pet').bounding_box()

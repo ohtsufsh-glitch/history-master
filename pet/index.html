@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>わくわくペット｜段階④-B 試作</title>
-<link rel="stylesheet" href="style.css?v=1.7.74">
+<link rel="stylesheet" href="style.css?v=1.7.75">
 </head>
 <body>
 <main>
@@ -30,6 +30,8 @@
     <p id="loading" role="status">しば犬を呼んでいます…</p>
   </div>
   <p id="error" role="alert" hidden></p>
+  <button id="image-retry" type="button" hidden>画像を再読み込み</button>
+  <details id="image-diagnostics" hidden><summary>画像読込の詳細</summary><pre id="image-details"></pre></details>
   <div class="actions">
     <button id="stroke" disabled>なでる ♡</button>
     <button id="food" disabled>ごはん 🍚</button>
@@ -80,5 +82,5 @@
   </dialog>
   <footer>基本育成・お世話の独立試作です。試用データはこのブラウザに保存されます。</footer>
 </main>
-<script type="module" src="pet.js?v=1.7.74"></script>
+<script type="module" src="pet.js?v=1.7.75"></script>
 </body></html>
