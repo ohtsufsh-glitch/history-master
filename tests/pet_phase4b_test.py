@@ -91,7 +91,7 @@ class Phase4BTest(unittest.TestCase):
 
     def test_real_settings_panel_and_independent_actions(self):
         self.three();self.expose()
-        for id,speed,fps,pet1,pet2 in [('shiba',.12,6,.2,.8),('sloth',.066,3,.24,.96),('bear',.102,5,.18,.72)]:
+        for id,speed,fps,pet1,pet2 in [('shiba',.144,7,.2,.8),('sloth',.024,1,.24,.96),('bear',.102,5,.18,.72)]:
             self.page.select_option('#pet-list',id);self.settle()
             c=json.loads(self.page.locator('#json').input_value())
             self.assertEqual(c['character'],id);self.assertEqual(c['feetRatio'],438/512)

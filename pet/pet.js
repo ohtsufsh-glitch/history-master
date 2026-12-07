@@ -1,6 +1,6 @@
-import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.76';
-import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.76';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.76';
+import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.77';
+import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.77';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.77';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
@@ -80,9 +80,15 @@ export class PetModel {
     return this.settings.jumpHeight * 4 * progress * (1 - progress);
   }
   autoAction(reduced) {
-    const actions = AUTO_ACTIONS.map(([action, weight]) => [action, action === 'sleep' ? this.settings.sleepWeight : weight]);
+    const actions = AUTO_ACTIONS.map(([action, fallback]) => {
+      const weight = this.settings[`${action}Weight`] ?? fallback;
+      return [action, Number.isFinite(weight) ? Math.max(0, weight) : 0];
+    });
     const choices = reduced ? actions.filter(([action]) => action === 'sleep' || action === 'sit') : actions;
-    let choice = this.random() * choices.reduce((total, [, weight]) => total + weight, 0);
+    const total = choices.reduce((sum, [, weight]) => sum + weight, 0);
+    // Renew idle instead of retrying an empty selection on every animation frame.
+    if (total === 0) { this.enter('idle'); return; }
+    let choice = this.random() * total;
     for (const [action, weight] of choices) {
       choice -= weight;
       if (choice < 0) { this.enter(action); return; }

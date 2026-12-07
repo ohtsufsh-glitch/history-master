@@ -210,10 +210,13 @@ class CareBrowserTest(unittest.TestCase):
         self.assertTrue(prop.is_hidden())
         for kind, index, item, duration in [('food',0,'meal',3),('food',1,'snack',3),
                                            ('food',2,'feast',3),('toy',0,'ball',3),('toy',1,'plush',3)]:
+            # Frequent automatic jumps still block purchases until landing.
+            if self.page.locator('#room').get_attribute('data-state') == 'jump':
+                self.step(.7)
             self.shop(kind,index)
             self.assertTrue(prop.is_hidden())
             self.purchase_item(double=True)
-            self.assertTrue(prop.is_visible())
+            self.assertTrue(prop.is_visible(), (item, self.page.locator('#room').get_attribute('data-state')))
             self.assertEqual(prop.get_attribute('data-item'),item)
             before = prop.get_attribute('style')
             self.step(.3 if kind == 'food' else .2)
