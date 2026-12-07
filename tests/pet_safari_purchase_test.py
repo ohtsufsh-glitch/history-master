@@ -85,6 +85,8 @@ class SafariPurchaseTest(unittest.TestCase):
                 node.press(key);self.settle();transparent()
             self.page.evaluate("id=>{__residents.get(id).pet.disabled=true}",id);transparent()
         general=self.page.locator('#food');general.hover(force=True)
+        # Touch emulation can apply the subsequent mouse hover on the next browser update.
+        self.page.wait_for_function("getComputedStyle(document.querySelector('#food')).backgroundColor==='rgb(243, 234, 216)'")
         self.assertEqual(general.evaluate('e=>getComputedStyle(e).backgroundColor'),'rgb(243, 234, 216)')
 
     def test_narrow_portrait_landscape_reason_layout(self):
