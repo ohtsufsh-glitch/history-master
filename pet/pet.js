@@ -1,7 +1,8 @@
-import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.70';
-import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.70';
+import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.71';
+import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.71';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
+const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
 const EPSILON = 1e-9; // Keep exact frame boundaries stable under fractional steps.
 
 // Pure elapsed-time state machine, also used by deterministic tests.
@@ -130,6 +131,10 @@ export class PetModel {
       }
       return;
     }
+    if (this.state === 'play') {
+      if (this.elapsed + EPSILON >= PLAY_DURATION) this.resume();
+      return;
+    }
     if (this.state === 'sleep' || this.state === 'eat' || this.state === 'happy') {
       const duration = this.state === 'sleep' ? this.remaining : c[`${this.state}Duration`];
       if (this.elapsed + EPSILON >= duration) this.resume();
@@ -172,6 +177,7 @@ export class PetModel {
     if (c.mode === 'still') return c.frame;
     if (this.state === 'sit') return this.elapsed + EPSILON < this.sitBlinkUntil ? 'sit_blink' : 'sit';
     if (this.state === 'sleep' || this.state === 'happy') return this.state;
+    if (this.state === 'play') return this.elapsed < c.happyDuration ? 'happy' : 'idle';
     if (this.state === 'eat') return `eat_${Math.floor(this.elapsed * c.eatFps + EPSILON) % 2 + 1}`;
     if (this.state === 'jump') {
       if (this.elapsed + EPSILON < TIMING.jumpReady) return 'jump_ready';
@@ -190,10 +196,20 @@ const settings = { ...DEFAULTS }, model = new PetModel(settings);
 const room = $('room'), pet = $('pet'), sprite = $('sprite'), heart = $('heart'), shadow = $('shadow');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
-let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false, selectedItem = null;
+let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false;
 let growthUntil = 0, panelBusy = null, activeProp = null;
 const prop = $('item-prop');
-const PROP_SYMBOLS = { meal: '🍚', snack: '🍪', feast: '🍱', ball: '⚽', plush: '🧸' };
+// Transparent vector silhouettes avoid emoji bounds plus rectangular CSS plates.
+const FOOD_ART = {
+  meal: '<path fill="#668e94" d="M3 23Q5 40 24 40T45 23Z"/><ellipse cx="24" cy="23" rx="21" ry="6" fill="#d9edef"/><path fill="#fff9e7" d="M7 23Q6 16 12 15Q13 8 20 10Q26 4 31 11Q39 10 40 17Q45 20 41 24Z"/>',
+  snack: '<circle cx="24" cy="24" r="16" fill="#ce9956"/><path fill="#825238" d="M17 14h4v4h-4zm12 4h4v4h-4zm-8 8h4v4h-4zm-7 2h3v3h-3zm14 5h3v3h-3z"/>',
+  feast: '<path fill="#b88439" d="M3 21Q4 40 24 40T45 21Z"/><ellipse cx="24" cy="21" rx="21" ry="7" fill="#f8e4b9"/><path fill="#e5a34c" d="M8 20Q9 11 17 13Q20 6 27 12Q37 8 40 20Z"/><path fill="#79a460" d="m12 20 4-8 5 10zm18 1 4-9 5 8Z"/><circle cx="25" cy="18" r="4" fill="#bc6449"/>'
+};
+function showProp(item) {
+  activeProp = item; prop.dataset.item = item.id;
+  if (item.kind === 'food') $('prop-content').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" aria-hidden="true">${FOOD_ART[item.id]}</svg>`;
+  else $('prop-content').textContent = item.id === 'ball' ? '⚽' : '🧸';
+}
 function clearProp() { activeProp = null; prop.hidden = true; prop.removeAttribute('data-item'); }
 let geometry = { width: 1, height: 1, size: 1, floor: 1, depthRange: 0 };
 export function measure(width, height, c) {
@@ -246,7 +262,7 @@ function render() {
   const labels = {
     idle: 'のんびり', blink: 'まばたき', walk: 'おさんぽ', depth: 'お部屋をおさんぽ',
     sit: 'おすわり', sleep: 'すやすや', wake: 'お目覚め', eat: 'もぐもぐ',
-    happy: 'やった！', jump: 'ジャンプ', pet: 'うれしい！', afterglow: 'ほっこり'
+    play: 'あそんでいるよ', happy: 'やった！', jump: 'ジャンプ', pet: 'うれしい！', afterglow: 'ほっこり'
   };
   const label = settings.mode === 'still' ? `静止：${frame}` : labels[model.state];
   if ($('status').textContent !== label) $('status').textContent = label;
@@ -258,19 +274,23 @@ function render() {
 function renderProp(size, x, floor, flipped, frame) {
   if (!activeProp) return;
   const food = activeProp.kind === 'food';
-  if (model.state !== (food ? 'eat' : 'happy')) { clearProp(); return; }
+  if (model.state !== (food ? 'eat' : 'play')) { clearProp(); return; }
   const chew = !motion.matches && food && frame === 'eat_2';
-  const bounce = !motion.matches && !food ? Math.sin(Math.PI * Math.min(1, model.elapsed / settings.happyDuration)) : 0;
-  const width = size * (activeProp.id === 'snack' ? .19 : food ? .36 : .25);
-  const height = size * (food ? .19 : .25);
+  const phase = model.elapsed * Math.PI * 3;
+  const ball = activeProp.id === 'ball';
+  const bounce = !motion.matches && !food && ball ? Math.abs(Math.sin(phase)) * size * .035 : 0;
+  const roll = !motion.matches && !food && ball ? Math.sin(phase * .5) * size * .025 : 0;
+  const angle = !motion.matches && !food ? Math.sin(phase) * (ball ? 12 : 7) : 0;
+  const width = size * (activeProp.id === 'snack' ? .19 : food ? .32 : .25);
+  const height = width * (food ? 40 / 48 : 1);
   const side = flipped ? -1 : 1;
-  // Mouth is near x=.76 of the original canvas; props sit just in front.
-  const left = x + side * size * (food ? .29 : .32) - width / 2;
-  const top = floor - size * (food ? .16 : .02) - height - (chew ? size * .012 : bounce * size * .045);
+  // Share the feet's floor at every depth/resize. Food scales around its bottom.
+  const left = Math.max(4, Math.min(geometry.width - width - 4,
+    x + side * size * .32 - width / 2 + roll));
   prop.style.width = `${width}px`; prop.style.height = `${height}px`;
-  prop.style.left = `${left}px`; prop.style.top = `${top}px`;
+  prop.style.left = `${left}px`; prop.style.top = `${floor - height - bounce}px`;
   prop.style.fontSize = `${height}px`;
-  prop.style.transform = `scale(${chew ? .96 : 1}) rotate(${bounce * side * 8}deg)`;
+  prop.style.transform = `scale(${chew ? .96 : 1}) rotate(${angle}deg)`;
   prop.hidden = false;
 }
 // Compare the displayed properties before writing: keep live regions, output
@@ -294,7 +314,16 @@ function renderCare() {
     care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
   const blocked = !ready || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump';
   for (const id of ['food', 'toy']) updateCare(id, 'disabled', blocked);
-  updateCare('buy', 'disabled', blocked || !selectedItem);
+  if ($('shop').open) {
+    updateCare('shop-coins', 'textContent', `${care.coins}枚`);
+    for (const button of $('items').querySelectorAll('button')) {
+      const result = purchase(care, button.dataset.item, Date.now());
+      const disabled = blocked || !!result.error;
+      const label = result.error || `試用コイン ${result.item.cost}枚で購入する`;
+      if (button.disabled !== disabled) button.disabled = disabled;
+      if (button.textContent !== label) button.textContent = label;
+    }
+  }
   updateCare('stroke', 'disabled', !ready || purchaseBusy);
   updateCare('care-reset', 'disabled', purchaseBusy);
   if (panelBusy !== purchaseBusy) {
@@ -323,7 +352,7 @@ function tick(now) {
   model.update(dt, geometry.width, geometry.size, motion.matches);
   if (wasJump && model.state === 'pet' && pendingCare && settings.mode === 'auto') applyCare(strokeCare(care, Date.now()));
   if (model.state !== 'jump') pendingCare = false;
-  if (purchaseBusy && !['eat', 'happy'].includes(model.state)) purchaseBusy = false;
+  if (purchaseBusy && !['eat', 'play'].includes(model.state)) purchaseBusy = false;
   care = elapse(care, Date.now()); renderCare(); render(); schedule();
 }
 function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
@@ -409,21 +438,23 @@ $('copy').addEventListener('click', async () => {
   catch { $('copy-status').textContent = '下のJSONを選択してコピーしてください。'; $('json').focus({ preventScroll: true }); $('json').select(); }
 });
 function closeShop() {
-  selectedItem = null; $('confirmation').hidden = true; $('shop-message').textContent = '';
+  $('shop-message').textContent = '';
   if ($('shop').open) $('shop').close();
 }
 function openShop(kind) {
   if (!ready || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
-  clearPointer(); model.clearDeferredStroke(); selectedItem = null;
-  $('confirmation').hidden = true; $('items').replaceChildren(); $('shop-message').textContent = '';
+  clearPointer(); model.clearDeferredStroke();
+  $('items').replaceChildren(); $('shop-message').textContent = '';
+  $('shop-title').textContent = kind === 'food' ? 'ごはんを購入する' : 'おもちゃを購入する';
   for (const item of ITEMS.filter(item => item.kind === kind)) {
-    const button = document.createElement('button'); button.textContent = `${item.name}　${item.cost}枚`;
-    button.addEventListener('click', () => {
-      selectedItem = item.id; $('item-name').textContent = item.name;
-      $('item-effect').textContent = `試用コイン ${item.cost}枚 ／ 満腹度 +${item.fullness}・ごきげん度 +${item.mood}・なかよし +${item.points} Pt`;
-      $('confirmation').hidden = false; renderCare(); $('buy').focus();
-    });
-    $('items').append(button);
+    const section = document.createElement('section'), name = document.createElement('h3');
+    name.textContent = item.name;
+    const effect = document.createElement('p');
+    effect.textContent = `試用コイン ${item.cost}枚 ／ 満腹度 +${item.fullness}・ごきげん度 +${item.mood}・なかよし +${item.points} Pt`;
+    const button = document.createElement('button'); button.dataset.item = item.id;
+    button.setAttribute('aria-label', `${item.name}を試用コイン${item.cost}枚で購入する`);
+    button.addEventListener('click', () => buyItem(item.id));
+    section.append(name, effect, button); $('items').append(section);
   }
   $('shop').showModal(); renderCare();
 }
@@ -431,18 +462,16 @@ $('food').addEventListener('click', () => openShop('food'));
 $('toy').addEventListener('click', () => openShop('toy'));
 $('shop-cancel').addEventListener('click', closeShop);
 $('shop').addEventListener('cancel', closeShop);
-$('shop').addEventListener('close', () => { selectedItem = null; });
-$('buy').addEventListener('click', () => {
-  if (!selectedItem || !$('shop').open || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
-  const id = selectedItem; selectedItem = null; // Consume the confirmation before any state change.
+function buyItem(id) {
+  if (!$('shop').open || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
+  // Synchronous recheck and busy latch protect even stale or repeated clicks.
   const result = purchase(care, id, Date.now());
   if (result.error) { care = result.state; $('shop-message').textContent = result.error; renderCare(); return; }
   purchaseBusy = true; clearPointer(); model.clearDeferredStroke();
-  activeProp = result.item; prop.dataset.item = result.item.id;
-  $('prop-content').textContent = PROP_SYMBOLS[result.item.id];
-  applyCare(result.state); model.enter(result.item.kind === 'food' ? 'eat' : 'happy');
+  showProp(result.item);
+  applyCare(result.state); model.enter(result.item.kind === 'food' ? 'eat' : 'play');
   closeShop(); render(); renderCare();
-});
+}
 $('care-reset').addEventListener('click', () => {
   if (purchaseBusy || !confirm('育成状態と試用コインを初期状態（120枚）に戻しますか？ 動きの調整はそのままです。')) return;
   closeShop(); clearProp(); clearPointer(); model.clearDeferredStroke(); care = initialCare(Date.now());
