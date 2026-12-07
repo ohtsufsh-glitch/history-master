@@ -1,5 +1,5 @@
-import { CHARACTERS } from './config.js?v=1.7.75';
-import { initialCare, elapse, strokeCare, purchase, dayJST, PET_PRICE } from './care.js?v=1.7.75';
+import { CHARACTERS } from './config.js?v=1.7.76';
+import { initialCare, elapse, strokeCare, purchase, dayJST, PET_PRICE } from './care.js?v=1.7.76';
 
 // This database never opens or migrates the main application's database.
 export const DB_NAME = 'history-master-pet-trial-v1';
@@ -89,7 +89,7 @@ export async function transact(action = 'load', id, now = Date.now(), observedAt
             else if (action === 'adopt-free' && Object.keys(record.pets).length) error = '初回のお迎えは別のタブで完了しました。';
             else if (action === 'adopt' && !Object.keys(record.pets).length) error = '所有状態が変わったため、追加購入を中止しました。最初のペットを無料で選び直してください。';
             else if (Object.hasOwn(record.pets, id)) error = 'すでにお迎えしています。';
-            else if (action === 'adopt' && record.coins < PET_PRICE) error = '試用コインが足りません。';
+            else if (action === 'adopt' && record.coins < PET_PRICE) error = `コインが足りません（あと${PET_PRICE - record.coins}枚）`;
             else {
               const { coins, ...pet } = initialCare(time);
               if (action === 'adopt') record.coins -= PET_PRICE;

@@ -1,6 +1,6 @@
-import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.75';
-import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.75';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.75';
+import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.76';
+import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.76';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.76';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
@@ -489,7 +489,13 @@ function renderCare() {
   $('pet-list').hidden = residents.size < 2; $('pet-list').value = selectedId ?? '';
   updateCare('pet-list', 'disabled', selectionLocked());
   updateCare('panel-target', 'textContent', CHARACTERS[selectedId]?.name ?? '未所有（お迎え後に調整できます）');
-  for (const button of $('adoptions').querySelectorAll('button')) button.disabled = selectionLocked() || !!record?.pets[button.dataset.adopt];
+  for (const button of $('adoptions').querySelectorAll('button')) {
+    const shortage = Object.keys(record.pets).length ? Math.max(0, PET_PRICE - record.coins) : 0;
+    button.disabled = selectionLocked() || !!record.pets[button.dataset.adopt] || shortage > 0;
+    const reason = document.getElementById(button.getAttribute('aria-describedby'));
+    const text = shortage ? `コインが足りません（あと${shortage}枚）` : '';
+    if (reason.textContent !== text) reason.textContent = text;
+  }
   const p = progress(care.points), start = LEVELS[p.level - 1];
   updateCare('level', 'textContent', `Lv.${p.level}${p.level === 10 ? ' MAX' : ''}`);
   updateCare('points', 'textContent', p.next === undefined ? 'MAX' : `${care.points - start} / ${p.next - start} Pt`);
@@ -882,8 +888,11 @@ export async function adoptPet(id) {
   if (selectionLocked() || !CHARACTERS[id] || record.pets[id]) return;
   const price = Object.keys(record.pets).length ? PET_PRICE : 0;
   if (!confirm(`${CHARACTERS[id].name}を${price ? `試用コイン${PET_PRICE}枚` : '無料'}でお迎えしますか？（残高：${record.coins}枚）`)) return;
+  $('adoption-message').textContent = '';
   const result = await commitCare(price ? 'adopt' : 'adopt-free', id);
-  if (result?.error) $('save-status').textContent = result.error;
+  $('adoption-message').textContent = !result ?
+    `${CHARACTERS[id].name}のお迎えを保存できませんでした。${$('save-status').textContent}` :
+    result.error ? `${CHARACTERS[id].name}：${result.error}` : `${CHARACTERS[id].name}をお迎えしました。`;
 }
 function renderAdoptions() {
   $('adoptions').replaceChildren();
@@ -894,7 +903,11 @@ function renderAdoptions() {
     button.dataset.adopt = id; img.src = character.base + 'idle.webp' + new URL(import.meta.url).search;
     img.alt = ''; img.width = img.height = 96;
     label.textContent = `${character.name}をお迎え（${free ? '初回無料' : `${PET_PRICE}枚`}）`;
-    button.append(img, label); button.addEventListener('click', () => void adoptPet(id)); $('adoptions').append(button);
+    const card = document.createElement('section'), reason = document.createElement('p');
+    reason.id = `adoption-reason-${id}`; reason.className = 'adoption-reason';
+    button.setAttribute('aria-describedby', reason.id);
+    button.append(img, label); button.addEventListener('click', () => void adoptPet(id));
+    card.append(button, reason); $('adoptions').append(card);
   }
 }
 $('grant-coins').addEventListener('click', async () => {

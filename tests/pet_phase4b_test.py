@@ -257,7 +257,7 @@ class Phase4BTest(unittest.TestCase):
             expected=self.record();self.assertEqual(expected['pets'],{})
             self.page.evaluate('__releaseAdopt()');self.settle()
             self.assertEqual(self.record(),expected)
-            self.assertIn('追加購入を中止',self.page.locator('#save-status').inner_text())
+            self.assertIn('追加購入を中止',self.page.locator('#adoption-message').inner_text())
             self.assertIn('無料',self.page.locator('[data-adopt="sloth"]').inner_text())
             self.assertEqual(self.page.locator('.pet:not([hidden])').count(),0)
             self.assertEqual(self.page.evaluate('__loops()'),0)
