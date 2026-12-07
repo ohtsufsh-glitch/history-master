@@ -85,6 +85,9 @@ class TrialStorageTest(unittest.TestCase):
 
     def test_jst_cooldown_day_cap_reload_and_concurrent_strokes(self):
         midnight=1796655600000  # 2026-12-07 15:00 UTC = JST midnight
+        # Reload must not advance the persisted high-water clock to real wall time.
+        self.page.add_init_script(f'Date.now=()=>{midnight-5000}')
+        self.page.evaluate('(now)=>{Date.now=()=>now}',midnight-5000)
         self.transact('reset',now=midnight-5000)
         self.transact('adopt-free','shiba',midnight-5000)
         self.transact('stroke',now=midnight-5000)
