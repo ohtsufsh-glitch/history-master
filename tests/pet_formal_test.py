@@ -1,12 +1,34 @@
 """Formal integration uses isolated synthetic browser databases only."""
 import unittest
+import functools
+import http.server
+import os
+import shutil
+import threading
+from playwright.sync_api import sync_playwright
 import plush_test as base
 
 class FormalPetTest(unittest.TestCase):
-    setUpClass = classmethod(base.PlushTest.setUpClass.__func__)
+    @classmethod
+    def setUpClass(cls):
+        cls.server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base.QuietHandler,directory=str(base.ROOT)))
+        cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
+        cls.playwright=sync_playwright().start()
+        kind=os.environ.get('PET_BROWSER','chromium')
+        executable=os.environ.get('HISTORY_MASTER_BROWSER') or shutil.which('chromium')
+        cls.browser=getattr(cls.playwright,kind).launch(**({'executable_path':executable} if kind=='chromium' and executable else {}))
+        cls.url=f'http://127.0.0.1:{cls.server.server_port}/index.html'
+
     tearDownClass = classmethod(base.PlushTest.tearDownClass.__func__)
     ready = base.PlushTest.ready
-    setUp = base.PlushTest.setUp
+    def setUp(self):
+        self.context=self.browser.new_context(viewport={'width':1180,'height':820},has_touch=True)
+        self.context.add_init_script("window.openedDatabaseNames=[];const open=indexedDB.open.bind(indexedDB);indexedDB.open=(...args)=>{openedDatabaseNames.push(args[0]);return open(...args)}")
+        self.page=self.context.new_page();self.page.set_default_timeout(7000)
+        self.errors=[];self.page.on('pageerror',lambda e:self.errors.append(str(e)))
+        self.dialog_handler=lambda d:d.accept();self.page.on('dialog',self.dialog_handler)
+        self.page.goto(self.url);self.ready()
+
     tearDown = base.PlushTest.tearDown
 
     def install(self):
@@ -72,7 +94,7 @@ class FormalPetTest(unittest.TestCase):
         self.page.wait_for_function("async()=> (await readAll('petTransactions')).length===1")
         f.locator('#pet-name').filter(has_text='しば犬').wait_for()
         self.assertTrue(f.locator('#panel').is_hidden())
-        self.assertTrue(self.page.evaluate("async()=>!(await indexedDB.databases()).some(d=>d.name==='history-master-pet-trial-v1')"))
+        self.assertTrue(self.page.evaluate("!openedDatabaseNames.includes('history-master-pet-trial-v1') && !document.querySelector('#pet iframe').contentWindow.openedDatabaseNames.includes('history-master-pet-trial-v1')"))
         before=self.page.evaluate('snapshotAllStores()')
         frame=self.page.frames[1]
         frame.evaluate("()=>{document.getElementById('grant-coins').dispatchEvent(new Event('click'));document.getElementById('care-reset').dispatchEvent(new Event('click'));document.getElementById('mode').value='sleep';document.getElementById('mode').dispatchEvent(new Event('change'));}")
@@ -168,3 +190,266 @@ class FormalPetTest(unittest.TestCase):
           return {failed,unchanged:JSON.stringify(before)===JSON.stringify(after),changedEpoch,roundtrip:JSON.stringify(before)===JSON.stringify(restored)};
         }""")
         self.assertEqual(r,dict(failed=True,unchanged=True,changedEpoch=True,roundtrip=True))
+
+    def ui_start(self, who='student', balance=3000):
+        self.page.evaluate("""async amount=>{
+          const d=plushFixture([]);d.coinEvents=[];d.coinClaims=[];d.reviewEvents=[];
+          for(let i=0;i<amount/2;i++)d.reviewEvents.push({key:'review:student:'+crypto.randomUUID(),profile:'student',questionId:'TEST-PLUSH-001',difficulty:'basic',amount:2,at:'2020-01-01T00:00:00.000Z'});
+          await plushInstall(d);
+        }""",balance)
+        self.page.evaluate('who=>navigateHome(who)',who)
+        self.page.locator('#open-pet').click()
+        self.ui=self.page.frame_locator('#pet iframe')
+        self.ui.locator('[data-adopt="shiba"]').click()
+        self.page.wait_for_function("async()=>(await readAll('petTransactions')).length===1")
+        self.ui.locator('#food').wait_for(state='visible')
+
+    def test_formal_dialog_fits_parent_visible_viewport(self):
+        self.ui_start('test',0)
+        self.ui.locator('[data-adopt="sloth"]').click()
+        self.page.wait_for_function("async()=>(await readAll('petTransactions')).length===2")
+        for width,height in [(390,844),(844,390),(820,1180),(1180,820),(320,900),(500,700)]:
+            for kind in ['food','toy']:
+                for offset in [0,60]:
+                    with self.subTest(width=width,height=height,kind=kind,offset=offset):
+                        self.page.set_viewport_size(dict(width=width,height=height))
+                        opener=self.ui.locator('#'+kind)
+                        opener.scroll_into_view_if_needed()
+                        box=opener.bounding_box()
+                        self.page.evaluate('y=>window.scrollBy(0,y-innerHeight/2)',box['y']+offset)
+                        position=self.page.evaluate('scrollY')
+                        opener.tap()
+                        try:
+                            self.page.wait_for_function("""()=>{
+                              const f=document.querySelector('#pet iframe'),r=f.contentDocument.querySelector('#shop').getBoundingClientRect();
+                              return r.height>0&&f.getBoundingClientRect().top+r.top>=document.querySelector('main > header').getBoundingClientRect().bottom&&f.getBoundingClientRect().top+r.bottom<=innerHeight+1;
+                            }""")
+                            self.assertAlmostEqual(self.page.evaluate('scrollY'),position,delta=1)
+                            frame=self.page.frames[1]
+                            self.assertEqual(frame.evaluate("document.documentElement.hasAttribute('data-formal-landscape')"),width>height)
+                            self.ui.locator('#shop-target').select_option('shiba')
+                            self.assertEqual(self.ui.locator('#shop-target').input_value(),'shiba')
+                            first=self.ui.locator('#items button').first
+                            self.assertGreaterEqual(first.bounding_box()['height'],44)
+                            # Use an actual wheel gesture over the dialog; narrow landscape must scroll.
+                            sizes=self.ui.locator('#shop').evaluate('(s)=>[s.scrollHeight,s.clientHeight]')
+                            if sizes[0]>sizes[1]+1:
+                                rect=self.ui.locator('#shop').bounding_box()
+                                self.page.mouse.move(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
+                                self.page.mouse.wheel(0,600)
+                                frame.wait_for_function("document.querySelector('#shop').scrollTop>0")
+                            cancel=self.ui.locator('#shop-cancel')
+                            cancel_box=cancel.bounding_box()
+                            self.assertGreaterEqual(cancel_box['height'],44)
+                            self.assertGreaterEqual(cancel_box['y'],0)
+                            self.assertLessEqual(cancel_box['y']+cancel_box['height'],height+1)
+                            if offset==0:
+                                cancel.tap()
+                            else:
+                                # A real visible product button is tapped after dialog scrolling.
+                                first.scroll_into_view_if_needed()
+                                rect=first.bounding_box()
+                                self.assertGreaterEqual(rect['y'],0)
+                                self.assertLessEqual(rect['y']+rect['height'],height+1)
+                                first.tap()
+                                frame.wait_for_function("!document.querySelector('#shop').open")
+                                frame.wait_for_function("['eat','play'].includes(document.querySelector('#room').dataset.state)")
+                                frame.wait_for_function("!['eat','play'].includes(document.querySelector('#room').dataset.state)")
+                            frame.wait_for_function('kind=>document.activeElement.id===kind',arg=kind)
+                            self.assertAlmostEqual(self.page.evaluate('scrollY'),position,delta=1)
+                        finally:
+                            self.page.frames[1].evaluate("document.querySelector('#shop').close()")
+
+    def ledger(self):
+        return self.page.evaluate("""async()=>{
+          const d=await snapshotAllStores();return {states:d.petStates,transactions:d.petTransactions,
+            spends:d.coinSpends,balance:availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,profile)};
+        }""")
+
+    def ui_buy(self, item, kind, target, cost, points):
+        before=self.ledger()
+        self.ui.locator('#'+kind).click()
+        self.ui.locator('#shop-target').select_option(target)
+        button=self.ui.locator(f'button[data-item="{item}"]')
+        self.assertEqual(button.locator('..').locator('p').first.inner_text(),f'{cost}枚')
+        button.click()
+        self.page.wait_for_function('()=>document.querySelector("#pet iframe").contentDocument.querySelector("#shop").open===false')
+        self.page.frames[1].wait_for_function("kind=>document.querySelector('#room').dataset.state===kind",arg='eat' if kind=='food' else 'play')
+        after=self.ledger()
+        transaction=next(t for t in after['transactions'] if t['id'] not in {t['id'] for t in before['transactions']})
+        self.assertEqual((transaction['amount'],transaction['petId'],transaction['itemId']),(cost,target,item))
+        self.assertEqual(after['balance'],before['balance']-cost)
+        old=next(s for s in before['states'] if s['profile']==transaction['profile'])['pets'][target]
+        new=next(s for s in after['states'] if s['profile']==transaction['profile'])['pets'][target]
+        self.assertEqual(new['points'],old['points']+points)
+        effects={'meal':(30,0),'snack':(20,15),'feast':(60,10),'ball':(0,25),'plush':(0,50)}[item]
+        self.assertAlmostEqual(new['fullness'],min(100,old['fullness']+effects[0]),delta=.02)
+        self.assertAlmostEqual(new['mood'],min(100,old['mood']+effects[1]),delta=.02)
+        prop=self.ui.locator('.item-prop[data-item="'+item+'"]')
+        self.assertTrue(prop.is_visible())
+        self.page.frames[1].wait_for_function("!['eat','play'].includes(document.querySelector('#room').dataset.state)")
+        # The native dialog must return keyboard focus to its opener.
+        self.assertEqual(self.page.frames[1].evaluate('document.activeElement.id'),kind)
+
+    def assert_ui_home_reload(self, balance):
+        before=self.ledger()
+        self.page.locator('#pet-home').click()
+        self.page.locator('#home-coin-amount').filter(has_text=f'{balance:,}枚').wait_for()
+        self.assertEqual(self.page.locator('#home-coin-amount').inner_text(),f'{balance:,}枚')
+        self.page.locator('#open-pet').click()
+        self.page.reload();self.page.wait_for_function('appReady')
+        self.ui.locator('#food').wait_for(state='visible')
+        self.page.frames[1].wait_for_function("document.querySelector('#save-status').textContent.includes('このブラウザ')")
+        after=self.ledger()
+        self.assertEqual(after['balance'],balance)
+        self.assertEqual(after['transactions'],before['transactions'])
+        self.assertEqual(after['spends'],before['spends'])
+        for old in before['states']:
+            new=next(s for s in after['states'] if s['profile']==old['profile'])
+            self.assertEqual(new['epoch'],old['epoch'])
+            self.assertEqual(new['selectedPetId'],old['selectedPetId'])
+            for id,p in old['pets'].items():
+                for k in ['points','strokes','lastStrokeAt']:
+                    self.assertEqual(new['pets'][id][k],p[k])
+                for k in ['fullness','mood']:
+                    self.assertAlmostEqual(new['pets'][id][k],p[k],delta=.02)
+
+    def test_student_real_ui_paid_adoption_food_toy_cancel_and_reload(self):
+        self.ui_start('student',3000)
+        self.ui.locator('[data-adopt="sloth"]').click()
+        self.page.wait_for_function("async()=>(await readAll('petTransactions')).length===2")
+        self.assertEqual(self.ledger()['balance'],2000)
+        before=self.ledger()
+        # Cancel both an adoption confirmation and a product dialog.
+        self.page.remove_listener('dialog',self.dialog_handler)
+        self.page.once('dialog',lambda d:d.dismiss())
+        self.ui.locator('[data-adopt="bear"]').click()
+        self.ui.locator('#food').click();self.ui.locator('#shop-cancel').click()
+        self.assertEqual(self.ledger(),before)
+        self.page.on('dialog',self.dialog_handler)
+        self.ui_buy('meal','food','shiba',50,3)
+        self.ui_buy('ball','toy','sloth',80,5)
+        self.assert_ui_home_reload(1870)
+
+    def test_test_real_ui_zero_balance_all_items_and_price_match(self):
+        self.ui_start('test',0)
+        student_before=self.page.evaluate("async()=>(await snapshotAllStores()).petStates.filter(s=>s.profile==='student')")
+        for pet in ['sloth','bear']:
+            self.assertIn('0枚',self.ui.locator(f'[data-adopt="{pet}"]').inner_text())
+            self.ui.locator(f'[data-adopt="{pet}"]').click()
+            self.page.wait_for_function('n=>document.querySelector("#pet iframe").contentDocument.querySelectorAll("#adoptions button").length===n',arg=1 if pet=='sloth' else 0)
+        for item,kind,points in [('meal','food',3),('snack','food',5),('feast','food',8),('ball','toy',5),('plush','toy',8)]:
+            self.ui_buy(item,kind,'shiba',0,points)
+        d=self.ledger()
+        self.assertEqual(len(d['transactions']),8)
+        self.assertTrue(all(t['amount']==0 for t in d['transactions']))
+        self.assertEqual(len(d['spends']),8)
+        self.assertTrue(all(t['amount']==0 and t['profile']=='test' for t in d['spends']))
+        self.assertEqual(self.page.evaluate("async()=>(await snapshotAllStores()).petStates.filter(s=>s.profile==='student')"),student_before)
+        self.assert_ui_home_reload(0)
+
+    def test_ui_insufficient_and_max_with_sufficient_balance(self):
+        self.ui_start('student',0)
+        before=self.ledger()
+        self.assertTrue(self.ui.locator('[data-adopt="sloth"]').is_disabled())
+        self.assertIn('あと1000枚',self.ui.locator('#adoption-reason-sloth').inner_text())
+        self.ui.locator('#food').click()
+        button=self.ui.locator('[data-item="meal"]')
+        self.assertTrue(button.is_disabled())
+        self.assertIn('足りません',button.locator('..').locator('.item-reason').inner_text())
+        self.ui.locator('#shop-cancel').click()
+        self.assertEqual(self.ledger(),before)
+        # Enough real coins; exact MAX values are kept by a fixed test clock.
+        self.page.evaluate("""async()=>{
+          await runnerTransaction(['petStates','reviewEvents'],(tx,d)=>{
+            const state=d.petStates[0];state.pets.shiba={...state.pets.shiba,points:900,fullness:100,mood:100,updatedAt:Date.now()+60000};tx.objectStore('petStates').put(state);
+            for(let i=0;i<1000;i++)tx.objectStore('reviewEvents').put({key:'review:student:'+crypto.randomUUID(),profile:'student',questionId:'TEST-PLUSH-001',difficulty:'basic',amount:2,at:'2020-01-01T00:00:00.000Z'});
+          });
+        }""")
+        self.ui.locator('#save-retry').click()
+        self.ui.locator('#coins').filter(has_text='2000枚').wait_for()
+        before=self.ledger()
+        for kind in ['food','toy']:
+            self.ui.locator('#'+kind).click()
+            for button in self.ui.locator('#items button').all():
+                self.assertTrue(button.is_disabled())
+                self.assertIn('すべてMAX',button.locator('..').locator('.item-reason').inner_text())
+            self.ui.locator('#shop-cancel').click()
+        self.assertEqual(self.ledger(),before)
+
+    def verify_competition(self, game, balance):
+        self.install()
+        # A clean, valid ledger at the exact shared-balance boundary.
+        self.page.evaluate("""async amount=>{
+          await runnerTransaction(['coinEvents','coinClaims','reviewEvents'],(tx,d)=>{
+            for(const name of ['coinEvents','coinClaims','reviewEvents'])tx.objectStore(name).clear();
+            for(let i=0;i<amount/2;i++)tx.objectStore('reviewEvents').put({key:'review:student:'+crypto.randomUUID(),profile:'student',questionId:'TEST-PLUSH-001',difficulty:'basic',amount:2,at:'2020-01-01T00:00:00.000Z'});
+          });await petOp('adopt-free','shiba');
+          window.originLedger=await snapshotAllStores();
+          window.rewind=async()=>{await replaceAllStores(originLedger);petSession={profile:'student',epoch:null};await petOp('load')};
+          window.attempt=async(kind)=>{
+            try {
+              if(kind==='pet') {const r=await petOp('adopt','sloth',null,'race-pet');return {ok:!r.error,error:r.error||null,id:'race-pet',cost:1000};}
+              if(kind==='runner'){const r=await purchaseRunnerPlay({profile:'student',stageId:'S01',characterId:'shiba',id:'race-runner'});return {ok:true,id:r.id,cost:30};}
+              if(kind==='crane'){const r=await purchaseCranePlay({...newArcadePlay('student'),id:'race-crane'});return {ok:true,id:r.id,cost:100};}
+              const r=await petPeer.concurrentPet();return {ok:!r.error,error:r.error||null,id:'race-peer',cost:1000};
+            } catch(e){return {ok:false,error:e.message};}
+          };
+        }""",balance)
+        peer=None
+        if game=='peer':
+            with self.page.expect_popup() as popup:
+                self.page.evaluate("window.petPeer=window.open(location.href,'pet-review-peer')")
+            peer=popup.value;peer.wait_for_function('appReady')
+            peer.evaluate("""()=>{
+              window.concurrentPet=async()=>{
+                const s={profile:'student',epoch:(await readAll('petStates')).find(s=>s.profile==='student').epoch};
+                return runnerTransaction(['petStates','petTransactions','coinEvents','reviewEvents','coinSpends','arcadePlays','runnerPlays'],(tx,d)=>petContract.apply(tx,d,s,{action:'adopt',id:'bear',transactionId:'race-peer'},availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,'student')));
+              };
+            }""")
+        try:
+            # Prove that each competing purchase succeeds alone from identical funds.
+            for candidate in ['pet',game]:
+                solo=self.page.evaluate('kind=>attempt(kind)',candidate)
+                self.assertTrue(solo['ok'],solo)
+                self.page.evaluate('rewind()')
+            # Both creation orders exercise the winner and loser without assuming scheduling.
+            for order in [['pet',game],[game,'pet']]:
+                r=self.page.evaluate("""async order=>{
+                  const results=await Promise.all(order.map(kind=>attempt(kind)));
+                  const d=await snapshotAllStores();validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:11,data:d});
+                  return {results,balance:availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,'student'),
+                    pets:Object.keys(d.petStates.find(s=>s.profile==='student').pets),transactions:d.petTransactions,
+                    spends:d.coinSpends,runner:d.runnerPlays,crane:d.arcadePlays};
+                }""",order)
+                winners=[x for x in r['results'] if x['ok']];losers=[x for x in r['results'] if not x['ok']]
+                self.assertEqual((len(winners),len(losers)),(1,1),r)
+                self.assertRegex(losers[0]['error'],'足り|不足')
+                winner=winners[0];self.assertEqual(r['balance'],balance-winner['cost'])
+                self.assertEqual(len(r['spends']),2)
+                self.assertEqual({s['id'] for s in r['spends']},{t['id'] for t in r['transactions']}|{p['id'] for p in r['runner']}|{p['id'] for p in r['crane']})
+                paid=next(s for s in r['spends'] if s['id']==winner['id'])
+                self.assertEqual((paid['amount'],paid['profile']),(winner['cost'],'student'))
+                if winner['id'] in ('race-pet','race-peer'):
+                    target='sloth' if winner['id']=='race-pet' else 'bear'
+                    self.assertEqual(set(r['pets']),{'shiba',target})
+                    self.assertEqual(len(r['transactions']),2)
+                    t=next(t for t in r['transactions'] if t['id']==winner['id'])
+                    self.assertEqual((t['petId'],t['action'],t['amount']),(target,'adopt',1000))
+                    self.assertEqual((len(r['runner']),len(r['crane'])),(0,0))
+                else:
+                    self.assertEqual(r['pets'],['shiba'])
+                    self.assertEqual(len(r['transactions']),1)
+                    self.assertEqual((len(r['runner']),len(r['crane'])),(1,0) if game=='runner' else (0,1))
+                self.page.evaluate('rewind()')
+        finally:
+            if peer:peer.close()
+
+    def test_competing_pet_and_runner_exact_records(self):
+        self.verify_competition('runner',1020)
+
+    def test_competing_pet_and_crane_exact_records(self):
+        self.verify_competition('crane',1080)
+
+    def test_competing_pet_tabs_exact_records(self):
+        self.verify_competition('peer',1500)

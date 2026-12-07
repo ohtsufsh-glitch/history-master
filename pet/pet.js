@@ -225,7 +225,7 @@ const template = Object.fromEntries(['pet','sprite','shadow','heart','item-prop'
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false;
-let shopKind = 'food';
+let shopKind = 'food', formalShopFocus = null;
 let growthUntil = 0, panelBusy = null, activeProp = null, shopTargetId = null;
 const SHOP_TARGET_GONE = 'お世話するペットの所有状態が変わったため、購入を中止しました。ペットを選び直してください。';
 let careReady = false, saving = false, refreshing = false, refreshPending = false;
@@ -564,6 +564,13 @@ function renderCare() {
     panelBusy = panelLocked;
   }
   if (Date.now() >= growthUntil) updateCare('growth', 'textContent', '');
+  if(formalShopFocus && !saving && !refreshing && !purchaseBusy && !$('shop').open) {
+    const opener=$(formalShopFocus);
+    if(!opener.disabled) {
+      if(document.activeElement===document.body || document.activeElement===opener)opener.focus({preventScroll:true});
+      formalShopFocus=null;
+    }
+  }
 }
 function applyCare(next, gained, oldPoints) {
   const oldLevel = progress(oldPoints).level;
@@ -602,7 +609,8 @@ function clearPointer() {
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
   activePointer = null; previousPointer = null; pointerDistance = 0; pendingCare = false; model.clearStroke();
 }
-function stop() { ++lifecycle;
+function stop() {
+  formalShopFocus=null; ++lifecycle;
   for (const entity of residents.values()) if (entity.imageStatus === 'loading') {
     entity.imageStatus = 'paused'; entity.imageController.abort();
   }
@@ -740,6 +748,7 @@ $('copy').addEventListener('click', async () => { if(formal)return;
   catch { $('copy-status').textContent = '下のJSONを選択してコピーしてください。'; $('json').focus({ preventScroll: true }); $('json').select(); }
 });
 function closeShop() {
+  if(formal && $('shop').open)formalShopFocus=shopKind;
   shopTargetId = null;
   $('shop-message').textContent = '';
   if ($('shop').open) $('shop').close();
@@ -753,6 +762,7 @@ function openShop(kind) {
   $('shop-target').value = shopTargetId;
   $('shop-target-label').hidden = residents.size < 2;
   buildShop();
+  if(formal) window.dispatchEvent(new Event('formal-layout'));
   $('shop').showModal(); renderCare();
 }
 function buildShop() {
@@ -946,7 +956,14 @@ void refreshCare();
 
 if(formal) {
   for(const id of ['panel','care-reset','replay']) $(id).hidden=true;
-  const viewport=()=>document.documentElement.style.setProperty('--formal-vh',`${bridge?.viewportHeight()||600}px`);
+  const viewport=()=>{
+    const v=bridge?.viewport();if(!v)return;
+    const root=document.documentElement;
+    root.style.setProperty('--formal-vh',`${v.height}px`);
+    root.toggleAttribute('data-formal-landscape',v.width>v.height);
+    root.style.setProperty('--formal-shop-top',`${v.top+8}px`);
+    root.style.setProperty('--formal-shop-height',`${Math.max(44,v.visibleHeight-16)}px`);
+  };
   window.addEventListener('formal-layout',viewport);viewport();
   const resize=()=>{const style=getComputedStyle(document.body);bridge?.resize(document.querySelector('main').getBoundingClientRect().height+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));};
   new ResizeObserver(resize).observe(document.querySelector('main'));

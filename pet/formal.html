@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>わくわくペット｜正式版</title>
 <link rel="stylesheet" href="style.css?v=1.7.80">
-<style>html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin:0 auto} [hidden]{display:none!important} .care-layout > #room{height:clamp(200px,calc(var(--formal-vh,600px)*.3),400px)} @media(min-width:760px) and (orientation:landscape){.care-layout > #room{height:max(270px,calc(var(--formal-vh,600px)*.64))}}</style>
+<style>
+html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin:0 auto} [hidden]{display:none!important}
+.care-layout {grid-template-columns:none;grid-template-rows:none;grid-template-areas:"stats" "room" "actions"}
+.care-layout > #room {height:clamp(200px,calc(var(--formal-vh,600px)*.3),400px)}
+@media(min-width:760px) {
+  html[data-formal-landscape] .care-layout {grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);grid-template-rows:1fr auto;grid-template-areas:"room stats" "room actions"}
+  html[data-formal-landscape] .care-layout > #room {height:max(270px,calc(var(--formal-vh,600px)*.64))}
+}
+#shop {top:var(--formal-shop-top,8px);bottom:auto;margin:0 auto;max-height:var(--formal-shop-height,80vh);overscroll-behavior:contain}
+#shop-cancel {position:sticky;bottom:0;background:#fffdf7}
+</style>
 </head>
 <body>
 <main>

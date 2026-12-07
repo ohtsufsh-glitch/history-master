@@ -3834,6 +3834,12 @@ window.connectFormalPet = source => {
   return Object.freeze({
     free:session.profile==='test',
     viewportHeight:()=>window.visualViewport?.height||window.innerHeight,
+    viewport() {
+      const v=window.visualViewport,r=session.frame.getBoundingClientRect();
+      const top=v?.offsetTop||0,height=v?.height||innerHeight,width=v?.width||innerWidth;
+      const contentTop=Math.max(top,document.querySelector('main > header').getBoundingClientRect().bottom);
+      return {height,width,top:Math.max(0,contentTop-r.top),visibleHeight:Math.max(0,Math.min(r.bottom,top+height)-Math.max(r.top,contentTop))};
+    },
     resize(height) {if(current()&&Number.isFinite(height)&&height>0&&height<20000)session.frame.style.height=Math.ceil(height)+'px';},
     async transact(action,id,now,observedAt,target,transactionId) {
       if(!current()||document.hidden)throw new Error('画面が切り替わりました。');
@@ -3847,6 +3853,8 @@ window.connectFormalPet = source => {
     }
   });
 };
+window.addEventListener('scroll',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-layout')),{passive:true});
+window.visualViewport?.addEventListener('scroll',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-layout')));
 window.addEventListener('resize',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-layout')));
 window.visualViewport?.addEventListener('resize',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-layout')));
 window.addEventListener('focus',()=>formalPet?.frame.contentWindow?.dispatchEvent(new Event('formal-resume')));
