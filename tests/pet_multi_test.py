@@ -23,7 +23,7 @@ class MultiPetTest(unittest.TestCase):
     def fixture(self, coins=2120):
         config_source=(pet.ROOT/'pet/config.js').read_text().replace("shiba: { ...CHARACTER, name: 'しば犬' }", "shiba: { ...CHARACTER, name: 'しば犬' }, sloth: { ...CHARACTER, id:'sloth',name:'テストなまけもの' }, bear: { ...CHARACTER,id:'bear',name:'テストくま' }")
         self.context.route('**/pet/config.js?*',lambda r:r.fulfill(content_type='text/javascript',body=config_source))
-        source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__adopt=adoptPet;"
+        source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__adopt=adoptPet;window.__shopTarget=()=>shopTargetId;"
         self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
         r=self.record();r['coins']=coins;self.put(r);self.reload()
 
@@ -114,14 +114,16 @@ class MultiPetTest(unittest.TestCase):
         self.assertEqual(self.record()['pets']['sloth']['points'],5)
         self.assertEqual(self.record()['pets']['bear']['points'],0)
         self.page.locator('#food').click();self.assertIn('テストなまけもの',self.page.locator('#shop-title').inner_text())
-        self.call('select',target='bear')
+        other=self.reset_tab();self.call('select',target='bear',page=other);other.close()
         self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle()
         self.assertEqual(self.page.locator('#pet-name').inner_text(),'テストなまけもの')
+        self.assertEqual(self.page.evaluate('__shopTarget()'),'sloth')
         self.page.locator('#items button').first.click();self.settle();self.step(.3)
         self.assertTrue(self.page.locator('#item-prop-sloth').is_visible())
         self.assertTrue(self.page.locator('#item-prop-bear').is_hidden())
         self.assertTrue(self.page.locator('[data-pet-id="bear"]').is_disabled())
         self.assertFalse(self.page.locator('dialog').evaluate('e=>e.open'))
+        self.assertIsNone(self.page.evaluate('__shopTarget()'))
         self.assertEqual(self.page.locator('#pet-sloth').evaluate('e=>getComputedStyle(e).opacity'),'1')
         self.page.evaluate("__residents.get('bear').model.enter('walk')")
         x=self.page.evaluate("__residents.get('bear').model.x");self.step(.5)
@@ -137,3 +139,104 @@ class MultiPetTest(unittest.TestCase):
         self.page.screenshot(path='/tmp/pet-multi.png')
         self.page.emulate_media(reduced_motion='reduce');self.step(20)
         self.assertEqual(self.page.evaluate('__loops()'),1)
+
+    def reset_tab(self):
+        other=self.context.new_page();other.goto(self.url+'/pet/')
+        other.wait_for_function('!document.querySelector("#stroke").disabled')
+        return other
+
+    def sloth_shop(self):
+        self.page.locator('[data-pet-id="sloth"]').click();self.settle()
+        self.page.locator('#food').click()
+        self.assertIn('テストなまけもの',self.page.locator('#shop-title').inner_text())
+
+    def assert_reset_untouched(self):
+        self.settle();r=self.record()
+        self.assertEqual(r['coins'],120)
+        self.assertEqual(list(r['pets']),['shiba'])
+        self.assertEqual(r['pets']['shiba']['points'],0)
+        self.assertFalse(self.page.locator('#shop').evaluate('e=>e.open'))
+        self.assertIsNone(self.page.evaluate('__shopTarget()'))
+        self.assertEqual(self.page.locator('.item-prop[data-item]').count(),0)
+        self.assertIn('購入を中止',self.page.locator('#save-status').inner_text())
+        self.assertFalse(self.page.locator('#food').is_disabled())
+
+    def test_shop_target_removed_on_restore_and_retry(self):
+        for event in ['pageshow','save-retry']:
+            with self.subTest(event=event):
+                self.three();other=self.reset_tab();self.sloth_shop()
+                self.call('reset',page=other)
+                if event=='save-retry':self.page.locator('#save-retry').evaluate('e=>e.click()')
+                else:self.page.evaluate('window.dispatchEvent(new Event("pageshow"))')
+                self.assert_reset_untouched()
+                # A retained old purchase button cannot buy for the new selection.
+                self.page.locator('#items button').first.evaluate('e=>e.click()')
+                self.assert_reset_untouched();other.close()
+                self.reload();self.assertEqual(self.record()['coins'],120)
+
+    def test_shop_target_removed_before_confirmation_without_refresh(self):
+        self.three();other=self.reset_tab();self.sloth_shop()
+        self.call('reset',page=other)
+        self.assertEqual(self.page.locator('#pet-name').inner_text(),'テストなまけもの')
+        self.assertEqual(self.page.evaluate('__shopTarget()'),'sloth')
+        self.page.locator('#items button').first.evaluate('e=>{e.click();e.click()}')
+        self.settle();self.assert_reset_untouched();other.close()
+
+    def hold_selection(self):
+        source=(pet.ROOT/'pet/storage.js').read_text().replace('export async function transact(', 'async function actualTransact(')
+        source+='''\nexport async function transact(...args){const result=await actualTransact(...args);
+          if(args[0]==='select' && window.__holdSelect){window.__holdSelect=false;window.__selectWaiting=true;
+          await new Promise(r=>window.__releaseSelect=()=>{window.__selectWaiting=false;r()})}return result}'''
+        self.page.route('**/pet/storage.js?*',lambda route:route.fulfill(content_type='text/javascript',body=source))
+        self.reload();self.page.evaluate('window.__holdSelect=true')
+
+    def touch(self, kind, x, y):
+        if self.browser.browser_type.name != 'chromium': self.skipTest('CDP touch injection requires Chromium')
+        if not hasattr(self,'cdp'): self.cdp=self.context.new_cdp_session(self.page)
+        self.cdp.send('Input.dispatchTouchEvent',{
+            'type':kind,'touchPoints':[] if kind in ['touchEnd','touchCancel'] else [dict(x=x,y=y,id=7)]})
+
+    def sloth_center(self):
+        self.page.locator('#pet-sloth').scroll_into_view_if_needed()
+        b=self.page.locator('#pet-sloth').bounding_box()
+        return b['x']+b['width']/2,b['y']+b['height']/2
+
+    def test_nonselected_touch_release_cancel_and_lifecycle_during_selection(self):
+        for outcome in ['up','cancel','pagehide','hidden']:
+            with self.subTest(outcome=outcome):
+                self.call('reset');self.three();self.hold_selection()
+                x,y=self.sloth_center();self.touch('touchStart',x,y)
+                self.page.wait_for_function('window.__selectWaiting',polling=10)
+                self.assertTrue(self.page.locator('#food').is_disabled())
+                if outcome=='up':self.touch('touchEnd',x,y)
+                elif outcome=='cancel':self.touch('touchCancel',x,y)
+                elif outcome=='pagehide':
+                    self.page.evaluate('window.dispatchEvent(new Event("pagehide"))');self.touch('touchEnd',x,y)
+                    self.page.evaluate('window.dispatchEvent(new Event("pageshow"))')
+                else:
+                    self.page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+                    self.touch('touchEnd',x,y)
+                    self.page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'))")
+                # Pointer capture must never be requested once the pointer ended.
+                self.page.evaluate("()=>{const p=document.querySelector('#pet-sloth');window.__lateCaptures=0;p.setPointerCapture=()=>{__lateCaptures++;throw Error('late capture')};__releaseSelect()}")
+                self.settle();self.step(.01)
+                r=self.record()
+                self.assertEqual(r['pets']['shiba']['points'],0)
+                self.assertEqual(r['pets']['sloth']['points'],5 if outcome=='up' else 0)
+                self.assertFalse(self.page.locator('#food').is_disabled())
+                self.assertFalse(self.page.locator('[data-pet-id="shiba"]').is_disabled())
+                self.assertEqual(self.page.evaluate('__loops()'),1)
+                self.assertEqual(self.page.evaluate('__lateCaptures'),0)
+
+    def test_nonselected_touch_continuous_stroke_and_release(self):
+        self.three();x,y=self.sloth_center()
+        self.touch('touchStart',x,y);self.settle()
+        self.assertEqual(self.page.locator('#pet-name').inner_text(),'テストなまけもの')
+        for i in range(45):
+            self.touch('touchMove',x+(i%2)*8,y);self.step(.1)
+        self.assertEqual(self.record()['pets']['sloth']['points'],5)
+        self.assertEqual(self.record()['pets']['shiba']['points'],0)
+        self.assertEqual(self.page.locator('#sprite-sloth').get_attribute('data-frame'),'pet_2')
+        self.touch('touchEnd',x,y);self.step(4)
+        self.assertNotIn(self.page.locator('#sprite-sloth').get_attribute('data-frame'),['pet_1','pet_2'])
+        self.assertFalse(self.page.locator('[data-pet-id="shiba"]').is_disabled())

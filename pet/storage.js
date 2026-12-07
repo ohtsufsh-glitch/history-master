@@ -13,6 +13,7 @@ const integer = (value, max) => number(value, max) && Number.isSafeInteger(value
 const timestamp = value => integer(value, 8640000000000000);
 
 export class TrialDataError extends Error {}
+export class TrialTargetError extends TrialDataError {}
 export function validateRecord(record, version = 2) {
   if (!object(record) || record.schemaVersion !== version) throw new TrialDataError('保存データのバージョンを読み取れません。');
   if (!object(record.pets) || !integer(record.coins, version === 1 ? 120 : Number.MAX_SAFE_INTEGER) ||
@@ -77,7 +78,7 @@ export async function transact(action = 'load', id, now = Date.now(), observedAt
           const target = targetId ?? record.selectedPetId;
           const time = action === 'reset' ? now : Math.max(now, observedAt, ...Object.values(record.pets).map(p => p.updatedAt));
           record = { ...record, pets: Object.fromEntries(Object.entries(record.pets).map(([key, pet]) => [key, elapse(pet, time)])) };
-          if (!Object.hasOwn(record.pets, target) && action !== 'reset') throw new TrialDataError('お世話するペットを確認してください。');
+          if (!Object.hasOwn(record.pets, target) && action !== 'reset') throw new TrialTargetError('お世話するペットを確認してください。');
           const before = selectedCare(record, action === 'reset' ? record.selectedPetId : target);
           let state = before, error, item;
           if (action === 'stroke') { if (now >= state.updatedAt) state = strokeCare(state, now); }

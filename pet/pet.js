@@ -1,5 +1,5 @@
 import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.73';
-import { transact, initialRecord, TrialDataError } from './storage.js?v=1.7.73';
+import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.73';
 import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.73';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
@@ -202,7 +202,8 @@ const template = Object.fromEntries(['pet','sprite','shadow','heart','item-prop'
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false;
-let growthUntil = 0, panelBusy = null, activeProp = null;
+let growthUntil = 0, panelBusy = null, activeProp = null, shopTargetId = null;
+const SHOP_TARGET_GONE = 'お世話するペットの所有状態が変わったため、購入を中止しました。ペットを選び直してください。';
 let careReady = false, saving = false, refreshing = false, refreshPending = false;
 let generation = 0, lifecycle = 0, pointerGeneration = 0;
 function storageFailure(error) {
@@ -223,17 +224,21 @@ async function refreshCare() {
   try {
     const result = await transact('load', undefined, Date.now(), care.updatedAt);
     if (ticket !== generation) return;
+    const shopTargetGone = shopTargetId !== null && !Object.hasOwn(result.record.pets, shopTargetId);
+    if (shopTargetGone) closeShop();
     if (!result.record.pets[selectedId]) { clearProp(); clearPointer(); purchaseBusy = false; }
-    const next = ($('shop').open || purchaseBusy) && result.record.pets[selectedId] ? { ...result.record, selectedPetId: selectedId } : result.record;
+    const target = shopTargetId ?? (purchaseBusy ? selectedId : null);
+    const next = target !== null && result.record.pets[target] ? { ...result.record, selectedPetId: target } : result.record;
     acceptRecord(next); storageSuccess();
+    if (shopTargetGone) $('save-status').textContent = SHOP_TARGET_GONE;
   } catch (error) { if (ticket === generation) storageFailure(error); }
   finally {
     if (ticket === generation) { refreshing = false; renderCare(); }
   }
 }
-async function commitCare(action, id) {
+async function commitCare(action, id, target = selectedId) {
   saving = true; ++generation;
-  const activeLifecycle = lifecycle, target = selectedId;
+  const activeLifecycle = lifecycle;
   renderCare();
   try {
     const result = await transact(action, id, Date.now(), care.updatedAt, target);
@@ -242,7 +247,13 @@ async function commitCare(action, id) {
     acceptRecord(result.record);
     applyCare(result.state, result.gained, result.oldPoints);
     return { ...result, animate: activeLifecycle === lifecycle && pageActive && !document.hidden };
-  } catch (error) { storageFailure(error); }
+  } catch (error) {
+    if (action === 'buy' && error instanceof TrialTargetError) {
+      closeShop();
+      return { invalidTarget: true };
+    }
+    storageFailure(error);
+  }
   finally {
     saving = false; renderCare();
   }
@@ -541,20 +552,33 @@ function bindPet(entity) {
   const pet = entity.pet;
   entity.input = { down: null };
   async function activate(moving = false) {
+    const activeLifecycle = lifecycle;
     if (entity.id !== selectedId) {
       if (!await selectPet(entity.id)) return;
     }
+    if (activeLifecycle !== lifecycle || selectedId !== entity.id || residents.get(entity.id) !== entity) return;
     return stroke(moving);
   }
   pet.addEventListener('click', e => { if (e.detail === 0) void activate(); });
   pet.addEventListener('pointerdown', async e => {
     if (!ready || !pageActive || document.hidden || !e.isPrimary || activePointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (selectionLocked()) return;
-    entity.input.down = e.pointerId;
+    const activeLifecycle = lifecycle;
+    const gesture = { id: e.pointerId, released: false, cancelled: false };
+    entity.input.down = e.pointerId; entity.input.gesture = gesture;
+    // Capture synchronously while the pointer is active, before saving selection.
+    // A very short tap may have ended by the time the selection is committed.
+    try {
+      pet.setPointerCapture(e.pointerId);
+      gesture.released = !pet.hasPointerCapture(e.pointerId);
+    } catch { gesture.released = true; } // A lost/inactive pointer needs no capture.
     if (entity.id !== selectedId && !await selectPet(entity.id)) return;
-    if (entity.input.down !== e.pointerId) { void stroke(); return; }
-    activePointer = e.pointerId; pointerDistance = 0; previousPointer = { x: e.clientX, y: e.clientY };
-    pet.setPointerCapture(e.pointerId); stroke();
+    if (activeLifecycle !== lifecycle || gesture.cancelled || entity.input.gesture !== gesture ||
+        !pageActive || document.hidden || selectedId !== entity.id || residents.get(entity.id) !== entity) return;
+    if (!gesture.released && pet.hasPointerCapture(e.pointerId)) {
+      activePointer = e.pointerId; pointerDistance = 0; previousPointer = { x: e.clientX, y: e.clientY };
+    }
+    void stroke();
   });
   pet.addEventListener('pointermove', e => {
     if (entity.id !== selectedId) { if (e.pointerType === 'mouse' && !selectionLocked()) void activate(true); return; }
@@ -573,7 +597,15 @@ function bindPet(entity) {
     }
     previousPointer = { x: e.clientX, y: e.clientY };
   });
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, () => { entity.input.down = null; if (entity.id === selectedId) clearPointer(); });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, e => {
+    const gesture = entity.input.gesture;
+    if (gesture?.id === e.pointerId) {
+      if (event === 'pointerup') gesture.released = true;
+      else if (event === 'pointercancel' || !gesture.released) gesture.cancelled = true;
+      entity.input.down = null;
+    }
+    if (entity.id === selectedId) clearPointer();
+  });
 }
 $('stroke').addEventListener('click', () => stroke());
 function resumePage() {
@@ -625,14 +657,16 @@ $('copy').addEventListener('click', async () => {
   catch { $('copy-status').textContent = '下のJSONを選択してコピーしてください。'; $('json').focus({ preventScroll: true }); $('json').select(); }
 });
 function closeShop() {
+  shopTargetId = null;
   $('shop-message').textContent = '';
   if ($('shop').open) $('shop').close();
 }
 function openShop(kind) {
   if (!ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
   clearPointer(); model.clearDeferredStroke();
+  shopTargetId = selectedId;
   $('items').replaceChildren(); $('shop-message').textContent = '';
-  $('shop-title').textContent = `${CHARACTERS[selectedId].name}の${kind === 'food' ? 'ごはん' : 'おもちゃ'}を購入する`;
+  $('shop-title').textContent = `${CHARACTERS[shopTargetId].name}の${kind === 'food' ? 'ごはん' : 'おもちゃ'}を購入する`;
   for (const item of ITEMS.filter(item => item.kind === kind)) {
     const section = document.createElement('section'), name = document.createElement('h3');
     name.textContent = item.name;
@@ -648,12 +682,20 @@ function openShop(kind) {
 $('food').addEventListener('click', () => openShop('food'));
 $('toy').addEventListener('click', () => openShop('toy'));
 $('shop-cancel').addEventListener('click', closeShop);
+$('shop').addEventListener('close', () => { if (!$('shop').open) shopTargetId = null; });
 $('shop').addEventListener('cancel', event => { if (saving) event.preventDefault(); else closeShop(); });
 async function buyItem(id) {
   if (!$('shop').open || saving || refreshing || !careReady || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
+  const target = shopTargetId;
+  if (target === null) return;
   clearPointer(); model.clearDeferredStroke();
-  const result = await commitCare('buy', id);
+  const result = await commitCare('buy', id, target);
   if (!result) return;
+  if (result.invalidTarget) {
+    await refreshCare();
+    if (careReady) $('save-status').textContent = SHOP_TARGET_GONE;
+    return;
+  }
   if (result.error) { $('shop-message').textContent = result.error; renderCare(); return; }
   closeShop();
   if (result.animate) {
