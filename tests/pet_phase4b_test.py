@@ -155,3 +155,165 @@ class Phase4BTest(unittest.TestCase):
         self.assertLessEqual(self.page.locator('#shop').evaluate('e=>e.scrollWidth'),self.page.locator('#shop').evaluate('e=>e.clientWidth'))
         for button in self.page.locator('#items button').all():self.assertGreaterEqual(button.bounding_box()['height'],44)
         self.page.locator('#shop').screenshot(path='/tmp/pet-phase4b-shop.png')
+
+    def reset_live(self):
+        def confirm_reset(dialog):
+            self.assertIn('動きの調整を初期化',dialog.message)
+            self.assertIn('未所有',dialog.message)
+            dialog.accept()
+        self.page.once('dialog',confirm_reset)
+        self.page.locator('#care-reset').evaluate('e=>e.click()');self.settle()
+        self.assertEqual(self.record()['pets'],{})
+        self.assertEqual(self.page.evaluate('__loops()'),0)
+
+    def adopt_live(self,id):
+        self.page.once('dialog',lambda d:d.accept())
+        self.page.locator(f'[data-adopt="{id}"]').evaluate('e=>e.click()');self.settle()
+        self.page.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
+        self.step(.01)
+
+    def test_reset_without_reload_uses_fresh_species_models(self):
+        self.expose();self.reset_live()
+        for first,second in [('sloth','shiba'),('bear','shiba'),('shiba','sloth'),('shiba','bear'),('shiba','shiba')]:
+            with self.subTest(first=first,second=second):
+                self.adopt_live(first)
+                self.page.evaluate('''id=>{
+                  window.__oldEntity=__residents.get(id);
+                  __oldEntity.settings.speed=.31;__oldEntity.settings.mode='walk';
+                  __oldEntity.model.pendingJumpStroke=true;
+                  __oldEntity.input.gesture={id:77,cancelled:false};__oldEntity.input.down=77;
+                  __oldEntity.activeProp={id:'ball',kind:'toy'};
+                }''',first)
+                self.reset_live();self.adopt_live(second)
+                result=self.page.evaluate('''async id=>{
+                  const {DEFAULTS,CHARACTERS}=await import('/pet/config.js?v=1.7.74');
+                  const r=__residents.get(id);return {
+                    fresh:r.model!==__oldEntity.model&&r.settings!==__oldEntity.settings,
+                    settings:r.settings,expected:{...DEFAULTS,...CHARACTERS[id].settings},
+                    oldClean:__oldEntity.images===null&&__oldEntity.activeProp===null&&
+                      __oldEntity.input.gesture.cancelled&&__oldEntity.input.down===null&& !__oldEntity.model.pendingJumpStroke,
+                    source:r.sprite.src,visible:!r.pet.hidden,clock:r.model.clock
+                  };
+                }''',second)
+                self.assertTrue(result['fresh']);self.assertTrue(result['oldClean'])
+                self.assertEqual(result['settings'],result['expected'])
+                self.assertIn(f'/assets/pet/{second}/',result['source']);self.assertTrue(result['visible'])
+                self.assertLess(result['clock'],1);self.assertEqual(self.page.evaluate('__loops()'),1)
+                self.assertEqual(self.page.locator('.item-prop[data-item]').count(),0)
+                self.reset_live()
+
+    def test_existing_resident_tuning_survives_refresh_and_selection(self):
+        self.three();self.expose()
+        self.page.select_option('#pet-list','sloth');self.settle()
+        self.page.evaluate("window.__kept=__residents.get('sloth');__kept.settings.speed=.31")
+        self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle()
+        for id in ['bear','sloth']:
+            self.page.select_option('#pet-list',id);self.settle()
+        self.assertTrue(self.page.evaluate("__residents.get('sloth')===__kept && __residents.get('sloth').settings.speed===.31"))
+        self.assertEqual(json.loads(self.page.locator('#json').input_value())['speed'],.31)
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+
+    def test_removed_resident_image_completion_cannot_restore_old_state(self):
+        self.expose()
+        for fail in [False,True]:
+            with self.subTest(fail=fail):
+                self.reset_live()
+                self.page.evaluate('''()=>{
+                  window.__decode=HTMLImageElement.prototype.decode;window.__pendingImages=[];
+                  HTMLImageElement.prototype.decode=function(){const src=this.src;return __decode.call(this).then(()=>{
+                    if(src.includes('/sloth/'))return new Promise((ok,no)=>__pendingImages.push({ok,no}));
+                  })};
+                }''')
+                self.page.once('dialog',lambda d:d.accept())
+                self.page.locator('[data-adopt="sloth"]').evaluate('e=>e.click()');self.settle()
+                self.page.wait_for_function('__pendingImages.length===21',polling=10)
+                self.reset_live();self.adopt_live('bear')
+                self.page.evaluate('''fail=>{
+                  HTMLImageElement.prototype.decode=__decode;
+                  for(const p of __pendingImages)if(fail)p.no(Error('stale decode'));else p.ok();
+                }''',fail)
+                self.page.wait_for_function('document.querySelector("#loading").hidden',polling=10)
+                self.step(.1)
+                self.assertEqual(list(self.record()['pets']),['bear'])
+                self.assertEqual(self.page.evaluate('[...__residents.keys()]'),['bear'])
+                self.assertFalse(self.page.locator('#stroke').is_disabled())
+                self.assertTrue(self.page.locator('#error').is_hidden())
+                self.assertEqual(self.page.evaluate('__loops()'),1)
+
+    def test_paid_adoption_cancelled_after_other_tab_reset(self):
+        self.call('grant')
+        source=(pet.ROOT/'pet/storage.js').read_text().replace('export async function transact(', 'async function actualTransact(')
+        source+='''\nexport async function transact(...args){
+          if(args[0]==='adopt' && !window.__adoptWaiting){window.__adoptWaiting=true;await new Promise(r=>window.__releaseAdopt=r)}
+          return actualTransact(...args)
+        }'''
+        self.page.route('**/pet/storage.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source));self.reload()
+        other=self.context.new_page();other.goto(self.url+'/pet/')
+        other.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
+        try:
+            def confirm_paid(dialog):
+                self.assertIn('1000枚',dialog.message);dialog.accept()
+            self.page.once('dialog',confirm_paid)
+            self.page.locator('[data-adopt="sloth"]').click()
+            self.page.wait_for_function('window.__adoptWaiting',polling=10)
+            self.call('reset',page=other)
+            expected=self.record();self.assertEqual(expected['pets'],{})
+            self.page.evaluate('__releaseAdopt()');self.settle()
+            self.assertEqual(self.record(),expected)
+            self.assertIn('追加購入を中止',self.page.locator('#save-status').inner_text())
+            self.assertIn('無料',self.page.locator('[data-adopt="sloth"]').inner_text())
+            self.assertEqual(self.page.locator('.pet:not([hidden])').count(),0)
+            self.assertEqual(self.page.evaluate('__loops()'),0)
+        finally:other.close()
+        # The paid API itself cannot create a free first resident, even with funds.
+        self.call('grant');expected=self.record()
+        self.assertIn('中止',self.call('adopt','bear')['error'])
+        self.assertEqual(self.record(),expected)
+        self.assertFalse(self.call('adopt-free','bear').get('error'))
+        self.assertEqual(self.record()['coins'],1120)
+
+    def test_shop_ignores_display_resident_jump_and_preview(self):
+        self.three();self.expose();self.call('grant');self.reload()
+        for state,kind,item,cost in [('jump','food','meal',50),('preview','toy','ball',80)]:
+            with self.subTest(state=state):
+                self.page.select_option('#pet-list','shiba');self.settle()
+                self.page.evaluate('''state=>{
+                  const a=__residents.get('shiba'),b=__residents.get('sloth');
+                  a.settings.mode=state==='jump'?'auto':'walk';a.model.setMode();
+                  a.model.enter(state==='jump'?'jump':'walk');
+                  b.settings.mode='auto';b.model.setMode();
+                }''',state)
+                self.step(.01)
+                self.assertFalse(self.page.locator('#'+kind).is_disabled())
+                self.page.locator('#'+kind).click();self.page.select_option('#shop-target','sloth')
+                self.assertFalse(self.page.locator('#items button').first.is_disabled())
+                before=self.record();self.page.locator('#items button').first.click();self.settle();self.step(.01)
+                r=self.record();self.assertEqual(r['coins'],before['coins']-cost)
+                self.assertEqual(r['pets']['shiba']['points'],before['pets']['shiba']['points'])
+                self.assertEqual(r['pets']['sloth']['points'],before['pets']['sloth']['points']+(3 if kind=='food' else 5))
+                self.assertEqual(self.page.evaluate("__residents.get('sloth').model.state"),'eat' if kind=='food' else 'play')
+                self.assertTrue(self.page.locator('#item-prop-sloth').is_visible())
+                self.assertTrue(self.page.locator('#item-prop').is_hidden())
+                self.step(3.1)
+
+    def test_shop_target_jump_and_preview_block_only_that_target(self):
+        self.three();self.expose()
+        self.page.select_option('#pet-list','shiba');self.settle()
+        self.page.locator('#food').click();self.page.select_option('#shop-target','sloth')
+        for state,reason in [('jump','ジャンプ'),('preview','開発用確認中')]:
+            with self.subTest(state=state):
+                self.page.evaluate('''state=>{
+                  const r=__residents.get('sloth');r.settings.mode=state==='jump'?'auto':'eat';
+                  r.model.setMode();if(state==='jump')r.model.enter('jump');
+                }''',state);self.step(.01)
+                self.assertTrue(self.page.locator('#items button').first.is_disabled())
+                self.assertIn(reason,self.page.locator('.item-reason').first.inner_text())
+                before=self.record();self.page.locator('#items button').first.evaluate('e=>e.click()');self.settle()
+                self.assertEqual(self.record(),before)
+                self.page.select_option('#shop-target','bear')
+                self.assertFalse(self.page.locator('#items button').first.is_disabled())
+                self.page.select_option('#shop-target','sloth')
+        self.page.evaluate("const r=__residents.get('sloth');r.settings.mode='auto';r.model.setMode()")
+        self.step(.01);self.assertFalse(self.page.locator('#items button').first.is_disabled())
+        before=self.record()['coins'];self.page.locator('#items button').first.click();self.settle()
+        self.assertEqual(self.record()['coins'],before-50)

@@ -45,7 +45,10 @@ class CareBrowserTest(unittest.TestCase):
         self.page.evaluate('__wall+=10000');self.step(.01)
         self.page.locator('#stroke').evaluate('e=>e.click()');self.step(4)
         self.assertEqual(self.points(),'10 / 40 Pt')
-        self.assertTrue(self.page.locator('#food').is_disabled())
+        self.assertFalse(self.page.locator('#food').is_disabled())
+        self.shop();self.assertTrue(self.buy().is_disabled())
+        self.assertIn('開発用確認中',self.page.locator('.item-reason').first.inner_text())
+        self.page.locator('#shop-cancel').click()
         self.assertEqual(self.page.locator('#coins').inner_text(),'120枚')
 
     def test_purchase_cancel_double_lock_and_return(self):
@@ -144,7 +147,9 @@ class CareBrowserTest(unittest.TestCase):
                 break
         self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'jump')
         self.page.locator('#food').evaluate('e=>e.click()')
-        self.assertFalse(self.page.locator('#shop').evaluate('e=>e.open'))
+        self.assertTrue(self.page.locator('#shop').evaluate('e=>e.open'))
+        self.assertTrue(self.buy().is_disabled())
+        self.assertIn('ジャンプ',self.page.locator('.item-reason').first.inner_text())
 
     def test_level_progress_and_max_from_cumulative_care(self):
         self.page.evaluate('window.__wall=Date.now(); Date.now=()=>__wall')
@@ -288,7 +293,7 @@ class CareBrowserTest(unittest.TestCase):
         # Instrument the real module only in this isolated browser context.
         source = (pet.ROOT / 'pet/pet.js').read_text()
         self.page.route('**/pet/pet.js?*', lambda route: route.fulfill(
-            content_type='text/javascript', body=source + '\nwindow.__careIdle=()=>!saving&&!refreshing;window.__petTest={model,settings,layout,setCare:next=>{care={...care,...next};record.pets[selectedId]={...record.pets[selectedId],...next};record.coins=care.coins}};'))
+            content_type='text/javascript', body=source + '\nwindow.__careIdle=()=>!saving&&!refreshing;window.__petTest={get model(){return model},get settings(){return settings},layout,setCare:next=>{care={...care,...next};record.pets[selectedId]={...record.pets[selectedId],...next};record.coins=care.coins}};'))
         self.page.reload()
         self.page.wait_for_function('window.__petTest && !document.querySelector("#stroke").disabled', polling=50)
         self.step(.01)

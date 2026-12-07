@@ -87,11 +87,12 @@ export async function transact(action = 'load', id, now = Date.now(), observedAt
           else if (action === 'adopt' || action === 'adopt-free') {
             if (!PET_IDS.includes(id) || !CHARACTERS[id]) error = 'このペットは準備中です。';
             else if (action === 'adopt-free' && Object.keys(record.pets).length) error = '初回のお迎えは別のタブで完了しました。';
+            else if (action === 'adopt' && !Object.keys(record.pets).length) error = '所有状態が変わったため、追加購入を中止しました。最初のペットを無料で選び直してください。';
             else if (Object.hasOwn(record.pets, id)) error = 'すでにお迎えしています。';
-            else if (Object.keys(record.pets).length > 0 && record.coins < PET_PRICE) error = '試用コインが足りません。';
+            else if (action === 'adopt' && record.coins < PET_PRICE) error = '試用コインが足りません。';
             else {
               const { coins, ...pet } = initialCare(time);
-              if (Object.keys(record.pets).length > 0) record.coins -= PET_PRICE;
+              if (action === 'adopt') record.coins -= PET_PRICE;
               record.pets[id] = { ...pet, petId: id };
               record.selectedPetId = id;
             }

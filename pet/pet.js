@@ -265,6 +265,10 @@ function acceptRecord(next) {
   record = next;
   for (const id of residents.keys()) if (!next.pets[id]) {
     const entity = residents.get(id);
+    if (id === selectedId) clearPointer();
+    if (entity.input.gesture) entity.input.gesture.cancelled = true;
+    entity.input.down = null; entity.model.clearDeferredStroke();
+    entity.activeProp = null; entity.images = null;
     for (const node of [entity.pet, entity.shadow, entity.heart, entity.prop]) node.remove();
     entity.choice.remove(); residents.delete(id);
   }
@@ -280,7 +284,8 @@ function acceptRecord(next) {
     }
     const image = nodes.pet.querySelector('img'), content = nodes['item-prop'].firstElementChild;
     if (!first) { image.id = `sprite-${id}`; content.id = `prop-content-${id}`; }
-    const c = first ? settings : { ...DEFAULTS, ...character.settings }, m = first ? model : new PetModel(c);
+    // DOM reuse never carries another resident's model or tuning into a new pet.
+    const c = { ...DEFAULTS, ...character.settings }, m = new PetModel(c);
     const index = residents.size;
     m.x = Object.keys(next.pets).length === 1 ? .5 : [.25, .75, .5][index];
     m.depth = [0, .65, .3][index];
@@ -310,6 +315,12 @@ function acceptRecord(next) {
   selectedId = next.selectedPetId;
   const entity = residents.get(selectedId);
   if (!entity) {
+    clearPointer();
+    settings = { ...DEFAULTS }; model = new PetModel(settings);
+    images = null; activeProp = null; pendingCare = false; purchaseBusy = false;
+    pet = $('pet') ?? template.pet; sprite = pet.querySelector('img');
+    shadow = $('shadow') ?? template.shadow; heart = $('heart') ?? template.heart;
+    prop = $('item-prop') ?? template['item-prop'];
     care = { ...initialCare(Date.now()), points: 0, fullness: 0, mood: 0, coins: next.coins };
     ready = true; $('loading').hidden = true;
     for (const node of ['pet','shadow','heart','item-prop']) if ($(node)) $(node).hidden = true;
@@ -459,6 +470,16 @@ function updateCare(id, property, value) {
   const element = $(id);
   if (element[property] !== value) element[property] = value;
 }
+function shopBlocked() {
+  return !residents.size || !ready || !careReady || saving || refreshing || purchaseBusy || !pageActive || document.hidden;
+}
+function shopTargetReason(id) {
+  const target = residents.get(id);
+  if (!target) return 'お世話するペットを選び直してください。';
+  if (target.settings.mode !== 'auto') return '開発用確認中です。自動行動に戻してね。';
+  if (target.model.state === 'jump') return 'ジャンプが終わるまで待ってね。';
+  return '';
+}
 function renderCare() {
   updateCare('pet-name', 'textContent', CHARACTERS[selectedId]?.name ?? 'お迎えするペットを選んでね');
   $('care-status').setAttribute('aria-label', `${CHARACTERS[selectedId]?.name ?? 'お迎えするペットを選んでね'}の育成状態`);
@@ -483,20 +504,19 @@ function renderCare() {
   updateCare('coins', 'textContent', `${care.coins}枚`);
   updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
     care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
-  const blocked = !residents.size || !ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump';
+  const blocked = shopBlocked();
   for (const id of ['food', 'toy']) updateCare(id, 'disabled', blocked);
   if ($('shop').open) {
     updateCare('shop-coins', 'textContent', `${care.coins}枚`);
     for (const button of $('items').querySelectorAll('button')) {
       const targetCare = { ...record.pets[shopTargetId], coins: record.coins };
       const result = purchase(targetCare, button.dataset.item, Date.now());
-      const target = residents.get(shopTargetId);
-      const preview = target?.settings.mode !== 'auto';
-      const disabled = blocked || preview || !!result.error;
+      const reason = shopTargetReason(shopTargetId);
+      const disabled = blocked || !!reason || !!result.error;
       const label = '購入する';
       const item = ITEMS.find(item => item.id === button.dataset.item);
       button.setAttribute('aria-label', `${CHARACTERS[shopTargetId]?.name}に${item.name}を購入する`);
-      button.parentElement.querySelector('.item-reason').textContent = preview ? '開発用確認中です。自動行動に戻してね。' : result.error ?? '';
+      button.parentElement.querySelector('.item-reason').textContent = reason || result.error || (blocked ? '操作が終わるまで待ってね。' : '');
       if (button.disabled !== disabled) button.disabled = disabled;
       if (button.textContent !== label) button.textContent = label;
     }
@@ -586,6 +606,7 @@ function bindPet(entity) {
   }
   pet.addEventListener('click', e => { if (e.detail === 0) void activate(); });
   pet.addEventListener('pointerdown', async e => {
+    if (residents.get(entity.id) !== entity) return;
     if (!ready || !pageActive || document.hidden || !e.isPrimary || activePointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (selectionLocked()) return;
     const activeLifecycle = lifecycle;
@@ -606,6 +627,7 @@ function bindPet(entity) {
     void stroke();
   });
   pet.addEventListener('pointermove', e => {
+    if (residents.get(entity.id) !== entity) return;
     if (entity.id !== selectedId) { if (e.pointerType === 'mouse' && !selectionLocked()) void activate(true); return; }
     if (!ready || !pageActive || document.hidden) return;
     if (activePointer !== null && e.pointerId !== activePointer) return;
@@ -623,6 +645,7 @@ function bindPet(entity) {
     previousPointer = { x: e.clientX, y: e.clientY };
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, e => {
+    if (residents.get(entity.id) !== entity) return;
     const gesture = entity.input.gesture;
     if (gesture?.id === e.pointerId) {
       if (event === 'pointerup') gesture.released = true;
@@ -687,7 +710,7 @@ function closeShop() {
   if ($('shop').open) $('shop').close();
 }
 function openShop(kind) {
-  if (!ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
+  if (shopBlocked()) return;
   clearPointer(); model.clearDeferredStroke();
   shopTargetId = selectedId;
   shopKind = kind;
@@ -722,11 +745,11 @@ $('shop-cancel').addEventListener('click', closeShop);
 $('shop').addEventListener('close', () => { if (!$('shop').open) shopTargetId = null; });
 $('shop').addEventListener('cancel', event => { if (saving) event.preventDefault(); else closeShop(); });
 async function buyItem(id) {
-  if (!$('shop').open || saving || refreshing || !careReady || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
+  if (!$('shop').open || shopBlocked()) return;
   const target = shopTargetId;
   if (target === null) return;
-  if (residents.has(target) && residents.get(target).settings.mode !== 'auto') return;
-  clearPointer(); model.clearDeferredStroke();
+  if (residents.has(target) && shopTargetReason(target)) { renderCare(); return; }
+  clearPointer(); residents.get(target)?.model.clearDeferredStroke();
   const result = await commitCare('buy', id, target);
   if (!result) return;
   if (result.invalidTarget) {
@@ -743,7 +766,7 @@ async function buyItem(id) {
   render(); renderCare();
 }
 $('care-reset').addEventListener('click', async () => {
-  if (saving || refreshing || purchaseBusy || !confirm('育成状態と試用コインを初期状態（120枚）に戻しますか？ このブラウザのペット試用データだけを初期化します。動きの調整はそのままです。')) return;
+  if (saving || refreshing || purchaseBusy || !confirm('ペットの所有・育成・動きの調整を初期化し、未所有・試用コイン120枚に戻しますか？ このブラウザのペット試用データだけを初期化します。')) return;
   const result = await commitCare('reset');
   if (!result) return;
   closeShop(); clearProp(); clearPointer(); model.clearDeferredStroke();
