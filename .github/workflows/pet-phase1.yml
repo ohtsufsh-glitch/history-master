@@ -13,6 +13,8 @@ on:
       - 'tests/pet_safari_purchase_test.py'
       - 'scripts/check_pet_image_delivery.py'
       - 'tests/pet_care_model_test.mjs'
+      - 'tests/pet_personality_model_test.mjs'
+      - 'tests/pet_personality_test.py'
       - 'tests/app_version_test.py'
       - 'scripts/check_app_version.py'
       - 'scripts/capture_pet_stage2.py'
@@ -45,7 +47,9 @@ jobs:
           python -m unittest discover -s tests -p 'pet_phase4b_test.py' -v
           python -m unittest discover -s tests -p 'pet_images_test.py' -v
           python -m unittest discover -s tests -p 'pet_safari_purchase_test.py' -v
+          python -m unittest discover -s tests -p 'pet_personality_test.py' -v
           node tests/pet_care_model_test.mjs
+          node tests/pet_personality_model_test.mjs
           python -m unittest discover -s tests -p 'app_version_test.py' -v
           node --input-type=module --check < pet/pet.js
           node --input-type=module --check < pet/config.js
@@ -90,6 +94,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'pet_images_test.py' -v
           python -m unittest discover -s tests -p 'pet_safari_purchase_test.py' -v
+          python -m unittest discover -s tests -p 'pet_personality_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase4b_test.py' -v
           python -m unittest discover -s tests -p 'pet_care_test.py' -v
           python -m unittest discover -s tests -p 'pet_storage_test.py' -v

@@ -229,7 +229,7 @@ class PetBrowserTest(unittest.TestCase):
         self.step(1.25)
         after = self.assert_room_geometry(grounded=True)
         self.assertNotAlmostEqual(before['sprite']['height'], after['sprite']['height'], delta=.05)
-        self.step(13.74)
+        self.step(6.24)
         self.assertEqual(self.state(), 'sleep')
         self.step(.01)
         self.assertEqual(self.state(), 'idle')
@@ -262,7 +262,7 @@ class PetBrowserTest(unittest.TestCase):
         self.assertEqual(self.frame(), 'walk_back_1')
         self.step(.17)
         self.assertEqual(self.frame(), 'walk_back_2')
-        self.step(3.41)
+        self.step(2.81)
         self.assertTrue(self.frame().startswith('walk_') and not self.frame().startswith('walk_back_'))
         far = self.assert_room_geometry()
         self.assertAlmostEqual(far['sprite']['width'] / front['sprite']['width'], .75, delta=.004)
@@ -351,7 +351,7 @@ class PetBrowserTest(unittest.TestCase):
           });
           return [[.05,.2,.5,.9].map(random=>nextAction(random)),nextAction(.9,true), ...jumpStates];
         }""")
-        self.assertEqual(result, [['sleep', 'sit', 'walk', 'depth'], 'sit', 'jump', 'idle'])
+        self.assertEqual(result, [['sit', 'walk', 'walk', 'depth'], 'sit', 'jump', 'idle'])
 
     def test_stage2_controls_copy_restore_and_constrained_layout(self):
         self.page.locator('#panel').evaluate('e => e.open = true')
@@ -397,7 +397,7 @@ class PetBrowserTest(unittest.TestCase):
           const moduleURL=document.querySelector('script[type="module"]').src;
           const {PetModel}=await import(moduleURL);
           const {character,feetRatio,...DEFAULTS}=JSON.parse(document.querySelector('#json').value);
-          let c={...DEFAULTS,mode:'walk'}, m=new PetModel(c,()=>.5);
+          let c={...DEFAULTS,speed:.12,fps:6,mode:'walk'}, m=new PetModel(c,()=>.5);
           m.setMode();let frames=[];
           for(let i=0;i<5;i++){frames.push(m.frame());m.update(1/6,1000,250)}
           const delta=m.x-.5;
@@ -587,7 +587,7 @@ class PetBrowserTest(unittest.TestCase):
         self.page.evaluate("navigator.clipboard.writeText=async text=>window.__copied=text")
         self.page.locator('#copy').click(force=True);self.page.wait_for_function('window.__copied',polling=50)
         self.assertEqual(json.loads(self.page.evaluate('__copied'))['speed'],.25)
-        self.page.locator('#reset').click(force=True);self.assertEqual(json.loads(self.page.locator('#json').input_value())['speed'],.12)
+        self.page.locator('#reset').click(force=True);self.assertEqual(json.loads(self.page.locator('#json').input_value())['speed'],.144)
         self.mode('walk');self.step(.1)
         self.page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))")
         self.assertEqual(self.page.evaluate('__loops()'),0)
