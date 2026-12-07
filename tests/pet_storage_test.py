@@ -108,7 +108,8 @@ class TrialStorageTest(unittest.TestCase):
     def test_two_tabs_atomic_last_coins_and_focus_refresh(self):
         r=self.record();r['coins']=50;self.put(r);self.reload()
         other=self.context.new_page();other.goto(self.url+'/pet/')
-        other.wait_for_function('!document.querySelector("#food").disabled',polling=10)
+        # Opening the shop is allowed before image readiness; the race needs both buyers ready.
+        other.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
         for page in [self.page,other]: page.locator('#food').evaluate('e=>e.click()')
         for page in [self.page,other]: page.locator('#items button').first.evaluate('e=>{e.click();e.click()}')
         self.settle()
