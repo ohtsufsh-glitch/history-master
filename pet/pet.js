@@ -1,6 +1,6 @@
-import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.73';
-import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.73';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.73';
+import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.74';
+import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.74';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.74';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
@@ -72,7 +72,7 @@ export class PetModel {
   }
   scale() { return 1 - this.depth * (1 - this.settings.farScale); }
   airProgress() {
-    return Math.max(0, Math.min(1, (this.elapsed - TIMING.jumpReady) / this.settings.jumpAir));
+    return Math.max(0, Math.min(1, (this.elapsed - this.settings.jumpReady) / this.settings.jumpAir));
   }
   airHeight() {
     if (this.state !== 'jump') return 0;
@@ -80,7 +80,8 @@ export class PetModel {
     return this.settings.jumpHeight * 4 * progress * (1 - progress);
   }
   autoAction(reduced) {
-    const choices = reduced ? AUTO_ACTIONS.filter(([action]) => action === 'sleep' || action === 'sit') : AUTO_ACTIONS;
+    const actions = AUTO_ACTIONS.map(([action, weight]) => [action, action === 'sleep' ? this.settings.sleepWeight : weight]);
+    const choices = reduced ? actions.filter(([action]) => action === 'sleep' || action === 'sit') : actions;
     let choice = this.random() * choices.reduce((total, [, weight]) => total + weight, 0);
     for (const [action, weight] of choices) {
       choice -= weight;
@@ -101,7 +102,7 @@ export class PetModel {
     const half = Math.min(.5, size * this.scale() / (2 * Math.max(1, width)));
     this.x = Math.max(half, Math.min(1 - half, this.x));
     if (this.state === 'jump') {
-      if (this.elapsed + EPSILON >= TIMING.jumpReady + c.jumpAir + TIMING.jumpLand) {
+      if (this.elapsed + EPSILON >= this.settings.jumpReady + c.jumpAir + this.settings.jumpLand) {
         const react = this.pendingJumpStroke;
         this.pendingJumpStroke = false;
         if (react) this.enter('pet');
@@ -149,7 +150,7 @@ export class PetModel {
     if (this.state === 'walk' || this.state === 'depth') {
       if (reduced && c.mode === 'auto') { this.resume(); return; }
       const depthWalk = this.state === 'depth';
-      this.walkPhase += dt * (depthWalk ? TIMING.depthFps : c.fps);
+      this.walkPhase += dt * (depthWalk ? c.depthFps : c.fps);
       this.x += this.direction * c.speed * dt;
       if (this.x >= 1 - half) { this.x = 1 - half; this.direction = -1; }
       if (this.x <= half) { this.x = half; this.direction = 1; }
@@ -181,8 +182,8 @@ export class PetModel {
     if (this.state === 'play') return this.elapsed < c.happyDuration ? 'happy' : 'idle';
     if (this.state === 'eat') return `eat_${Math.floor(this.elapsed * c.eatFps + EPSILON) % 2 + 1}`;
     if (this.state === 'jump') {
-      if (this.elapsed + EPSILON < TIMING.jumpReady) return 'jump_ready';
-      return this.elapsed + EPSILON < TIMING.jumpReady + c.jumpAir ? 'jump_air' : 'jump_land';
+      if (this.elapsed + EPSILON < this.settings.jumpReady) return 'jump_ready';
+      return this.elapsed + EPSILON < this.settings.jumpReady + c.jumpAir ? 'jump_air' : 'jump_land';
     }
     if (this.state === 'walk' || this.state === 'depth') {
       const prefix = this.state === 'depth' && this.depthDirection > 0 ? 'walk_back' : 'walk';
@@ -202,6 +203,7 @@ const template = Object.fromEntries(['pet','sprite','shadow','heart','item-prop'
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false;
+let shopKind = 'food';
 let growthUntil = 0, panelBusy = null, activeProp = null, shopTargetId = null;
 const SHOP_TARGET_GONE = 'お世話するペットの所有状態が変わったため、購入を中止しました。ペットを選び直してください。';
 let careReady = false, saving = false, refreshing = false, refreshPending = false;
@@ -263,6 +265,10 @@ function acceptRecord(next) {
   record = next;
   for (const id of residents.keys()) if (!next.pets[id]) {
     const entity = residents.get(id);
+    if (id === selectedId) clearPointer();
+    if (entity.input.gesture) entity.input.gesture.cancelled = true;
+    entity.input.down = null; entity.model.clearDeferredStroke();
+    entity.activeProp = null; entity.images = null;
     for (const node of [entity.pet, entity.shadow, entity.heart, entity.prop]) node.remove();
     entity.choice.remove(); residents.delete(id);
   }
@@ -278,12 +284,13 @@ function acceptRecord(next) {
     }
     const image = nodes.pet.querySelector('img'), content = nodes['item-prop'].firstElementChild;
     if (!first) { image.id = `sprite-${id}`; content.id = `prop-content-${id}`; }
-    const c = first ? settings : { ...DEFAULTS, ...character.settings }, m = first ? model : new PetModel(c);
+    // DOM reuse never carries another resident's model or tuning into a new pet.
+    const c = { ...DEFAULTS, ...character.settings }, m = new PetModel(c);
     const index = residents.size;
     m.x = Object.keys(next.pets).length === 1 ? .5 : [.25, .75, .5][index];
     m.depth = [0, .65, .3][index];
-    const choice = document.createElement('button'); choice.textContent = character.name;
-    choice.dataset.petId = id; choice.addEventListener('click', () => void selectPet(id));
+    const choice = document.createElement('option'); choice.textContent = character.name;
+    choice.dataset.petId = id; choice.value = id;
     $('pet-list').append(choice);
     const entity = { id, character, settings:c, model:m, pet:nodes.pet, sprite:image,
       shadow:nodes.shadow, heart:nodes.heart, prop:nodes['item-prop'], content, choice,
@@ -296,8 +303,9 @@ function acceptRecord(next) {
     if (residents.size > 1) [...residents.values()].forEach((resident, index) => {
       resident.model.x = [.25, .75, .5][index];
     });
-    ready = false;
+    ready = false; $('loading').hidden = false;
     void loadImages(entity).catch(error => {
+      if (residents.get(id) !== entity) return;
       $('loading').hidden = true; $('error').hidden = false;
       $('error').textContent = '画像を読み込めませんでした。通信環境を確認して、このページを再読み込みしてください。';
       storageFailure(error);
@@ -306,12 +314,26 @@ function acceptRecord(next) {
   if (selectedId !== next.selectedPetId) clearPointer();
   selectedId = next.selectedPetId;
   const entity = residents.get(selectedId);
+  if (!entity) {
+    clearPointer();
+    settings = { ...DEFAULTS }; model = new PetModel(settings);
+    images = null; activeProp = null; pendingCare = false; purchaseBusy = false;
+    pet = $('pet') ?? template.pet; sprite = pet.querySelector('img');
+    shadow = $('shadow') ?? template.shadow; heart = $('heart') ?? template.heart;
+    prop = $('item-prop') ?? template['item-prop'];
+    care = { ...initialCare(Date.now()), points: 0, fullness: 0, mood: 0, coins: next.coins };
+    ready = true; $('loading').hidden = true;
+    for (const node of ['pet','shadow','heart','item-prop']) if ($(node)) $(node).hidden = true;
+    if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null;
+    sync(); renderAdoptions(); renderCare(); return;
+  }
   ({ settings, model, pet, sprite, shadow, heart, prop } = entity);
   geometry = entity.geometry; images = entity.images;
   activeProp = entity.activeProp;
   care = { ...next.pets[selectedId], coins: next.coins };
-  sync(); layout();
+  sync(); layout(); renderAdoptions();
 }
+$('pet-list').addEventListener('change', () => void selectPet($('pet-list').value));
 function selectionLocked() {
   return !ready || !careReady || saving || refreshing || purchaseBusy || $('shop').open || activePointer !== null;
 }
@@ -434,7 +456,8 @@ function renderProp(entity, size, x, floor, flipped, frame) {
   const side = flipped ? -1 : 1;
   // Share the feet's floor at every depth/resize. Food scales around its bottom.
   const left = Math.max(4, Math.min(geometry.width - width - 4,
-    x + side * size * .32 - width / 2 + roll));
+    x + (food && entity.character.mouth?.[frame] ?
+      ((flipped ? 511 - entity.character.mouth[frame].x : entity.character.mouth[frame].x) / 512 - .5) * size : side * size * .32) - width / 2 + roll));
   prop.style.width = `${width}px`; prop.style.height = `${height}px`;
   prop.style.left = `${left}px`; prop.style.top = `${floor - height - bounce}px`;
   prop.style.fontSize = `${height}px`;
@@ -447,14 +470,28 @@ function updateCare(id, property, value) {
   const element = $(id);
   if (element[property] !== value) element[property] = value;
 }
+function shopBlocked() {
+  return !residents.size || !ready || !careReady || saving || refreshing || purchaseBusy || !pageActive || document.hidden;
+}
+function shopTargetReason(id) {
+  const target = residents.get(id);
+  if (!target) return 'お世話するペットを選び直してください。';
+  if (target.settings.mode !== 'auto') return '開発用確認中です。自動行動に戻してね。';
+  if (target.model.state === 'jump') return 'ジャンプが終わるまで待ってね。';
+  return '';
+}
 function renderCare() {
-  updateCare('pet-name', 'textContent', CHARACTERS[selectedId]?.name ?? 'しば犬');
-  $('care-status').setAttribute('aria-label', `${CHARACTERS[selectedId]?.name ?? 'しば犬'}の育成状態`);
+  updateCare('pet-name', 'textContent', CHARACTERS[selectedId]?.name ?? 'お迎えするペットを選んでね');
+  $('care-status').setAttribute('aria-label', `${CHARACTERS[selectedId]?.name ?? 'お迎えするペットを選んでね'}の育成状態`);
   for (const entity of residents.values()) {
-    entity.choice.disabled = selectionLocked();
+    if (entity.choice.disabled !== selectionLocked()) entity.choice.disabled = selectionLocked();
     entity.choice.setAttribute('aria-pressed', String(entity.id === selectedId));
     entity.pet.disabled = !ready || !careReady || refreshing || purchaseBusy || saving || $('shop').open;
   }
+  $('pet-list').hidden = residents.size < 2; $('pet-list').value = selectedId ?? '';
+  updateCare('pet-list', 'disabled', selectionLocked());
+  updateCare('panel-target', 'textContent', CHARACTERS[selectedId]?.name ?? '未所有（お迎え後に調整できます）');
+  for (const button of $('adoptions').querySelectorAll('button')) button.disabled = selectionLocked() || !!record?.pets[button.dataset.adopt];
   const p = progress(care.points), start = LEVELS[p.level - 1];
   updateCare('level', 'textContent', `Lv.${p.level}${p.level === 10 ? ' MAX' : ''}`);
   updateCare('points', 'textContent', p.next === undefined ? 'MAX' : `${care.points - start} / ${p.next - start} Pt`);
@@ -467,26 +504,34 @@ function renderCare() {
   updateCare('coins', 'textContent', `${care.coins}枚`);
   updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
     care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
-  const blocked = !ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump';
+  const blocked = shopBlocked();
   for (const id of ['food', 'toy']) updateCare(id, 'disabled', blocked);
   if ($('shop').open) {
     updateCare('shop-coins', 'textContent', `${care.coins}枚`);
     for (const button of $('items').querySelectorAll('button')) {
-      const result = purchase(care, button.dataset.item, Date.now());
-      const disabled = blocked || !!result.error;
-      const label = result.error || `試用コイン ${result.item.cost}枚で購入する`;
+      const targetCare = { ...record.pets[shopTargetId], coins: record.coins };
+      const result = purchase(targetCare, button.dataset.item, Date.now());
+      const reason = shopTargetReason(shopTargetId);
+      const disabled = blocked || !!reason || !!result.error;
+      const label = '購入する';
+      const item = ITEMS.find(item => item.id === button.dataset.item);
+      button.setAttribute('aria-label', `${CHARACTERS[shopTargetId]?.name}に${item.name}を購入する`);
+      button.parentElement.querySelector('.item-reason').textContent = reason || result.error || (blocked ? '操作が終わるまで待ってね。' : '');
       if (button.disabled !== disabled) button.disabled = disabled;
       if (button.textContent !== label) button.textContent = label;
     }
   }
-  updateCare('stroke', 'disabled', !ready || !careReady || refreshing || purchaseBusy);
+  updateCare('stroke', 'disabled', !residents.size || !ready || !careReady || refreshing || purchaseBusy);
   if ($('stroke').getAttribute('aria-disabled') !== String(saving)) $('stroke').setAttribute('aria-disabled', String(saving));
 
   updateCare('care-reset', 'disabled', saving || refreshing || purchaseBusy);
   updateCare('shop-cancel', 'disabled', saving);
-  const panelLocked = saving || purchaseBusy;
+  updateCare('shop-target', 'disabled', saving || refreshing);
+  updateCare('grant-coins', 'disabled', !careReady || saving || refreshing || purchaseBusy);
+  const panelLocked = saving || purchaseBusy || !residents.size;
   if (panelBusy !== panelLocked) {
     for (const control of $('panel').querySelectorAll('input,select,button')) {
+      if (control.id === 'grant-coins') continue;
       if (control.disabled !== panelLocked) control.disabled = panelLocked;
     }
     panelBusy = panelLocked;
@@ -495,7 +540,7 @@ function renderCare() {
 }
 function applyCare(next, gained, oldPoints) {
   const oldLevel = progress(oldPoints).level;
-  care = next;
+  care = residents.size ? next : { ...initialCare(Date.now()), points: 0, fullness: 0, mood: 0, coins: next.coins };
   if (gained > 0) {
     const level = progress(care.points).level;
     $('growth').textContent = `+${gained} Pt${level > oldLevel ? `　Lv.${level}になったよ！` : ''}`;
@@ -505,7 +550,7 @@ function applyCare(next, gained, oldPoints) {
 }
 function tick(now) {
   raf = null;
-  if (!ready || document.hidden || !pageActive) { last = null; return; }
+  if (!residents.size || !ready || document.hidden || !pageActive) { last = null; return; }
   const dt = last === null ? 0 : Math.min((now - last) / 1000, .25); last = now;
   const wasJump = model.state === 'jump';
   for (const entity of residents.values()) {
@@ -524,7 +569,7 @@ function tick(now) {
   if (refreshPending && !saving && !refreshing && !purchaseBusy && !$('shop').open) { refreshPending = false; void refreshCare(); }
   care = elapse(care, Date.now()); renderCare(); render(); schedule();
 }
-function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
+function schedule() { if (residents.size && ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
 function clearPointer() {
   ++pointerGeneration;
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
@@ -561,6 +606,7 @@ function bindPet(entity) {
   }
   pet.addEventListener('click', e => { if (e.detail === 0) void activate(); });
   pet.addEventListener('pointerdown', async e => {
+    if (residents.get(entity.id) !== entity) return;
     if (!ready || !pageActive || document.hidden || !e.isPrimary || activePointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (selectionLocked()) return;
     const activeLifecycle = lifecycle;
@@ -581,6 +627,7 @@ function bindPet(entity) {
     void stroke();
   });
   pet.addEventListener('pointermove', e => {
+    if (residents.get(entity.id) !== entity) return;
     if (entity.id !== selectedId) { if (e.pointerType === 'mouse' && !selectionLocked()) void activate(true); return; }
     if (!ready || !pageActive || document.hidden) return;
     if (activePointer !== null && e.pointerId !== activePointer) return;
@@ -598,6 +645,7 @@ function bindPet(entity) {
     previousPointer = { x: e.clientX, y: e.clientY };
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, e => {
+    if (residents.get(entity.id) !== entity) return;
     const gesture = entity.input.gesture;
     if (gesture?.id === e.pointerId) {
       if (event === 'pointerup') gesture.released = true;
@@ -640,16 +688,16 @@ function sync() {
   for (const key of ['mode', 'frame']) $(key).value = settings[key];
   for (const key of ['flip', 'returnViaPet1']) $(key).checked = settings[key];
   $('replay').hidden = !PREVIEW_ACTIONS.includes(settings.mode);
-  $('json').value = JSON.stringify({ character: CHARACTER.id, feetRatio: CHARACTER.feetRatio, ...settings }, null, 2);
+  $('json').value = JSON.stringify({ character: selectedId, feetRatio: CHARACTERS[selectedId]?.feetRatio ?? CHARACTER.feetRatio, ...settings }, null, 2);
 }
 for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventListener('change', () => {
   settings[key] = $(key).type === 'checkbox' ? $(key).checked : $(key).value;
   if (key === 'mode') { clearProp(); clearPointer(); model.setMode(); }
   sync(); layout();
 });
-$('reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS); clearProp(); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
+$('reset').addEventListener('click', () => { Object.assign(settings, DEFAULTS, CHARACTERS[selectedId]?.settings); clearProp(); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
 $('replay').addEventListener('click', () => {
-  if (ready && pageActive && !document.hidden) { model.preview(); render(); }
+  if (residents.size && ready && pageActive && !document.hidden) { model.preview(); render(); }
 });
 $('copy').addEventListener('click', async () => {
   sync();
@@ -662,33 +710,46 @@ function closeShop() {
   if ($('shop').open) $('shop').close();
 }
 function openShop(kind) {
-  if (!ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
+  if (shopBlocked()) return;
   clearPointer(); model.clearDeferredStroke();
   shopTargetId = selectedId;
-  $('items').replaceChildren(); $('shop-message').textContent = '';
-  $('shop-title').textContent = `${CHARACTERS[shopTargetId].name}の${kind === 'food' ? 'ごはん' : 'おもちゃ'}を購入する`;
-  for (const item of ITEMS.filter(item => item.kind === kind)) {
-    const section = document.createElement('section'), name = document.createElement('h3');
-    name.textContent = item.name;
-    const effect = document.createElement('p');
-    effect.textContent = `試用コイン ${item.cost}枚`;
-    const button = document.createElement('button'); button.dataset.item = item.id;
-    button.setAttribute('aria-label', `${item.name}を試用コイン${item.cost}枚で購入する`);
-    button.addEventListener('click', () => buyItem(item.id));
-    section.append(name, effect, button); $('items').append(section);
-  }
+  shopKind = kind;
+  $('shop-target').replaceChildren(...Object.keys(record.pets).map(id => new Option(CHARACTERS[id].name, id)));
+  $('shop-target').value = shopTargetId;
+  $('shop-target-label').hidden = residents.size < 2;
+  buildShop();
   $('shop').showModal(); renderCare();
 }
+function buildShop() {
+  $('items').replaceChildren(); $('shop-message').textContent = '';
+  $('shop-title').textContent = `${CHARACTERS[shopTargetId].name}の${shopKind === 'food' ? 'ごはん' : 'おもちゃ'}を購入する`;
+  for (const item of ITEMS.filter(item => item.kind === shopKind)) {
+    const section = document.createElement('section'), info = document.createElement('div'), name = document.createElement('h3');
+    name.textContent = item.name;
+    const price = document.createElement('p'); price.textContent = `${item.cost}枚`;
+    const reason = document.createElement('p'); reason.className = 'item-reason';
+    const button = document.createElement('button'); button.dataset.item = item.id;
+    button.textContent = '購入する';
+    button.addEventListener('click', () => buyItem(item.id));
+    info.append(name, price, reason); section.append(info, button); $('items').append(section);
+  }
+}
+$('shop-target').addEventListener('change', () => {
+  if (saving || refreshing) { $('shop-target').value = shopTargetId; return; }
+  if (!record.pets[$('shop-target').value]) { closeShop(); $('save-status').textContent = SHOP_TARGET_GONE; return; }
+  shopTargetId = $('shop-target').value; buildShop(); renderCare();
+});
 $('food').addEventListener('click', () => openShop('food'));
 $('toy').addEventListener('click', () => openShop('toy'));
 $('shop-cancel').addEventListener('click', closeShop);
 $('shop').addEventListener('close', () => { if (!$('shop').open) shopTargetId = null; });
 $('shop').addEventListener('cancel', event => { if (saving) event.preventDefault(); else closeShop(); });
 async function buyItem(id) {
-  if (!$('shop').open || saving || refreshing || !careReady || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
+  if (!$('shop').open || shopBlocked()) return;
   const target = shopTargetId;
   if (target === null) return;
-  clearPointer(); model.clearDeferredStroke();
+  if (residents.has(target) && shopTargetReason(target)) { renderCare(); return; }
+  clearPointer(); residents.get(target)?.model.clearDeferredStroke();
   const result = await commitCare('buy', id, target);
   if (!result) return;
   if (result.invalidTarget) {
@@ -705,7 +766,7 @@ async function buyItem(id) {
   render(); renderCare();
 }
 $('care-reset').addEventListener('click', async () => {
-  if (saving || refreshing || purchaseBusy || !confirm('育成状態と試用コインを初期状態（120枚）に戻しますか？ このブラウザのペット試用データだけを初期化します。動きの調整はそのままです。')) return;
+  if (saving || refreshing || purchaseBusy || !confirm('ペットの所有・育成・動きの調整を初期化し、未所有・試用コイン120枚に戻しますか？ このブラウザのペット試用データだけを初期化します。')) return;
   const result = await commitCare('reset');
   if (!result) return;
   closeShop(); clearProp(); clearPointer(); model.clearDeferredStroke();
@@ -714,12 +775,14 @@ $('care-reset').addEventListener('click', async () => {
 acceptRecord(initialRecord(Date.now()));
 renderCare();
 async function loadImages(entity) {
-  entity.images = Object.fromEntries(await Promise.all(entity.character.frames.map(async frame => {
+  const loaded = Object.fromEntries(await Promise.all(entity.character.frames.map(async frame => {
     const img = new Image(); img.src = entity.character.base + frame + '.webp' + new URL(import.meta.url).search;
     await img.decode();
     if (img.naturalWidth !== entity.character.canvas || img.naturalHeight !== entity.character.canvas) throw new Error(frame);
     return [frame, img];
   })));
+  if (residents.get(entity.id) !== entity) return;
+  entity.images = loaded;
   if (entity.id === selectedId) images = entity.images;
   ready = [...residents.values()].every(p => p.images);
   if (ready) { $('loading').hidden = true; layout(); renderCare(); schedule(); }
@@ -728,14 +791,26 @@ async function loadImages(entity) {
 // registered here and unavailable characters never reach a confirmation dialog.
 export async function adoptPet(id) {
   if (selectionLocked() || !CHARACTERS[id] || record.pets[id]) return;
-  if (!confirm(`${CHARACTERS[id].name}を試用コイン1000枚でお迎えしますか？`)) return;
-  const result = await commitCare('adopt', id);
+  const price = Object.keys(record.pets).length ? PET_PRICE : 0;
+  if (!confirm(`${CHARACTERS[id].name}を${price ? `試用コイン${PET_PRICE}枚` : '無料'}でお迎えしますか？（残高：${record.coins}枚）`)) return;
+  const result = await commitCare(price ? 'adopt' : 'adopt-free', id);
   if (result?.error) $('save-status').textContent = result.error;
 }
-for (const id of ['sloth', 'bear']) {
-  const button = document.createElement('button');
-  button.textContent = `${id === 'sloth' ? 'なまけもの' : 'くま'}（準備中）`;
-  button.disabled = !CHARACTERS[id];
-  button.addEventListener('click', () => void adoptPet(id)); $('adoptions').append(button);
+function renderAdoptions() {
+  $('adoptions').replaceChildren();
+  const free = !Object.keys(record.pets).length;
+  for (const [id, character] of Object.entries(CHARACTERS)) {
+    if (record.pets[id]) continue;
+    const button = document.createElement('button'), img = document.createElement('img'), label = document.createElement('span');
+    button.dataset.adopt = id; img.src = character.base + 'idle.webp' + new URL(import.meta.url).search;
+    img.alt = ''; img.width = img.height = 96;
+    label.textContent = `${character.name}をお迎え（${free ? '初回無料' : `${PET_PRICE}枚`}）`;
+    button.append(img, label); button.addEventListener('click', () => void adoptPet(id)); $('adoptions').append(button);
+  }
 }
+$('grant-coins').addEventListener('click', async () => {
+  if (!careReady || saving || refreshing || purchaseBusy) return;
+  const result = await commitCare('grant');
+  if (result?.error) $('save-status').textContent = result.error;
+});
 void refreshCare();

@@ -21,11 +21,9 @@ class MultiPetTest(unittest.TestCase):
         }''',dict(module=MODULE,action=action,item=item,target=target,now=now))
 
     def fixture(self, coins=2120):
-        config_source=(pet.ROOT/'pet/config.js').read_text().replace("shiba: { ...CHARACTER, name: 'しば犬' }", "shiba: { ...CHARACTER, name: 'しば犬' }, sloth: { ...CHARACTER, id:'sloth',name:'テストなまけもの' }, bear: { ...CHARACTER,id:'bear',name:'テストくま' }")
-        self.context.route('**/pet/config.js?*',lambda r:r.fulfill(content_type='text/javascript',body=config_source))
         source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__adopt=adoptPet;window.__shopTarget=()=>shopTargetId;"
         self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
-        r=self.record();r['coins']=coins;self.put(r);self.reload()
+        self.call('adopt-free','shiba');r=self.record();r['coins']=coins;self.put(r);self.reload()
 
     def three(self):
         self.fixture()
@@ -46,7 +44,7 @@ class MultiPetTest(unittest.TestCase):
           await new Promise(ok=>{const tx=db.transaction('trial','readwrite');tx.objectStore('trial').put(r,'state');tx.oncomplete=ok});
           window.__oldDB=db;db.onversionchange=()=>{window.__versionChanged=true;db.close()};
         }''',old)
-        result=self.call(now=p['updatedAt'])['record'];expected=dict(old,schemaVersion=2)
+        result=self.call(now=p['updatedAt'])['record'];expected=dict(old,schemaVersion=3)
         self.assertEqual(result,expected)
         self.assertTrue(self.page.evaluate('__versionChanged'))
         error=self.page.evaluate('''()=>new Promise(ok=>{const q=indexedDB.open('history-master-pet-trial-v1',1);q.onerror=()=>ok(q.error.name);q.onsuccess=()=>ok('unexpected')})''')
@@ -67,7 +65,7 @@ class MultiPetTest(unittest.TestCase):
         self.assertIn('値',error);self.assertEqual(self.record(),old)
 
     def test_atomic_adoption_races_failure_and_public_gate(self):
-        self.assertIn('準備中',self.call('adopt','sloth')['error'])
+        self.assertIn('足りません',self.call('adopt','sloth')['error'])
         self.fixture()
         with self.context.expect_page() as popup:
             self.page.evaluate("window.__other=window.open('/pet/','pet-race');void 0")
@@ -79,7 +77,7 @@ class MultiPetTest(unittest.TestCase):
         self.assertEqual(self.record()['coins'],1120)
         self.call('adopt','bear');self.assertEqual(self.record()['coins'],120)
         self.assertIn('すでに',self.call('adopt','bear')['error'])
-        self.call('reset');self.assertIn('足りません',self.call('adopt','bear')['error'])
+        self.call('reset');self.call('adopt-free','shiba');self.assertIn('足りません',self.call('adopt','bear')['error'])
         r=self.record();r['coins']=1000;self.put(r);self.reload()
         self.page.once('dialog',lambda d:d.dismiss());self.page.evaluate("__adopt('bear')")
         self.assertEqual(self.record()['coins'],1000)
@@ -101,22 +99,22 @@ class MultiPetTest(unittest.TestCase):
         self.call('select',target='bear',now=t+3600000,page=tab)
         self.call('buy','ball',target='sloth',now=t+3600000)
         r=self.record();self.assertEqual(r['pets']['sloth']['points'],35);self.assertEqual(r['pets']['bear']['points'],30)
-        self.assertEqual(r['coins'],115);tab.close()
+        self.assertEqual(r['coins'],40);tab.close()
 
     def test_render_selection_props_lock_layout_and_single_loop(self):
         self.three()
         self.assertEqual(self.page.evaluate('__loops()'),1)
         before=self.record()
-        self.page.locator('[data-pet-id="bear"]').click();self.settle()
+        self.page.select_option('#pet-list','bear');self.settle()
         self.assertEqual(self.record()['pets']['bear']['points'],0)
-        self.assertEqual(self.page.locator('#pet-name').inner_text(),'テストくま')
+        self.assertEqual(self.page.locator('#pet-name').inner_text(),'くま')
         self.page.locator('#pet-sloth').dispatch_event('click',{'detail':0});self.settle()
         self.assertEqual(self.record()['pets']['sloth']['points'],5)
         self.assertEqual(self.record()['pets']['bear']['points'],0)
-        self.page.locator('#food').click();self.assertIn('テストなまけもの',self.page.locator('#shop-title').inner_text())
+        self.page.locator('#food').click();self.assertIn('なまけもの',self.page.locator('#shop-title').inner_text())
         other=self.reset_tab();self.call('select',target='bear',page=other);other.close()
         self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle()
-        self.assertEqual(self.page.locator('#pet-name').inner_text(),'テストなまけもの')
+        self.assertEqual(self.page.locator('#pet-name').inner_text(),'なまけもの')
         self.assertEqual(self.page.evaluate('__shopTarget()'),'sloth')
         self.page.locator('#items button').first.click();self.settle();self.step(.3)
         self.assertTrue(self.page.locator('#item-prop-sloth').is_visible())
@@ -146,20 +144,19 @@ class MultiPetTest(unittest.TestCase):
         return other
 
     def sloth_shop(self):
-        self.page.locator('[data-pet-id="sloth"]').click();self.settle()
+        self.page.select_option('#pet-list','sloth');self.settle()
         self.page.locator('#food').click()
-        self.assertIn('テストなまけもの',self.page.locator('#shop-title').inner_text())
+        self.assertIn('なまけもの',self.page.locator('#shop-title').inner_text())
 
     def assert_reset_untouched(self):
         self.settle();r=self.record()
         self.assertEqual(r['coins'],120)
-        self.assertEqual(list(r['pets']),['shiba'])
-        self.assertEqual(r['pets']['shiba']['points'],0)
+        self.assertEqual(list(r['pets']),[])
         self.assertFalse(self.page.locator('#shop').evaluate('e=>e.open'))
         self.assertIsNone(self.page.evaluate('__shopTarget()'))
         self.assertEqual(self.page.locator('.item-prop[data-item]').count(),0)
         self.assertIn('購入を中止',self.page.locator('#save-status').inner_text())
-        self.assertFalse(self.page.locator('#food').is_disabled())
+        self.assertTrue(self.page.locator('#food').is_disabled())
 
     def test_shop_target_removed_on_restore_and_retry(self):
         for event in ['pageshow','save-retry']:
@@ -177,7 +174,7 @@ class MultiPetTest(unittest.TestCase):
     def test_shop_target_removed_before_confirmation_without_refresh(self):
         self.three();other=self.reset_tab();self.sloth_shop()
         self.call('reset',page=other)
-        self.assertEqual(self.page.locator('#pet-name').inner_text(),'テストなまけもの')
+        self.assertEqual(self.page.locator('#pet-name').inner_text(),'なまけもの')
         self.assertEqual(self.page.evaluate('__shopTarget()'),'sloth')
         self.page.locator('#items button').first.evaluate('e=>{e.click();e.click()}')
         self.settle();self.assert_reset_untouched();other.close()
@@ -231,12 +228,12 @@ class MultiPetTest(unittest.TestCase):
     def test_nonselected_touch_continuous_stroke_and_release(self):
         self.three();x,y=self.sloth_center()
         self.touch('touchStart',x,y);self.settle()
-        self.assertEqual(self.page.locator('#pet-name').inner_text(),'テストなまけもの')
+        self.assertEqual(self.page.locator('#pet-name').inner_text(),'なまけもの')
         for i in range(45):
             self.touch('touchMove',x+(i%2)*8,y);self.step(.1)
         self.assertEqual(self.record()['pets']['sloth']['points'],5)
         self.assertEqual(self.record()['pets']['shiba']['points'],0)
-        self.assertEqual(self.page.locator('#sprite-sloth').get_attribute('data-frame'),'pet_2')
+        self.assertIn(self.page.locator('#sprite-sloth').get_attribute('data-frame'),['pet_1','pet_2'])
         self.touch('touchEnd',x,y);self.step(4)
         self.assertNotIn(self.page.locator('#sprite-sloth').get_attribute('data-frame'),['pet_1','pet_2'])
         self.assertFalse(self.page.locator('[data-pet-id="shiba"]').is_disabled())

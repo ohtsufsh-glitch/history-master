@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>わくわくペット｜段階④-A 試作</title>
-<link rel="stylesheet" href="style.css?v=1.7.73">
+<title>わくわくペット｜段階④-B 試作</title>
+<link rel="stylesheet" href="style.css?v=1.7.74">
 </head>
 <body>
 <main>
-  <header><span class="badge">段階④-A・独立試作</span><h1>わくわくペット <small>（仮称）</small></h1>
-  <p>しば犬と、ひとやすみ。<strong>試用コイン・この端末に保存</strong></p></header>
+  <header><span class="badge">段階④-B・独立試作</span><h1>わくわくペット <small>（仮称）</small></h1>
+  <p>ペットと、ひとやすみ。<strong>試用コイン・この端末に保存</strong></p></header>
   <div class="care-layout">
   <section id="care-status" aria-label="しば犬の育成状態">
     <div class="care-heading"><h2><span id="pet-name">しば犬</span> <span id="level">Lv.1</span></h2>
-    <nav id="pet-list" aria-label="お世話するペット"></nav></div>
+    <select id="pet-list" aria-label="お世話するペット" hidden></select></div>
     <label>なかよし <span id="points">0 / 40 Pt</span><progress id="friendship" max="1" value="0" aria-label="次のなかよしレベルまで"></progress></label>
     <label>満腹度 <output id="fullness-value">70</output><progress id="fullness" max="100" value="70" aria-label="満腹度"></progress></label>
     <label>ごきげん度 <output id="mood-value">70</output><progress id="mood" max="100" value="70" aria-label="ごきげん度"></progress></label>
@@ -40,9 +40,11 @@
   </div>
   <div id="adoptions" aria-label="新しいペット"></div>
   <p class="memory-note">育成データと試用コインは、利用中のブラウザ・端末に保存されます。端末間の自動同期には対応していません。Safariのサイトデータ削除などで消えることがあります。学習データや正式コインにはつながりません。</p>
-  <p class="hint">しば犬をタップ、または上で指やマウスを動かしてね。キーボードでもボタンを押せます。</p>
+  <p class="hint">ペットをタップ、または上で指やマウスを動かしてね。キーボードでもボタンを押せます。</p>
   <p id="motion-note" hidden>動きを減らす設定に合わせ、自動歩行・ジャンプや呼吸の動きを控えています。調整パネルでは各動作を確認できます。</p>
   <details id="panel"><summary>開発用・動きの調整</summary>
+    <p>調整対象：<strong id="panel-target"></strong></p>
+    <button id="grant-coins" type="button">試用コイン +1000枚</button>
     <p>個別の動きは、お部屋の下の「もう一度再生」で見直せます。このページを閉じると初期値に戻ります。</p>
     <label>確認モード<select id="mode">
       <option value="auto">自動行動</option>
@@ -71,11 +73,12 @@
   <dialog id="shop" aria-labelledby="shop-title">
     <h2 id="shop-title">アイテムを選んでね</h2>
     <p>試用コイン残高：<strong id="shop-coins">120枚</strong></p>
+    <label id="shop-target-label">お世話するペット<select id="shop-target"></select></label>
     <div id="items"></div>
     <p id="shop-message" role="status"></p>
     <button id="shop-cancel">キャンセル</button>
   </dialog>
   <footer>基本育成・お世話の独立試作です。試用データはこのブラウザに保存されます。</footer>
 </main>
-<script type="module" src="pet.js?v=1.7.73"></script>
+<script type="module" src="pet.js?v=1.7.74"></script>
 </body></html>

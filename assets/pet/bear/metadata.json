@@ -1,0 +1,458 @@
+{
+  "character": "bear",
+  "status": "production_candidate_static_checked_safari_pending",
+  "canvas": [
+    512,
+    512
+  ],
+  "format": "WebP lossless RGBA",
+  "feetY": 438,
+  "feetRatio": 0.85546875,
+  "bboxDefinition": "alpha > 0; [left,top,right,bottom]; right,bottom exclusive; origin top left",
+  "direction": {
+    "default": "right-front three-quarter",
+    "walk_back": "right rear oblique (sloth more side-on)",
+    "mirrorX": true
+  },
+  "mouthCoordinateDefinition": "approximate visual mouth center, original 512x512 canvas, origin top left; mirrored x = 511-x for pixel coordinates",
+  "recommended": {
+    "walkFps": 5,
+    "walkBackFps": 5,
+    "moveSpeedRelativeToShiba": 0.85,
+    "blinkIntervalMs": [
+      3000,
+      6000
+    ],
+    "blinkDurationMs": 150,
+    "petHoldMs": 900,
+    "eatFps": 4,
+    "eatDurationMs": 3000,
+    "happyHoldMs": 650,
+    "sitDurationMs": [
+      5000,
+      10000
+    ],
+    "sleepDurationMs": [
+      10000,
+      20000
+    ],
+    "sleepWeightRelativeToShiba": 1.0,
+    "jumpReadyMs": 100,
+    "jumpAirMs": 500,
+    "jumpLandMs": 100,
+    "jumpHeightRatio": 0.15,
+    "jumpIntervalMs": [
+      15000,
+      30000
+    ]
+  },
+  "animationOrder": {
+    "walk": [
+      "walk_1",
+      "walk_2",
+      "walk_3",
+      "walk_4"
+    ],
+    "walk_back": [
+      "walk_back_1",
+      "walk_back_2",
+      "walk_back_3",
+      "walk_back_4"
+    ],
+    "blink": [
+      "idle",
+      "blink",
+      "idle"
+    ],
+    "sit_blink": [
+      "sit",
+      "sit_blink",
+      "sit"
+    ],
+    "eat": [
+      "eat_1",
+      "eat_2"
+    ],
+    "pet": [
+      "idle",
+      "pet_1",
+      "pet_2",
+      "idle"
+    ],
+    "jump": [
+      "jump_ready",
+      "jump_air",
+      "jump_land",
+      "idle"
+    ]
+  },
+  "frames": {
+    "idle.webp": {
+      "sha256": "aee06c9f401862d161be1b92be0afb954adf326b4bf285cc2c1a68fa7cd861bc",
+      "bytes": 145548,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        61,
+        62,
+        450,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "blink.webp": {
+      "sha256": "5bd36825379f4203f3d6623812f14daff3fb0115046a7069d8b0228caf8b3b4e",
+      "bytes": 143942,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        61,
+        62,
+        450,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "walk_1.webp": {
+      "sha256": "73a7cec8998c9781ba55528c9bda643529369b3df6777f442a4cf19af6e2566d",
+      "bytes": 146958,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        59,
+        63,
+        453,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "walk_2.webp": {
+      "sha256": "78a1b8f2258621847a460db9792002a1fdd1040094a80364b94d41a731bbaf6a",
+      "bytes": 142724,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        50,
+        59,
+        461,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "walk_3.webp": {
+      "sha256": "dca9c9fadcbdadc366a40feaac42e9781266c49ac1a8e7bcc8cc72f2e09720b4",
+      "bytes": 136812,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        60,
+        56,
+        452,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "walk_4.webp": {
+      "sha256": "aee06c9f401862d161be1b92be0afb954adf326b4bf285cc2c1a68fa7cd861bc",
+      "bytes": 145548,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        61,
+        62,
+        450,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "pet_1.webp": {
+      "sha256": "44e06ce5e1dd0738a5a0e7cc4b6cda62d499e4be707ec1a0b6169f5312108bc0",
+      "bytes": 150202,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        61,
+        52,
+        450,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "pet_2.webp": {
+      "sha256": "5fa7849f394a822c5b13491d8016d5fc1ff6977ebd6aac3e80be82fba3cfcc79",
+      "bytes": 143404,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        61,
+        79,
+        450,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "unchanged approved basic trial"
+    },
+    "sit.webp": {
+      "sha256": "cbe92f0152c6b5142d859f8a267837ca2ae466202ef754f23db39a1c002836a6",
+      "bytes": 135778,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        72,
+        71,
+        439,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "sit_blink.webp": {
+      "sha256": "3496c2f867fdfb74b07527052043778ecad1450c1da741634e33fb99dcfb2379",
+      "bytes": 133070,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        72,
+        71,
+        439,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "sleep.webp": {
+      "sha256": "f0b0ba53877e149471511b283ed5f0c25bcb2d575ae919cfbbc900eb5152cdc1",
+      "bytes": 120672,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        38,
+        157,
+        474,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "eat_1.webp": {
+      "sha256": "05487ee504a9a5bcbf87cf9e53791372881daeee5b0d0c712a90258acab05e5b",
+      "bytes": 139540,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        55,
+        81,
+        457,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned",
+      "mouth": {
+        "x": 383,
+        "y": 310
+      },
+      "mouthEstimate": true
+    },
+    "eat_2.webp": {
+      "sha256": "62b724e8144d29773e70e945cbd53725f5044e9615c8978b7f3c9510d574e5d6",
+      "bytes": 139414,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        55,
+        81,
+        457,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned",
+      "mouth": {
+        "x": 383,
+        "y": 310
+      },
+      "mouthEstimate": true
+    },
+    "happy.webp": {
+      "sha256": "64c959f0bf766856c1b23efd7ea3dddd5f92be39a658cffc8095f17c0bafa59a",
+      "bytes": 140040,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        60,
+        62,
+        453,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "walk_back_1.webp": {
+      "sha256": "6908a725ad911fe1b6cd1df68ee1b7f63616657e3c1f81712c5999b00bd3c3e0",
+      "bytes": 139808,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        50,
+        60,
+        462,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "walk_back_2.webp": {
+      "sha256": "52054c20ffed9924fec49ed357912d941125eb570d048a369503917707734613",
+      "bytes": 135286,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        56,
+        58,
+        456,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "walk_back_3.webp": {
+      "sha256": "0e658d5de67b96ed44adca275da7ce63cd14377b7b1ea0320dc58696c3d3d552",
+      "bytes": 133902,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        48,
+        63,
+        464,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "walk_back_4.webp": {
+      "sha256": "5781051ac4fb912088c1067b716c049ae8510205f89d41950ea27e41871f4201",
+      "bytes": 141904,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        54,
+        69,
+        457,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "jump_ready.webp": {
+      "sha256": "a83a4495c2d19c970b85d8c5c6c7d97b77be1b55dbfc7a78ddb896ad0b159f54",
+      "bytes": 136584,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        46,
+        110,
+        465,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "jump_air.webp": {
+      "sha256": "1d7adc355e9974744901c3d3a646d5502bffd21b2ae0eb19360a42479f05d3fc",
+      "bytes": 130082,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        57,
+        99,
+        455,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    },
+    "jump_land.webp": {
+      "sha256": "b02100e7300ac00b5a6964a15a1ef363f41ee63e96f62c1b045d1e25f1889d3b",
+      "bytes": 131976,
+      "width": 512,
+      "height": 512,
+      "bbox": [
+        50,
+        115,
+        462,
+        438
+      ],
+      "feetY": 438,
+      "feetRatio": 0.85546875,
+      "alpha": true,
+      "lossless": true,
+      "source": "latest 21-pose sheet, isolated and aligned"
+    }
+  }
+}

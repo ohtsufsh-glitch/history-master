@@ -5,7 +5,7 @@ from pathlib import Path
 from shutil import which
 import subprocess
 from playwright.sync_api import sync_playwright
-from capture_pet_stage2 import CLOCK, ROOT, serve, select_mode, wait_for_sprite
+from capture_pet_stage2 import CLOCK, ROOT, adopt_shiba, serve, select_mode, wait_for_sprite
 
 
 def main():
@@ -35,6 +35,7 @@ def main():
                 page = context.new_page()
                 page.add_init_script(CLOCK)
                 page.goto(url)
+                adopt_shiba(page)
                 page.wait_for_function("!document.getElementById('stroke').disabled", polling=50)
                 page.evaluate('advance(10)')
                 select_mode(page, 'still')

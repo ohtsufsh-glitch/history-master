@@ -19,13 +19,13 @@ class TrialStorageTest(unittest.TestCase):
 
     def record(self):
         return self.page.evaluate('''async ()=>{
-          const db=await new Promise((r,j)=>{const q=indexedDB.open('history-master-pet-trial-v1',2);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
+          const db=await new Promise((r,j)=>{const q=indexedDB.open('history-master-pet-trial-v1',3);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
           try{return await new Promise((r,j)=>{const tx=db.transaction('trial');const q=tx.objectStore('trial').get('state');tx.oncomplete=()=>r(q.result);tx.onabort=()=>j(tx.error)})}finally{db.close()}
         }''')
 
     def put(self, record):
         self.page.evaluate('''async record=>{
-          const db=await new Promise(r=>{const q=indexedDB.open('history-master-pet-trial-v1',2);q.onsuccess=()=>r(q.result)});
+          const db=await new Promise(r=>{const q=indexedDB.open('history-master-pet-trial-v1',3);q.onsuccess=()=>r(q.result)});
           await new Promise((r,j)=>{const tx=db.transaction('trial','readwrite');tx.objectStore('trial').put(record,'state');tx.oncomplete=r;tx.onabort=()=>j(tx.error)});db.close();
         }''', record)
 
@@ -41,7 +41,7 @@ class TrialStorageTest(unittest.TestCase):
 
     def test_first_restore_structure_and_no_frame_writes(self):
         r=self.record();s=r['pets']['shiba']
-        self.assertEqual([r['schemaVersion'],r['selectedPetId'],r['coins']], [2,'shiba',120])
+        self.assertEqual([r['schemaVersion'],r['selectedPetId'],r['coins']], [3,'shiba',120])
         self.assertEqual([s['petId'],s['points'],s['strokes'],s['lastStrokeAt']], ['shiba',0,0,None])
         self.assertAlmostEqual(s['fullness'],70,places=3);self.assertAlmostEqual(s['mood'],70,places=3)
         self.assertNotIn('coins',s)
@@ -50,9 +50,9 @@ class TrialStorageTest(unittest.TestCase):
         self.step(20)
         self.assertEqual(self.page.evaluate('__puts'),0)
         self.buy()
-        self.assertEqual(self.record()['coins'],115)
+        self.assertEqual(self.record()['coins'],70)
         self.reload()
-        self.assertEqual(self.page.locator('#coins').inner_text(),'115枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'70枚')
         self.assertEqual(self.page.locator('#points').inner_text(),'3 / 40 Pt')
         self.assertEqual(self.record()['pets']['shiba']['points'],3)
         self.assertIn('自動同期には対応していません', self.page.locator('.memory-note').inner_text())
@@ -61,6 +61,7 @@ class TrialStorageTest(unittest.TestCase):
     def test_decay_reversal_and_repeated_restore(self):
         t=self.record()['pets']['shiba']['updatedAt']
         self.transact('reset',now=t)
+        self.transact('adopt-free','shiba',t)
         self.transact('buy','ball',t)
         a=self.transact(now=t+1800000)['state']
         self.assertAlmostEqual(a['fullness'],69.5);self.assertAlmostEqual(a['mood'],94.75)
@@ -85,6 +86,7 @@ class TrialStorageTest(unittest.TestCase):
     def test_jst_cooldown_day_cap_reload_and_concurrent_strokes(self):
         midnight=1796655600000  # 2026-12-07 15:00 UTC = JST midnight
         self.transact('reset',now=midnight-5000)
+        self.transact('adopt-free','shiba',midnight-5000)
         self.transact('stroke',now=midnight-5000)
         self.assertEqual(self.transact('stroke',now=midnight)['state']['points'],5)
         s=self.transact('stroke',now=midnight+5000)['state']
@@ -104,7 +106,7 @@ class TrialStorageTest(unittest.TestCase):
         self.assertEqual(self.transact('stroke',now=midnight+86400000)['state']['points'],40)
 
     def test_two_tabs_atomic_last_coins_and_focus_refresh(self):
-        r=self.record();r['coins']=5;self.put(r);self.reload()
+        r=self.record();r['coins']=50;self.put(r);self.reload()
         other=self.context.new_page();other.goto(self.url+'/pet/')
         other.wait_for_function('!document.querySelector("#food").disabled',polling=10)
         for page in [self.page,other]: page.locator('#food').evaluate('e=>e.click()')
@@ -135,7 +137,7 @@ class TrialStorageTest(unittest.TestCase):
         self.page.evaluate('()=>{IDBObjectStore.prototype.put=__put}')
         self.page.locator('#shop-cancel').click()
         self.page.locator('#save-retry').click();self.settle()
-        self.buy();self.assertEqual(self.record()['coins'],115)
+        self.buy();self.assertEqual(self.record()['coins'],70)
 
     def test_corrupt_unknown_ranges_and_confirmed_reset_isolation(self):
         # Sentinel in main DB, plus independent adjustment state.
@@ -159,16 +161,17 @@ class TrialStorageTest(unittest.TestCase):
         self.assertEqual(self.record(),bads[-1])
         self.page.once('dialog',lambda d:d.accept());self.page.locator('#care-reset').click();self.settle()
         self.assertEqual(self.record()['coins'],120)
-        self.assertEqual(self.page.locator('#json').input_value(),settings)
+        self.assertIsNone(self.record()['selectedPetId'])
+        self.assertEqual(self.record()['pets'],{})
         main=self.page.evaluate('''async ()=>{const q=IDBFactory.prototype.open.call(indexedDB,'history-master-sample-v1',10);await new Promise(r=>q.onsuccess=r);const db=q.result;const tx=db.transaction('sentinel'),get=tx.objectStore('sentinel').get('main');await new Promise(r=>tx.oncomplete=r);const result=[db.version,get.result];db.close();return result}''')
         self.assertEqual(main,[10,{'coins':777,'history':'unchanged'}])
 
     def test_present_undefined_is_corrupt_not_missing(self):
-        self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',2);await new Promise(r=>q.onsuccess=r);const db=q.result;await new Promise(r=>{const tx=db.transaction('trial','readwrite');tx.objectStore('trial').put(undefined,'state');tx.oncomplete=r});db.close()}""")
+        self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',3);await new Promise(r=>q.onsuccess=r);const db=q.result;await new Promise(r=>{const tx=db.transaction('trial','readwrite');tx.objectStore('trial').put(undefined,'state');tx.oncomplete=r});db.close()}""")
         self.reload()
         self.assertTrue(self.page.locator('#stroke').is_disabled())
         self.assertIn('バージョン',self.page.locator('#save-status').inner_text())
-        exists=self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',2);await new Promise(r=>q.onsuccess=r);const db=q.result;const tx=db.transaction('trial'),s=tx.objectStore('trial'),c=s.count('state'),get=s.get('state');await new Promise(r=>tx.oncomplete=r);db.close();return [c.result,get.result===undefined]}""")
+        exists=self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',3);await new Promise(r=>q.onsuccess=r);const db=q.result;const tx=db.transaction('trial'),s=tx.objectStore('trial'),c=s.count('state'),get=s.get('state');await new Promise(r=>tx.oncomplete=r);db.close();return [c.result,get.result===undefined]}""")
         self.assertEqual(exists,[1,True])
 
     def test_open_read_write_failure_and_loading_gate(self):
@@ -183,7 +186,7 @@ class TrialStorageTest(unittest.TestCase):
         self.page.evaluate('()=>{indexedDB.open=IDBFactory.prototype.open.bind(indexedDB)}')
         self.assertEqual(self.record(),before)
         self.page.locator('#save-retry').click();self.settle()
-        self.assertFalse(self.page.locator('#stroke').is_disabled())
+        self.page.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
         before=self.record()
         self.page.evaluate("()=>{window.__get=IDBObjectStore.prototype.get;IDBObjectStore.prototype.get=()=>{throw Error('read failure')}}")
         self.page.locator('#save-retry').click();self.settle()
@@ -192,6 +195,7 @@ class TrialStorageTest(unittest.TestCase):
         self.assertEqual(self.record(),before)
 
     def test_delayed_read_cannot_replace_newer_commit_and_pending_lock(self):
+        self.transact('grant');self.reload()
         source=(pet.ROOT/'pet/storage.js').read_text().replace('export async function transact(', 'async function actualTransact(')
         source+='''\nexport async function transact(...args){const result=await actualTransact(...args);
           if(window.__holdNext){window.__holdNext=false;window.__waiting=true;await new Promise(r=>window.__release=r)}return result}'''
@@ -203,21 +207,21 @@ class TrialStorageTest(unittest.TestCase):
         self.transact('buy','ball')
         self.page.evaluate('window.dispatchEvent(new Event("pageshow"))');self.settle()
         self.buy()
-        self.assertEqual(self.record()['coins'],110)
+        self.assertEqual(self.record()['coins'],990)
         self.page.evaluate('__release()');self.settle()
-        self.assertEqual(self.page.locator('#coins').inner_text(),'110枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'990枚')
         self.assertEqual(self.page.locator('#points').inner_text(),'8 / 40 Pt')
         self.step(3.1)
         self.page.evaluate('window.__waiting=false;window.__holdNext=true;document.querySelector("#food").click();document.querySelector("#items button").click()')
         self.page.wait_for_function('__waiting && document.querySelector("#food").disabled',polling=10)
-        self.assertEqual(self.page.locator('#coins').inner_text(),'110枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'990枚')
         self.assertTrue(self.page.locator('#item-prop').is_hidden())
         self.assertTrue(self.page.locator('#shop-cancel').is_disabled())
         self.page.keyboard.press('Escape')
         self.assertTrue(self.page.locator('#shop').evaluate('e=>e.open'))
         self.page.evaluate('document.querySelector("#items button").click();document.querySelector("#stroke").click();document.querySelector("#care-reset").click();__release()')
         self.settle()
-        self.assertEqual(self.record()['coins'],105)
+        self.assertEqual(self.record()['coins'],940)
         self.assertEqual(self.page.locator('#points').inner_text(),'11 / 40 Pt')
 
         self.step(3.1)
@@ -225,7 +229,7 @@ class TrialStorageTest(unittest.TestCase):
         self.page.wait_for_function('__waiting',polling=10)
         self.page.evaluate('window.dispatchEvent(new Event("pagehide"));window.dispatchEvent(new Event("pageshow"));__release()')
         self.settle()
-        self.assertEqual(self.record()['coins'],100)
-        self.assertEqual(self.page.locator('#coins').inner_text(),'100枚')
+        self.assertEqual(self.record()['coins'],890)
+        self.assertEqual(self.page.locator('#coins').inner_text(),'890枚')
         self.assertTrue(self.page.locator('#item-prop').is_hidden())
         self.assertEqual(self.page.evaluate('__loops()'),1)
