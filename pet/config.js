@@ -49,3 +49,6 @@ export const CONTROLS = Object.freeze([
   ['jumpMin', '自動ジャンプ間隔・最小（秒）', 5, 60, 1],
   ['jumpMax', '自動ジャンプ間隔・最大（秒）', 5, 90, 1]
 ]);
+
+// Only approved artwork is publicly available. Test routes may inject fixtures.
+export const CHARACTERS = Object.freeze({ shiba: { ...CHARACTER, name: 'しば犬' } });

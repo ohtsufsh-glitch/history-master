@@ -190,8 +190,8 @@ class DeliveryVersionTest(unittest.TestCase):
             self.assertTrue(values, name)
             self.assertTrue(all(value == version for value in values), (name, values, version))
             refs.extend(values)
-        # 16 existing references + pet -> storage + storage -> care.
-        self.assertEqual(len(refs), 18)
+        # 18 existing references + storage -> approved character catalog.
+        self.assertEqual(len(refs), 19)
         self.assertTrue(check.is_app_path('pet/storage.js'))
 
 

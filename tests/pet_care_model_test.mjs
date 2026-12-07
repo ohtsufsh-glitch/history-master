@@ -26,8 +26,8 @@ assert.equal(s.points,900); assert.equal(s.mood,25); assert.equal(s.strokes,1);
 s=elapse(initialCare(t), t+1800000); assert.equal(s.fullness,69.5); assert.equal(s.mood,69.75);
 assert.deepEqual(elapse(s,t),s); assert.deepEqual(elapse(s,t+1800000),s);
 s=elapse(s,t+3600000); assert.equal(s.fullness,69); assert.equal(s.mood,69.5);
-s=elapse(s,t+7200000,false); assert.equal(s.fullness,69);
-s=elapse(s,t+10800000); assert.equal(s.fullness,68);
+s=elapse(s,t+7200000,false); assert.equal(s.fullness,68);
+s=elapse(s,t+10800000); assert.equal(s.fullness,67);
 s=elapse(s,t+1e12); assert.equal(s.fullness,0); assert.equal(s.mood,0);
 for (const item of ITEMS) {
   s=initialCare(t); const result=purchase(s,item.id,t);

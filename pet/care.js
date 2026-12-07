@@ -17,13 +17,12 @@ export function progress(points) {
   const start = LEVELS[level - 1], next = LEVELS[level];
   return { level, value: next === undefined ? 1 : (points - start) / (next - start), next };
 }
-// Keep the high-water timestamp when the clock moves backwards. Inactive pets
-// advance their timestamp without decay, so selection can pause their clock.
-export function elapse(state, now, selected = true) {
+// Every owned pet decays, including pets that are not selected. Keep the clock high-water mark.
+export function elapse(state, now) {
   const updatedAt = Math.max(state.updatedAt, now), hours = (updatedAt - state.updatedAt) / 3600000;
   return { ...state, updatedAt,
-    fullness: Math.max(0, state.fullness - (selected ? hours : 0)),
-    mood: Math.max(0, state.mood - (selected ? hours * .5 : 0)) };
+    fullness: Math.max(0, state.fullness - hours),
+    mood: Math.max(0, state.mood - hours * .5) };
 }
 export function strokeCare(state, now) {
   const next = elapse(state, now), day = dayJST(next.updatedAt);

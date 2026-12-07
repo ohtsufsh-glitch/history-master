@@ -19,13 +19,13 @@ class TrialStorageTest(unittest.TestCase):
 
     def record(self):
         return self.page.evaluate('''async ()=>{
-          const db=await new Promise((r,j)=>{const q=indexedDB.open('history-master-pet-trial-v1',1);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
+          const db=await new Promise((r,j)=>{const q=indexedDB.open('history-master-pet-trial-v1',2);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
           try{return await new Promise((r,j)=>{const tx=db.transaction('trial');const q=tx.objectStore('trial').get('state');tx.oncomplete=()=>r(q.result);tx.onabort=()=>j(tx.error)})}finally{db.close()}
         }''')
 
     def put(self, record):
         self.page.evaluate('''async record=>{
-          const db=await new Promise(r=>{const q=indexedDB.open('history-master-pet-trial-v1',1);q.onsuccess=()=>r(q.result)});
+          const db=await new Promise(r=>{const q=indexedDB.open('history-master-pet-trial-v1',2);q.onsuccess=()=>r(q.result)});
           await new Promise((r,j)=>{const tx=db.transaction('trial','readwrite');tx.objectStore('trial').put(record,'state');tx.oncomplete=r;tx.onabort=()=>j(tx.error)});db.close();
         }''', record)
 
@@ -41,7 +41,7 @@ class TrialStorageTest(unittest.TestCase):
 
     def test_first_restore_structure_and_no_frame_writes(self):
         r=self.record();s=r['pets']['shiba']
-        self.assertEqual([r['schemaVersion'],r['selectedPetId'],r['coins']], [1,'shiba',120])
+        self.assertEqual([r['schemaVersion'],r['selectedPetId'],r['coins']], [2,'shiba',120])
         self.assertEqual([s['petId'],s['points'],s['strokes'],s['lastStrokeAt']], ['shiba',0,0,None])
         self.assertAlmostEqual(s['fullness'],70,places=3);self.assertAlmostEqual(s['mood'],70,places=3)
         self.assertNotIn('coins',s)
@@ -164,11 +164,11 @@ class TrialStorageTest(unittest.TestCase):
         self.assertEqual(main,[10,{'coins':777,'history':'unchanged'}])
 
     def test_present_undefined_is_corrupt_not_missing(self):
-        self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',1);await new Promise(r=>q.onsuccess=r);const db=q.result;await new Promise(r=>{const tx=db.transaction('trial','readwrite');tx.objectStore('trial').put(undefined,'state');tx.oncomplete=r});db.close()}""")
+        self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',2);await new Promise(r=>q.onsuccess=r);const db=q.result;await new Promise(r=>{const tx=db.transaction('trial','readwrite');tx.objectStore('trial').put(undefined,'state');tx.oncomplete=r});db.close()}""")
         self.reload()
         self.assertTrue(self.page.locator('#stroke').is_disabled())
         self.assertIn('バージョン',self.page.locator('#save-status').inner_text())
-        exists=self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',1);await new Promise(r=>q.onsuccess=r);const db=q.result;const tx=db.transaction('trial'),s=tx.objectStore('trial'),c=s.count('state'),get=s.get('state');await new Promise(r=>tx.oncomplete=r);db.close();return [c.result,get.result===undefined]}""")
+        exists=self.page.evaluate("""async ()=>{const q=indexedDB.open('history-master-pet-trial-v1',2);await new Promise(r=>q.onsuccess=r);const db=q.result;const tx=db.transaction('trial'),s=tx.objectStore('trial'),c=s.count('state'),get=s.get('state');await new Promise(r=>tx.oncomplete=r);db.close();return [c.result,get.result===undefined]}""")
         self.assertEqual(exists,[1,True])
 
     def test_open_read_write_failure_and_loading_gate(self):
