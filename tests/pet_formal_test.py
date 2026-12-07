@@ -5,7 +5,7 @@ import http.server
 import os
 import shutil
 import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import plush_test as base
 
 class FormalPetTest(unittest.TestCase):
@@ -205,6 +205,9 @@ class FormalPetTest(unittest.TestCase):
         self.ui.locator('#food').wait_for(state='visible')
 
     def test_formal_dialog_fits_parent_visible_viewport(self):
+        # Geometry checks avoid a random jump disabling a product mid-gesture.
+        # Paid food/toy animations are still exercised here; other UI tests use normal motion.
+        self.page.emulate_media(reduced_motion='reduce')
         self.ui_start('test',0)
         self.ui.locator('[data-adopt="sloth"]').click()
         self.page.wait_for_function("async()=>(await readAll('petTransactions')).length===2")
@@ -252,6 +255,7 @@ class FormalPetTest(unittest.TestCase):
                                 # Tap the lowest product after a real wheel gesture. Do not
                                 # use scrollIntoView, which can itself scroll iframe ancestors.
                                 product=self.ui.locator('#items button').last
+                                expect(product).to_be_enabled()
                                 rect=product.bounding_box()
                                 self.assertGreaterEqual(rect['y'],0)
                                 self.assertLessEqual(rect['y']+rect['height'],cancel_box['y']+1)
