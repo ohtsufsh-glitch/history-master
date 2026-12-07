@@ -65,19 +65,19 @@ class Phase4BTest(unittest.TestCase):
 
     def test_free_race_different_species_even_with_large_balance(self):
         self.empty();self.call('grant')
-        r=self.page.evaluate('''async ()=>{const s=await import('/pet/storage.js?v=1.7.74');return Promise.all(['sloth','bear'].map(id=>s.transact('adopt-free',id)))}''')
+        r=self.page.evaluate('''async ()=>{const s=await import('/pet/storage.js?v=1.7.75');return Promise.all(['sloth','bear'].map(id=>s.transact('adopt-free',id)))}''')
         self.assertEqual(sum(not v.get('error') for v in r),1)
         self.assertEqual(len(self.record()['pets']),1);self.assertEqual(self.record()['coins'],1120)
 
     def test_grant_concurrency_limit_and_abort(self):
         self.empty()
-        self.page.evaluate('''async ()=>{const s=await import('/pet/storage.js?v=1.7.74');await Promise.all(Array.from({length:8},()=>s.transact('grant')))}''')
+        self.page.evaluate('''async ()=>{const s=await import('/pet/storage.js?v=1.7.75');await Promise.all(Array.from({length:8},()=>s.transact('grant')))}''')
         self.assertEqual(self.record()['coins'],8120)
         r=self.record();r['coins']=2**53-1000;self.put(r)
         self.assertIn('上限',self.call('grant')['error']);self.assertEqual(self.record(),r)
         r['coins']=120;self.put(r)
         self.page.evaluate('()=>{window.__put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw Error("disk full")}}')
-        error=self.page.evaluate('''async ()=>{try{await (await import('/pet/storage.js?v=1.7.74')).transact('grant')}catch(e){return e.message}}''')
+        error=self.page.evaluate('''async ()=>{try{await (await import('/pet/storage.js?v=1.7.75')).transact('grant')}catch(e){return e.message}}''')
         self.assertIn('disk full',error);self.page.evaluate('()=>{IDBObjectStore.prototype.put=__put}');self.assertEqual(self.record(),r)
 
     def test_v2_migration_and_old_v2_rejection(self):
@@ -186,7 +186,7 @@ class Phase4BTest(unittest.TestCase):
                 }''',first)
                 self.reset_live();self.adopt_live(second)
                 result=self.page.evaluate('''async id=>{
-                  const {DEFAULTS,CHARACTERS}=await import('/pet/config.js?v=1.7.74');
+                  const {DEFAULTS,CHARACTERS}=await import('/pet/config.js?v=1.7.75');
                   const r=__residents.get(id);return {
                     fresh:r.model!==__oldEntity.model&&r.settings!==__oldEntity.settings,
                     settings:r.settings,expected:{...DEFAULTS,...CHARACTERS[id].settings},
@@ -217,22 +217,19 @@ class Phase4BTest(unittest.TestCase):
         self.expose()
         for fail in [False,True]:
             with self.subTest(fail=fail):
-                self.reset_live()
-                self.page.evaluate('''()=>{
-                  window.__decode=HTMLImageElement.prototype.decode;window.__pendingImages=[];
-                  HTMLImageElement.prototype.decode=function(){const src=this.src;return __decode.call(this).then(()=>{
-                    if(src.includes('/sloth/'))return new Promise((ok,no)=>__pendingImages.push({ok,no}));
-                  })};
-                }''')
+                self.reset_live();pending=[]
+                self.page.route('**/assets/pet/sloth/*.webp*',lambda route:pending.append(route))
                 self.page.once('dialog',lambda d:d.accept())
                 self.page.locator('[data-adopt="sloth"]').evaluate('e=>e.click()');self.settle()
-                self.page.wait_for_function('__pendingImages.length===21',polling=10)
+                self.page.wait_for_timeout(100)
+                self.assertGreater(len(pending),0)
                 self.reset_live();self.adopt_live('bear')
-                self.page.evaluate('''fail=>{
-                  HTMLImageElement.prototype.decode=__decode;
-                  for(const p of __pendingImages)if(fail)p.no(Error('stale decode'));else p.ok();
-                }''',fail)
-                self.page.wait_for_function('document.querySelector("#loading").hidden',polling=10)
+                for route in pending:
+                    if fail:route.abort()
+                    else:
+                        name=route.request.url.split('/')[-1].split('?')[0]
+                        route.fulfill(body=(pet.ROOT/'assets/pet/sloth'/name).read_bytes(),content_type='image/webp')
+                self.page.unroute('**/assets/pet/sloth/*.webp*')
                 self.step(.1)
                 self.assertEqual(list(self.record()['pets']),['bear'])
                 self.assertEqual(self.page.evaluate('[...__residents.keys()]'),['bear'])

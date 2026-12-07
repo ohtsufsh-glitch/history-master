@@ -1,0 +1,129 @@
+"""Real approved images and failure injection; runs in Chromium and Playwright WebKit."""
+import unittest
+import pet_phase1_test as pet
+import pet_phase4b_test as phase4b
+
+class PetImagesTest(unittest.TestCase):
+    setUpClass=classmethod(pet.PetBrowserTest.setUpClass.__func__)
+    tearDownClass=classmethod(pet.PetBrowserTest.tearDownClass.__func__)
+    tearDown=pet.PetBrowserTest.tearDown
+    settle=pet.PetBrowserTest.settle
+    step=pet.PetBrowserTest.step
+    record=phase4b.Phase4BTest.record
+    put=phase4b.Phase4BTest.put
+    call=phase4b.Phase4BTest.call
+    three=phase4b.Phase4BTest.three
+    expose=phase4b.Phase4BTest.expose
+    reset_live=phase4b.Phase4BTest.reset_live
+    adopt_live=phase4b.Phase4BTest.adopt_live
+
+    def setUp(self):
+        pet.PetBrowserTest.setUp(self)
+        self.expose()
+
+    def reload(self):
+        self.page.reload(wait_until='domcontentloaded')
+        self.page.wait_for_function('window.__careIdle?.()',polling=10)
+        self.wait_images();self.step(.01)
+
+    def wait_images(self):
+        self.page.wait_for_function("window.__residents && [...__residents.values()].every(e=>e.imageStatus==='ready'||e.imageStatus==='failed')",polling=10)
+
+    def test_each_species_first_adoption_and_decode_rejection(self):
+        self.expose()
+        self.page.evaluate('''()=>{window.__decodeCalls=0;HTMLImageElement.prototype.decode=function(){__decodeCalls++;return Promise.reject(new DOMException('injected decode failure','EncodingError'))}}''')
+        for id in ['shiba','sloth','bear']:
+            self.reset_live();self.adopt_live(id)
+            self.assertEqual(list(self.record()['pets']),[id]);self.assertEqual(self.record()['coins'],120)
+            self.assertTrue(self.page.evaluate('id=>!!__residents.get(id).images',id))
+            self.assertEqual(self.page.locator('.pet:not([hidden])').count(),1)
+            self.assertTrue(self.page.locator('#error').is_hidden())
+        self.assertEqual(self.page.evaluate('__decodeCalls'),0)
+
+    def test_paid_adoption_and_three_owned_startup_limit(self):
+        self.expose();self.call('grant');self.call('grant');self.reload()
+        self.page.evaluate('window.__maxImageActive=0')
+        # Observe actual new image requests on the shared queue, including after reload.
+        source=(pet.ROOT/'pet/pet.js').read_text().replace('++imageActive; void imageQueue', '++imageActive; window.__maxImageActive=Math.max(window.__maxImageActive??0,imageActive); void imageQueue')
+        source+='\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;'
+        self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source));self.reload()
+        self.adopt_live('sloth');self.adopt_live('bear')
+        self.assertEqual(self.record()['coins'],120)
+        self.assertEqual(len(self.record()['pets']),3)
+        self.reload();self.wait_images();self.step(.01)
+        self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
+        self.assertLessEqual(self.page.evaluate('__maxImageActive'),2)
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+
+    def test_partial_failure_retry_preserves_record_and_loaded_pet(self):
+        self.three();self.expose()
+        self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:r.abort())
+        self.reload();self.wait_images();self.step(.01)
+        before=self.record()
+        self.assertEqual(self.page.locator('.pet:not([hidden])').count(),2)
+        self.assertIn('blink',self.page.locator('#image-details').text_content())
+        self.assertIn('http',self.page.locator('#image-details').text_content())
+        self.assertNotIn('止めています',self.page.locator('#save-status').inner_text())
+        self.page.select_option('#pet-list','shiba');self.settle()
+        self.page.locator('#stroke').evaluate('e=>e.click()');self.settle()
+        self.assertEqual(self.record()['pets']['shiba']['points'],5)
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+        saved=self.record()
+        self.page.unroute('**/assets/pet/sloth/blink.webp*')
+        self.page.locator('#image-retry').evaluate('e=>{e.click();e.click()}')
+        self.wait_images();self.step(.01)
+        self.assertEqual(self.record(),saved)  # image retry performs zero DB writes
+        self.assertEqual(saved['coins'],before['coins'])
+        self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
+        self.assertTrue(self.page.locator('#error').is_hidden())
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+
+    def test_corrupt_wrong_dimensions_and_retry_no_extra_charge(self):
+        self.expose();self.call('grant');self.reload()
+        self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:r.fulfill(body=b'not a webp',content_type='image/webp'))
+        self.page.once('dialog',lambda d:d.accept());self.page.locator('[data-adopt="sloth"]').evaluate('e=>e.click()');self.settle();self.page.wait_for_function("__residents.get('sloth')?.imageStatus==='failed'",polling=10);self.wait_images()
+        before=self.record();self.assertEqual(before['coins'],120);self.assertIn('sloth',before['pets'])
+        self.assertIn('load error',self.page.locator('#image-details').text_content())
+        self.page.unroute('**/assets/pet/sloth/blink.webp*')
+        # A valid but wrong-size image must also fail. Tiny SVG is a test response only.
+        self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:r.fulfill(body='<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',content_type='image/svg+xml'))
+        self.page.locator('#image-retry').evaluate('e=>e.click()');self.wait_images()
+        self.assertIn('invalid dimensions 1x1',self.page.locator('#image-details').text_content())
+        self.assertEqual(self.record(),before)
+        self.page.unroute('**/assets/pet/sloth/blink.webp*')
+        self.page.locator('#image-retry').evaluate('e=>e.click()');self.wait_images();self.step(.01)
+        self.assertEqual(self.record(),before)
+        self.assertEqual(self.page.locator('.pet:not([hidden])').count(),2)
+
+    def test_load_timeout_and_finite_manual_retry(self):
+        self.three()
+        source=(pet.ROOT/'pet/pet.js').read_text().replace('IMAGE_TIMEOUT_MS = 15000','IMAGE_TIMEOUT_MS = 150').replace('IMAGE_ATTEMPT_MS = 45000','IMAGE_ATTEMPT_MS = 5000')
+        source+='\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;'
+        self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
+        pending=[];self.page.route('**/assets/pet/bear/blink.webp*',lambda r:pending.append(r))
+        self.reload();self.wait_images();self.step(.01)
+        self.assertIn('load timeout',self.page.locator('#image-details').text_content())
+        before=self.record();self.assertEqual(self.page.locator('.pet:not([hidden])').count(),2)
+        self.page.wait_for_timeout(300);self.assertEqual(len(pending),1)
+        self.page.unroute('**/assets/pet/bear/blink.webp*')
+        for r in pending:r.abort()
+        self.page.locator('#image-retry').evaluate('e=>e.click()');self.wait_images();self.step(.01)
+        self.assertEqual(self.record(),before)
+        self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
+
+    def test_reset_and_pagehide_ignore_old_loads(self):
+        self.expose();self.reset_live()
+        pending=[];self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:pending.append(r))
+        self.page.once('dialog',lambda d:d.accept());self.page.locator('[data-adopt="sloth"]').evaluate('e=>e.click()');self.settle()
+        self.page.wait_for_function("__residents.has('sloth')",polling=10)
+        self.page.wait_for_timeout(100);self.assertGreaterEqual(len(pending),1)
+        self.page.evaluate('window.dispatchEvent(new Event("pagehide"))')
+        self.reset_live()
+        self.page.unroute('**/assets/pet/sloth/blink.webp*')
+        for r in pending:r.abort()
+        self.page.evaluate('window.dispatchEvent(new Event("pageshow"))');self.settle()
+        self.adopt_live('bear');self.wait_images()
+        self.assertEqual(list(self.record()['pets']),['bear'])
+        self.assertEqual(self.record()['coins'],120)
+        self.assertTrue(self.page.locator('#error').is_hidden())
+        self.assertEqual(self.page.evaluate('__loops()'),1)

@@ -84,3 +84,5 @@ dialog::backdrop { background:#30271c66; }
 #pet-list { display:block; max-width:100%; }
 .care-heading { min-width:0; }
 #controls { grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+
+#image-details { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.8rem; }

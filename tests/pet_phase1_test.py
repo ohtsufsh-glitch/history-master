@@ -156,7 +156,7 @@ class PetBrowserTest(unittest.TestCase):
         self.page.route('**/pet/pet.js?*', lambda route: route.fulfill(content_type='text/javascript', body=source+'\nwindow.__careIdle=()=>!saving&&!refreshing;'))
         self.page.goto(self.url + '/pet/')
         self.page.wait_for_function('window.__careIdle?.()', polling=50)
-        self.page.evaluate("async ()=>{const s=await import('/pet/storage.js?v=1.7.74');await s.transact('adopt-free','shiba')}")
+        self.page.evaluate("async ()=>{const s=await import('/pet/storage.js?v=1.7.75');await s.transact('adopt-free','shiba')}")
         self.page.reload()
         self.page.wait_for_function("!document.querySelector('#stroke').disabled", polling=50)
         self.page.evaluate("__step(.01)")

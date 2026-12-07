@@ -68,7 +68,7 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.points(),'3 / 40 Pt')
         self.step(.3);self.assertEqual(self.page.locator('#sprite').get_attribute('data-frame'),'eat_2')
         self.step(3);self.assertFalse(self.page.locator('#mode').is_disabled())
-        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.74')).transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
+        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.75')).transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
         self.shop('toy');self.purchase_item()
         self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'play')
         self.assertEqual(self.page.locator('#coins').inner_text(),'990枚')
@@ -122,7 +122,7 @@ class CareBrowserTest(unittest.TestCase):
 
     def test_level_notification_insufficient_and_jump_guard(self):
         self.page.emulate_media(reduced_motion='reduce')
-        self.page.evaluate("async ()=>{const {transact}=await import('/pet/storage.js?v=1.7.74');for(let i=0;i<2;i++)await transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
+        self.page.evaluate("async ()=>{const {transact}=await import('/pet/storage.js?v=1.7.75');for(let i=0;i<2;i++)await transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
         for i in range(26):
             self.shop('toy'); self.purchase_item(); self.step(3)
             if i==7:
@@ -201,7 +201,7 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.page.evaluate('__loops()'),1)
 
     def fund(self):
-        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.74')).transact('grant')}")
+        self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.75')).transact('grant')}")
         self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
 
     def test_all_props_purchase_lifetime_and_motion(self):
