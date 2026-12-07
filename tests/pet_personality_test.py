@@ -29,7 +29,11 @@ class PersonalityTest(unittest.TestCase):
             for e in controls:
                 self.assertEqual(e['value'],c[e['key']],(id,e))
                 self.assertEqual(e['output'],c[e['key']],(id,e))
-            for key in ['walkWeight','depthWeight','sitWeight','sleepWeight','walkMin','walkMax','idleMin','idleMax','speed','depthSpeed']:
+            for key in ['sleepMin','sleepMax']:
+                self.assertEqual(self.page.locator('#'+key).get_attribute('max'),'120')
+            if id=='sloth':
+                self.assertEqual((c['sleepMin'],c['sleepMax']),(80,110))
+            for key in ['walkWeight','depthWeight','sitWeight','sleepWeight','walkMin','walkMax','idleMin','idleMax','speed','depthSpeed','sleepMin','sleepMax']:
                 self.page.locator('#'+key).evaluate('e=>{e.value=e.min;e.dispatchEvent(new Event("input"))}')
         for id in ['shiba','sloth','bear']:
             self.page.select_option('#pet-list',id);self.settle()

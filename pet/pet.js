@@ -1,6 +1,6 @@
-import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.77';
-import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.77';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.77';
+import { LEVELS, ITEMS, PET_PRICE, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.78';
+import { transact, initialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.78';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.78';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
@@ -479,7 +479,7 @@ function shopBlocked() {
 function shopTargetReason(id) {
   const target = residents.get(id);
   if (!target) return 'お世話するペットを選び直してください。';
-  if (!target.images) return target.imageError ? '画像の再読み込みを試してね。購入済みのペットはそのままです。' : '画像を読み込んでいます。少し待ってね。';
+  if (!target.images) return target.imageError ? '画像の再読み込みを試してね。購入済みのペットはそのままです。' : `${target.character.name}を呼んでいます…少し待ってね。`;
   if (target.settings.mode !== 'auto') return '開発用確認中です。自動行動に戻してね。';
   if (target.model.state === 'jump') return 'ジャンプが終わるまで待ってね。';
   return '';
@@ -843,7 +843,7 @@ function updateImageStatus() {
   const loading = entities.filter(entity => entity.imageStatus === 'loading');
   const failed = entities.filter(entity => entity.imageError);
   $('loading').hidden = !loading.length;
-  if (loading.length) $('loading').textContent = `${loading.map(e => e.character.name).join('・')}の画像を読み込んでいます…`;
+  if (loading.length) $('loading').textContent = `${loading.map(e => e.character.name).join('・')}を呼んでいます…`;
   $('error').hidden = !failed.length;
   $('error').textContent = failed.length ? `${failed.map(e => e.character.name).join('・')}の画像を読み込めませんでした。所有・育成データ・残高は保存されています。「画像を再読み込み」を試してください。` : '';
   $('image-retry').hidden = !failed.length;
