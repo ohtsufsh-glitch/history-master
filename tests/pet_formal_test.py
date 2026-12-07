@@ -242,7 +242,7 @@ class FormalPetTest(unittest.TestCase):
                                 rect=self.ui.locator('#shop').bounding_box()
                                 self.page.mouse.move(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
                                 self.page.mouse.wheel(0,600)
-                                frame.wait_for_function("document.querySelector('#shop').scrollTop>0")
+                                frame.wait_for_function("(()=>{const s=document.querySelector('#shop');return Math.abs(s.scrollHeight-s.clientHeight-s.scrollTop)<2})()")
                             cancel=self.ui.locator('#shop-cancel')
                             cancel_box=cancel.bounding_box()
                             self.assertGreaterEqual(cancel_box['height'],44)
