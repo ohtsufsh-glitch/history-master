@@ -218,13 +218,15 @@ class FormalPetTest(unittest.TestCase):
                         box=opener.bounding_box()
                         self.page.evaluate('y=>window.scrollBy(0,y-innerHeight/2)',box['y']+offset)
                         position=self.page.evaluate('scrollY')
+                        phases={'before':position}
                         opener.tap()
                         try:
                             self.page.wait_for_function("""()=>{
                               const f=document.querySelector('#pet iframe'),r=f.contentDocument.querySelector('#shop').getBoundingClientRect();
                               return r.height>0&&f.getBoundingClientRect().top+r.top>=document.querySelector('main > header').getBoundingClientRect().bottom&&f.getBoundingClientRect().top+r.bottom<=innerHeight+1;
                             }""")
-                            self.assertAlmostEqual(self.page.evaluate('scrollY'),position,delta=1)
+                            phases['open']=self.page.evaluate('scrollY')
+                            self.assertAlmostEqual(phases['open'],position,delta=1,msg=str(phases))
                             frame=self.page.frames[1]
                             self.assertEqual(frame.evaluate("document.documentElement.hasAttribute('data-formal-landscape')"),width>height)
                             self.ui.locator('#shop-target').select_option('shiba')
@@ -243,20 +245,24 @@ class FormalPetTest(unittest.TestCase):
                             self.assertGreaterEqual(cancel_box['height'],44)
                             self.assertGreaterEqual(cancel_box['y'],0)
                             self.assertLessEqual(cancel_box['y']+cancel_box['height'],height+1)
+                            phases['scrolled']=self.page.evaluate('scrollY')
                             if offset==0:
                                 cancel.tap()
                             else:
-                                # A real visible product button is tapped after dialog scrolling.
-                                first.scroll_into_view_if_needed()
-                                rect=first.bounding_box()
+                                # Tap the lowest product after a real wheel gesture. Do not
+                                # use scrollIntoView, which can itself scroll iframe ancestors.
+                                product=self.ui.locator('#items button').last
+                                rect=product.bounding_box()
                                 self.assertGreaterEqual(rect['y'],0)
-                                self.assertLessEqual(rect['y']+rect['height'],height+1)
-                                first.tap()
+                                self.assertLessEqual(rect['y']+rect['height'],cancel_box['y']+1)
+                                self.page.touchscreen.tap(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
+                                phases['purchase']=self.page.evaluate('scrollY')
                                 frame.wait_for_function("!document.querySelector('#shop').open")
                                 frame.wait_for_function("['eat','play'].includes(document.querySelector('#room').dataset.state)")
                                 frame.wait_for_function("!['eat','play'].includes(document.querySelector('#room').dataset.state)")
                             frame.wait_for_function('kind=>document.activeElement.id===kind',arg=kind)
-                            self.assertAlmostEqual(self.page.evaluate('scrollY'),position,delta=1)
+                            phases['returned']=self.page.evaluate('scrollY')
+                            self.assertAlmostEqual(phases['returned'],position,delta=1,msg=str(phases))
                         finally:
                             self.page.frames[1].evaluate("document.querySelector('#shop').close()")
 
