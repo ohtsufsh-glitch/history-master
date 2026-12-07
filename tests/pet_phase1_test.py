@@ -579,7 +579,7 @@ class PetBrowserTest(unittest.TestCase):
 
     def test_panel_copy_reset_and_lifecycle(self):
         self.assertFalse(self.page.locator('#panel').evaluate('e=>e.open'))
-        self.page.locator('summary').click(force=True)
+        self.page.locator('#panel summary').click(force=True)
         self.page.locator('#speed').evaluate("e=>{e.value=.25;e.dispatchEvent(new Event('input'))}")
         self.assertEqual(json.loads(self.page.locator('#json').input_value())['speed'],.25)
         self.page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('denied'))},configurable:true})")

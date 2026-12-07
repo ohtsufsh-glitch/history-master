@@ -86,7 +86,7 @@ class CareBrowserTest(unittest.TestCase):
         self.page.locator('#care-reset').click();self.settle();self.assertEqual(self.points(),'0 / 40 Pt')
         self.assertEqual(self.page.locator('#coins').inner_text(),'120枚')
         self.page.once('dialog',lambda d:d.accept());self.page.locator('[data-adopt="shiba"]').click();self.settle()
-        self.page.wait_for_function('!document.querySelector("#stroke").disabled')
+        self.page.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
         self.page.evaluate('window.__wall=Date.now(); Date.now=()=>__wall; __wall+=3600000; window.dispatchEvent(new Event("pageshow"));window.dispatchEvent(new Event("pageshow"))')
         self.assertEqual(self.page.locator('#fullness-value').inner_text(),'69')
         self.assertEqual(self.page.evaluate('__loops()'),1)
@@ -247,7 +247,7 @@ class CareBrowserTest(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce')
         self.settle()
         self.page.once('dialog',lambda d:d.accept());self.page.locator('[data-adopt="shiba"]').click();self.settle()
-        self.page.wait_for_function('!document.querySelector("#stroke").disabled')
+        self.page.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
         self.fund();self.fund()
         prop=self.page.locator('.item-prop')
         for _ in range(26):
