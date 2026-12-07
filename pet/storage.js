@@ -1,5 +1,5 @@
-import { CHARACTERS } from './config.js?v=1.7.78';
-import { initialCare, elapse, strokeCare, purchase, dayJST, PET_PRICE } from './care.js?v=1.7.78';
+import { CHARACTERS } from './config.js?v=1.7.79';
+import { initialCare, elapse, strokeCare, purchase, dayJST, PET_PRICE } from './care.js?v=1.7.79';
 
 // This database never opens or migrates the main application's database.
 export const DB_NAME = 'history-master-pet-trial-v1';

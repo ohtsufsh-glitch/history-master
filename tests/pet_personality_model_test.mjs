@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const previous = 'dbf045adbe993aa1fc0e14fbe9864d2b544abef3';
+const priorRelease = '0380f54125328e9c18760443b46414bec510c9f0';
 const baseline = 'eb4d9cca47ec19186137c5a01740856a8c1dc14a';
 const dataURL = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
 async function load(read) {
@@ -16,10 +17,12 @@ async function load(read) {
 const current = await load(p => readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
 const before = await load(p => execFileSync('git', ['show', baseline + ':' + p], {encoding:'utf8'}));
 const v177 = await load(p => execFileSync('git', ['show', previous + ':' + p], {encoding:'utf8'}));
+const v178 = await load(p => execFileSync('git', ['show', priorRelease + ':' + p], {encoding:'utf8'}));
+assert.deepEqual(current.CONTROLS, v178.CONTROLS, 'slider ranges unchanged');
 const keys = 'walkWeight depthWeight sitWeight sleepWeight speed fps depthFps depthSpeed walkMin walkMax idleMin idleMax sleepMin sleepMax jumpMin jumpMax'.split(' ');
 const expected = {
   shiba:[60,25,10,5,.144,7,7,.336,4,7,1,3,5,10,6,12],
-  sloth:[4,2,4,90,.012,1,1,.028,3,6,2,5,80,110,60,90],
+  sloth:[5,2,8,85,.012,1,1,.028,3,6,2,5,80,110,60,90],
   bear:[40,25,20,15,.102,5,5,.28,3,6,2,5,10,20,15,30]
 };
 function settings(lib,id) { return {...lib.DEFAULTS,...lib.CHARACTERS[id].settings}; }
@@ -34,11 +37,29 @@ for (const id of Object.keys(expected)) {
   const prior = settings(v177,id);
   const changed = id === 'sloth' ? 'speed depthSpeed walkWeight depthWeight sitWeight sleepWeight sleepMin sleepMax'.split(' ') : [];
   for (const k of Object.keys(prior).filter(k=>!changed.includes(k))) assert.deepEqual(c[k],prior[k],id+':unchanged:'+k);
+  const v178Settings = settings(v178,id);
+  for (const key of Object.keys(v178Settings)) {
+    if (id === 'sloth' && ['walkWeight','depthWeight','sitWeight','sleepWeight'].includes(key)) continue;
+    assert.deepEqual(c[key],v178Settings[key],id+':v178 unchanged:'+key);
+  }
   const m = new current.PetModel(c,()=>.5);
   m.enter('walk');m.update(.1,1000,250);assert.ok(Math.abs(m.x-.5-c.speed*.1)<1e-9);
   m.enter('depth');m.update(.1,1000,250);assert.ok(Math.abs(m.depth-c.depthSpeed*.1)<1e-9);
   m.enter('sleep');assert.equal(m.stroke(),true);assert.equal(m.state,'wake');
   m.update(.1,1000,250);assert.equal(m.state,'pet');
+}
+// Exercise the normal-motion idle-end path with exactly stratified choices.
+{
+  const c = settings(current,'sloth');
+  assert.equal(['walk','depth','sit','sleep'].reduce((sum,a)=>sum+c[a+'Weight'],0),100);
+  const m = new current.PetModel(c,()=>.5), counts={walk:0,depth:0,sit:0,sleep:0};
+  for(let i=0;i<10000;i++) {
+    m.enter('idle');m.remaining=0;m.jumpAt=Infinity;m.nextBlink=Infinity;
+    m.random=()=>(i+.5)/10000;
+    m.update(.05,1000,250);
+    counts[m.state]++;
+  }
+  assert.deepEqual(counts,{walk:500,depth:200,sit:800,sleep:8500});
 }
 // Stratified random samples check exact normalized probabilities, including sums != 100.
 for (const weights of [[40,25,20,15],[6,2.5,1,.5],[0,0,0,0],[0,0,2,3],[4,1,0,0]]) {
@@ -66,14 +87,17 @@ function simulate(lib,id) {
   }
   return {percent:Object.fromEntries(Object.entries(times).map(([k,t])=>[k,+(100*t/seconds).toFixed(3)])),jumpsPerMinute:+(jumps/(seconds/60)).toFixed(4)};
 }
-const results={baseline,previous,seed:170,hours:24,dt:.05,before:{},v177:{},after:{}};
+const results={baseline,previous,priorRelease,seed:170,hours:24,dt:.05,before:{},v177:{},v178:{},after:{}};
 for(const id of Object.keys(expected)){
-  results.before[id]=simulate(before,id);results.v177[id]=simulate(v177,id);results.after[id]=simulate(current,id);
+  results.before[id]=simulate(before,id);results.v177[id]=simulate(v177,id);results.v178[id]=simulate(v178,id);results.after[id]=simulate(current,id);
 }
 assert.ok(results.after.shiba.percent.walk>results.before.shiba.percent.walk);
 assert.ok(results.v177.sloth.percent.sleep>=50); // Preserve the v1.7.76 personality improvement check.
-assert.ok(results.after.sloth.percent.sleep>=93 && results.after.sloth.percent.sleep<=95);
-assert.ok(Math.abs(results.after.sloth.percent.sleep/results.v177.sloth.percent.sleep-1.2)<.001);
+assert.ok(results.v178.sloth.percent.sleep>=93 && results.v178.sloth.percent.sleep<=95);
+assert.ok(Math.abs(results.v178.sloth.percent.sleep/results.v177.sloth.percent.sleep-1.2)<.001);
+// Current time shares are observations, never acceptance thresholds.
+assert.deepEqual(results.after.shiba,results.v178.shiba);
+assert.deepEqual(results.after.bear,results.v178.bear);
 assert.deepEqual(results.after.shiba,results.v177.shiba);
 assert.deepEqual(results.after.bear,results.v177.bear);
 for (const action of ['walk','depth']) {
