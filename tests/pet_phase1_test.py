@@ -143,7 +143,8 @@ class PetBrowserTest(unittest.TestCase):
         self.errors = []
         self.page.on('pageerror', lambda e: self.errors.append(str(e)))
         self.page.add_init_script("""window.__dbCalls=0;
-          indexedDB.open=()=>{window.__dbCalls++;throw Error('DB forbidden')};
+          const open=indexedDB.open.bind(indexedDB);
+          indexedDB.open=(name,version)=>{window.__dbCalls++;if(name!=='history-master-pet-trial-v1')throw Error('main DB forbidden');return open(name,version)};
           Storage.prototype.setItem=()=>{throw Error('storage forbidden')};
           let callbacks=new Map(), id=0; window.__time=0;
           window.requestAnimationFrame=cb=>{callbacks.set(++id,cb);return id};
@@ -151,25 +152,34 @@ class PetBrowserTest(unittest.TestCase):
           window.__step=seconds=>{for(let t=0;t<seconds-1e-9;t+=.01){window.__time+=10;const batch=[...callbacks.values()];callbacks.clear();batch.forEach(cb=>cb(window.__time))}};
           window.__loops=()=>callbacks.size; Math.random=()=>.5;
         """)
+        source = (ROOT / 'pet/pet.js').read_text()
+        self.page.route('**/pet/pet.js?*', lambda route: route.fulfill(content_type='text/javascript', body=source+'\nwindow.__careIdle=()=>!saving&&!refreshing;'))
         self.page.goto(self.url + '/pet/')
         self.page.wait_for_function("!document.querySelector('#stroke').disabled", polling=50)
         self.page.evaluate("__step(.01)")
 
     def tearDown(self):
         self.assertEqual(self.errors, [])
-        self.assertEqual(self.page.evaluate('__dbCalls'), 0)
+        self.assertGreaterEqual(self.page.evaluate('__dbCalls'), 1)
         self.context.close()
 
+    def settle(self):
+        self.page.wait_for_function("window.__careIdle?.()", polling=10)
+
     def mode(self, mode):
+        self.settle()
         self.page.select_option('#mode', mode,force=True)
 
     def step(self, seconds):
+        self.settle()
         self.page.evaluate('seconds=>__step(seconds)', seconds)
 
     def state(self):
+        self.settle()
         return self.page.locator('#room').get_attribute('data-state')
 
     def frame(self):
+        self.settle()
         return self.page.locator('#sprite').get_attribute('data-frame')
 
     def room_geometry(self):

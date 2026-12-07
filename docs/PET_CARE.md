@@ -1,5 +1,7 @@
 # わくわくペット 段階③-A
 
+現行の保存・購入表示は [段階③-B](PET_TRIAL_STORAGE.md) を参照。以下は③-Aの実装履歴。
+
 Refs #158。基準main `97ddac626ed0bda47330e8352c1db36dfad99381`、v1.7.67 → v1.7.68。
 独立した `/pet/` のみを拡張。起動方法は [PET_PHASE1.md](PET_PHASE1.md) を参照。
 

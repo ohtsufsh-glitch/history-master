@@ -1,5 +1,6 @@
-import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.71';
-import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.71';
+import { LEVELS, ITEMS, initialCare, progress, elapse, strokeCare, purchase } from './care.js?v=1.7.72';
+import { transact, TrialDataError } from './storage.js?v=1.7.72';
+import { AUTO_ACTIONS, CHARACTER, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.72';
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
 const PLAY_DURATION = 3; // Purchased toys only; happy previews keep their configured duration.
@@ -198,6 +199,48 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false;
 let growthUntil = 0, panelBusy = null, activeProp = null;
+let careReady = false, saving = false, refreshing = false, refreshPending = false;
+let generation = 0, lifecycle = 0, pointerGeneration = 0;
+function storageFailure(error) {
+  careReady = false;
+  $('save-status').textContent = error instanceof TrialDataError ?
+    `${error.message} データはそのまま残しています。再読み込みしても直らない場合は「試用データを初期化」でやり直せます。` :
+    '育成データを読み込み・保存できませんでした。育成とコインの使用を止めています。別のタブやブラウザの保存設定を確認し、「保存を読み直す」を押してください。';
+  if ($('shop').open) $('shop-message').textContent = $('save-status').textContent;
+}
+function storageSuccess() {
+  careReady = true;
+  $('save-status').textContent = '育成データは、このブラウザ・端末に保存されます。';
+}
+async function refreshCare() {
+  if (saving) { refreshPending = true; return; }
+  const ticket = ++generation;
+  refreshing = true; renderCare();
+  try {
+    const result = await transact('load', undefined, Date.now(), care.updatedAt);
+    if (ticket !== generation) return;
+    care = result.state; storageSuccess();
+  } catch (error) { if (ticket === generation) storageFailure(error); }
+  finally {
+    if (ticket === generation) { refreshing = false; renderCare(); }
+  }
+}
+async function commitCare(action, id) {
+  saving = true; ++generation;
+  const activeLifecycle = lifecycle;
+  renderCare();
+  try {
+    const result = await transact(action, id, Date.now(), care.updatedAt);
+    storageSuccess();
+    // Reward notifications describe this transaction only, not another tab's gain.
+    applyCare(result.state, result.gained, result.oldPoints);
+    return { ...result, animate: activeLifecycle === lifecycle && pageActive && !document.hidden };
+  } catch (error) { storageFailure(error); }
+  finally {
+    saving = false; renderCare();
+    if (refreshPending) { refreshPending = false; void refreshCare(); }
+  }
+}
 const prop = $('item-prop');
 // Transparent vector silhouettes avoid emoji bounds plus rectangular CSS plates.
 const FOOD_ART = {
@@ -312,7 +355,7 @@ function renderCare() {
   updateCare('coins', 'textContent', `${care.coins}枚`);
   updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
     care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
-  const blocked = !ready || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump';
+  const blocked = !ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump';
   for (const id of ['food', 'toy']) updateCare(id, 'disabled', blocked);
   if ($('shop').open) {
     updateCare('shop-coins', 'textContent', `${care.coins}枚`);
@@ -324,18 +367,22 @@ function renderCare() {
       if (button.textContent !== label) button.textContent = label;
     }
   }
-  updateCare('stroke', 'disabled', !ready || purchaseBusy);
-  updateCare('care-reset', 'disabled', purchaseBusy);
-  if (panelBusy !== purchaseBusy) {
+  updateCare('stroke', 'disabled', !ready || !careReady || refreshing || purchaseBusy);
+  if ($('stroke').getAttribute('aria-disabled') !== String(saving)) $('stroke').setAttribute('aria-disabled', String(saving));
+  updateCare('pet', 'disabled', !ready || !careReady || refreshing || purchaseBusy);
+  updateCare('care-reset', 'disabled', saving || refreshing || purchaseBusy);
+  updateCare('shop-cancel', 'disabled', saving);
+  const panelLocked = saving || purchaseBusy;
+  if (panelBusy !== panelLocked) {
     for (const control of $('panel').querySelectorAll('input,select,button')) {
-      if (control.disabled !== purchaseBusy) control.disabled = purchaseBusy;
+      if (control.disabled !== panelLocked) control.disabled = panelLocked;
     }
-    panelBusy = purchaseBusy;
+    panelBusy = panelLocked;
   }
   if (Date.now() >= growthUntil) updateCare('growth', 'textContent', '');
 }
-function applyCare(next) {
-  const gained = next.points - care.points, oldLevel = progress(care.points).level;
+function applyCare(next, gained, oldPoints) {
+  const oldLevel = progress(oldPoints).level;
   care = next;
   if (gained > 0) {
     const level = progress(care.points).level;
@@ -350,22 +397,32 @@ function tick(now) {
   const dt = last === null ? 0 : Math.min((now - last) / 1000, .25); last = now;
   const wasJump = model.state === 'jump';
   model.update(dt, geometry.width, geometry.size, motion.matches);
-  if (wasJump && model.state === 'pet' && pendingCare && settings.mode === 'auto') applyCare(strokeCare(care, Date.now()));
+  if (wasJump && model.state === 'pet' && pendingCare && settings.mode === 'auto') {
+    // Delay the reaction until the queued award is durably committed.
+    model.resume(); void stroke();
+  }
   if (model.state !== 'jump') pendingCare = false;
   if (purchaseBusy && !['eat', 'play'].includes(model.state)) purchaseBusy = false;
   care = elapse(care, Date.now()); renderCare(); render(); schedule();
 }
 function schedule() { if (ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
 function clearPointer() {
+  ++pointerGeneration;
   if (activePointer !== null && pet.hasPointerCapture(activePointer)) pet.releasePointerCapture(activePointer);
   activePointer = null; previousPointer = null; pointerDistance = 0; pendingCare = false; model.clearStroke();
 }
-function stop() { clearProp(); if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); model.clearDeferredStroke(); }
-function stroke(moving = false) {
-  if (!ready || !pageActive || document.hidden || purchaseBusy || $('shop').open) return;
+function stop() { ++lifecycle; clearProp(); if (raf !== null) cancelAnimationFrame(raf); raf = null; last = null; clearPointer(); model.clearDeferredStroke(); }
+async function stroke(moving = false) {
+  if (!ready || !careReady || refreshing || !pageActive || document.hidden || purchaseBusy || $('shop').open) return;
+  // Keep continuous movement timestamps without queuing more database work.
+  if (saving) { if (moving && ['pet', 'afterglow'].includes(model.state)) model.moveStroke(); return; }
   if (settings.mode === 'auto') {
-    if (model.state === 'jump') pendingCare = true;
-    else applyCare(strokeCare(care, Date.now()));
+    if (model.state === 'jump') { pendingCare = true; model.stroke(); return; }
+    if (strokeCare(care, Date.now()).lastStrokeAt !== care.lastStrokeAt) {
+      const pointerTicket = pointerGeneration;
+      const result = await commitCare('stroke');
+      if (!result?.animate || (moving && pointerTicket !== pointerGeneration)) return;
+    }
   }
   if (moving) model.moveStroke(); else model.stroke();
   render();
@@ -396,9 +453,16 @@ pet.addEventListener('pointermove', e => {
 });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) pet.addEventListener(event, clearPointer);
 $('stroke').addEventListener('click', () => stroke());
-document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { clearProp(); care = elapse(care, Date.now()); renderCare(); last = null; schedule(); } });
+function resumePage() {
+  pageActive = true; ++lifecycle; clearProp();
+  care = elapse(care, Date.now()); renderCare(); last = null; schedule();
+  void refreshCare();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else resumePage(); });
 window.addEventListener('pagehide', () => { pageActive = false; stop(); });
-window.addEventListener('pageshow', () => { pageActive = true; clearProp(); care = elapse(care, Date.now()); renderCare(); last = null; schedule(); });
+window.addEventListener('pageshow', resumePage);
+window.addEventListener('focus', () => { if (!document.hidden) resumePage(); });
+$('save-retry').addEventListener('click', () => void refreshCare());
 new ResizeObserver(layout).observe(room);
 window.visualViewport?.addEventListener('resize', layout);
 motion.addEventListener('change', () => { $('motion-note').hidden = !motion.matches; layout(); });
@@ -442,7 +506,7 @@ function closeShop() {
   if ($('shop').open) $('shop').close();
 }
 function openShop(kind) {
-  if (!ready || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
+  if (!ready || !careReady || saving || refreshing || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !pageActive || document.hidden) return;
   clearPointer(); model.clearDeferredStroke();
   $('items').replaceChildren(); $('shop-message').textContent = '';
   $('shop-title').textContent = kind === 'food' ? 'ごはんを購入する' : 'おもちゃを購入する';
@@ -450,7 +514,7 @@ function openShop(kind) {
     const section = document.createElement('section'), name = document.createElement('h3');
     name.textContent = item.name;
     const effect = document.createElement('p');
-    effect.textContent = `試用コイン ${item.cost}枚 ／ 満腹度 +${item.fullness}・ごきげん度 +${item.mood}・なかよし +${item.points} Pt`;
+    effect.textContent = `試用コイン ${item.cost}枚`;
     const button = document.createElement('button'); button.dataset.item = item.id;
     button.setAttribute('aria-label', `${item.name}を試用コイン${item.cost}枚で購入する`);
     button.addEventListener('click', () => buyItem(item.id));
@@ -461,20 +525,25 @@ function openShop(kind) {
 $('food').addEventListener('click', () => openShop('food'));
 $('toy').addEventListener('click', () => openShop('toy'));
 $('shop-cancel').addEventListener('click', closeShop);
-$('shop').addEventListener('cancel', closeShop);
-function buyItem(id) {
-  if (!$('shop').open || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
-  // Synchronous recheck and busy latch protect even stale or repeated clicks.
-  const result = purchase(care, id, Date.now());
-  if (result.error) { care = result.state; $('shop-message').textContent = result.error; renderCare(); return; }
-  purchaseBusy = true; clearPointer(); model.clearDeferredStroke();
-  showProp(result.item);
-  applyCare(result.state); model.enter(result.item.kind === 'food' ? 'eat' : 'play');
-  closeShop(); render(); renderCare();
+$('shop').addEventListener('cancel', event => { if (saving) event.preventDefault(); else closeShop(); });
+async function buyItem(id) {
+  if (!$('shop').open || saving || refreshing || !careReady || purchaseBusy || settings.mode !== 'auto' || model.state === 'jump' || !ready || !pageActive || document.hidden) return;
+  clearPointer(); model.clearDeferredStroke();
+  const result = await commitCare('buy', id);
+  if (!result) return;
+  if (result.error) { $('shop-message').textContent = result.error; renderCare(); return; }
+  closeShop();
+  if (result.animate) {
+    purchaseBusy = true; showProp(result.item);
+    model.enter(result.item.kind === 'food' ? 'eat' : 'play');
+  }
+  render(); renderCare();
 }
-$('care-reset').addEventListener('click', () => {
-  if (purchaseBusy || !confirm('育成状態と試用コインを初期状態（120枚）に戻しますか？ 動きの調整はそのままです。')) return;
-  closeShop(); clearProp(); clearPointer(); model.clearDeferredStroke(); care = initialCare(Date.now());
+$('care-reset').addEventListener('click', async () => {
+  if (saving || refreshing || purchaseBusy || !confirm('育成状態と試用コインを初期状態（120枚）に戻しますか？ このブラウザのペット試用データだけを初期化します。動きの調整はそのままです。')) return;
+  const result = await commitCare('reset');
+  if (!result) return;
+  closeShop(); clearProp(); clearPointer(); model.clearDeferredStroke();
   $('growth').textContent = ''; growthUntil = 0; renderCare();
 });
 sync(); renderCare();
@@ -485,6 +554,8 @@ async function preload() {
     if (img.naturalWidth !== CHARACTER.canvas || img.naturalHeight !== CHARACTER.canvas) throw new Error(frame);
     return [frame, img];
   })));
-  ready = true; pet.hidden = shadow.hidden = false; pet.disabled = $('stroke').disabled = false; $('loading').hidden = true; layout(); schedule();
+  ready = true; pet.hidden = shadow.hidden = false; renderCare(); $('loading').hidden = true; layout(); schedule();
 }
 preload().catch(() => { $('loading').hidden = true; $('error').hidden = false; $('error').textContent = '画像を読み込めませんでした。通信環境を確認して、このページを再読み込みしてください。'; });
+
+void refreshCare();

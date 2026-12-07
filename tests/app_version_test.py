@@ -1,6 +1,7 @@
 """Issue #54: 標準ライブラリだけの更新・PR判定テスト。一時Gitリポジトリを使用。"""
 
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -176,6 +177,22 @@ class CheckVersionTest(unittest.TestCase):
         self.run_git("checkout", "--detach", head)
         updated = self.commit({"index.html": html("v1.7.5")})
         self.assertIn("OK:", check.check_versions(latest_main, updated))
+
+
+class DeliveryVersionTest(unittest.TestCase):
+    def test_all_delivery_identifiers_match_app_version(self):
+        root = Path(__file__).resolve().parents[1]
+        version = bump.find_version((root / 'index.html').read_text())["version"][1:]
+        refs = []
+        for name in ['index.html', 'runner/index.html', 'runner/game.js',
+                     'pet/index.html', 'pet/pet.js', 'pet/storage.js']:
+            values = re.findall(r'[?&]v=([0-9]+\.[0-9]+\.[0-9]+)', (root / name).read_text())
+            self.assertTrue(values, name)
+            self.assertTrue(all(value == version for value in values), (name, values, version))
+            refs.extend(values)
+        # 16 existing references + pet -> storage + storage -> care.
+        self.assertEqual(len(refs), 18)
+        self.assertTrue(check.is_app_path('pet/storage.js'))
 
 
 if __name__ == "__main__":
