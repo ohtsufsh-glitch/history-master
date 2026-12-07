@@ -531,7 +531,13 @@ function renderCare() {
   updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
     care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
   const blocked = shopBlocked();
-  for (const id of ['food', 'toy']) updateCare(id, 'disabled', blocked);
+  for (const id of ['food', 'toy']) {
+    // Keep the formal opener focused during its paid animation. WebKit may
+    // scroll the parent when refocusing a button that was natively disabled.
+    const holdFocus=formal && purchaseBusy && careReady && !saving && !refreshing;
+    updateCare(id, 'disabled', blocked && !holdFocus);
+    if(formal) $(id).setAttribute('aria-disabled',String(blocked));
+  }
   if ($('shop').open) {
     updateCare('shop-coins', 'textContent', `${care.coins}枚`);
     for (const button of $('items').querySelectorAll('button')) {
@@ -567,7 +573,7 @@ function renderCare() {
   if(formalShopFocus && !saving && !refreshing && !purchaseBusy && !$('shop').open) {
     const opener=$(formalShopFocus);
     if(!opener.disabled) {
-      if(document.activeElement===document.body || document.activeElement===opener)opener.focus({preventScroll:true});
+      if(document.activeElement===document.body)opener.focus({preventScroll:true});
       formalShopFocus=null;
     }
   }
@@ -762,7 +768,10 @@ function openShop(kind) {
   $('shop-target').value = shopTargetId;
   $('shop-target-label').hidden = residents.size < 2;
   buildShop();
-  if(formal) window.dispatchEvent(new Event('formal-layout'));
+  if(formal) {
+    $(kind).focus({preventScroll:true});
+    window.dispatchEvent(new Event('formal-layout'));
+  }
   $('shop').showModal(); renderCare();
 }
 function buildShop() {

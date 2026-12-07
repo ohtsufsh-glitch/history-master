@@ -275,6 +275,7 @@ class FormalPetTest(unittest.TestCase):
         button.click()
         self.page.wait_for_function('()=>document.querySelector("#pet iframe").contentDocument.querySelector("#shop").open===false')
         self.page.frames[1].wait_for_function("kind=>document.querySelector('#room').dataset.state===kind",arg='eat' if kind=='food' else 'play')
+        self.assertEqual(self.page.frames[1].evaluate('document.activeElement.id'),kind)
         after=self.ledger()
         transaction=next(t for t in after['transactions'] if t['id'] not in {t['id'] for t in before['transactions']})
         self.assertEqual((transaction['amount'],transaction['petId'],transaction['itemId']),(cost,target,item))
