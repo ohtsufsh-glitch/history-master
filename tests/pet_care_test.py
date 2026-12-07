@@ -14,7 +14,10 @@ class CareBrowserTest(unittest.TestCase):
 
     def shop(self, kind='food', index=0):
         self.page.locator('#'+kind).evaluate('e=>e.click()')
-        self.page.locator('#items button').nth(index).click()
+        self.item_index = index
+
+    def buy(self):
+        return self.page.locator('#items button').nth(self.item_index)
 
     def test_initial_input_cooldown_and_preview(self):
         self.assertEqual(self.points(), '0 / 40 Pt')
@@ -43,8 +46,8 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.points(),'0 / 40 Pt')
         self.assertEqual(self.page.locator('#coins').inner_text(),'120枚')
         self.shop()
-        self.assertIn('満腹度 +30',self.page.locator('#item-effect').inner_text())
-        self.page.locator('#buy').evaluate('e=>{e.click();e.click()}')
+        self.assertIn('満腹度 +30',self.page.locator('#items section p').first.inner_text())
+        self.buy().evaluate('e=>{e.click();e.click()}')
         self.assertEqual(self.page.locator('#coins').inner_text(),'115枚')
         self.assertEqual(self.points(),'3 / 40 Pt')
         self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'eat')
@@ -55,13 +58,15 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.points(),'3 / 40 Pt')
         self.step(.3);self.assertEqual(self.page.locator('#sprite').get_attribute('data-frame'),'eat_2')
         self.step(3);self.assertFalse(self.page.locator('#mode').is_disabled())
-        self.shop('toy');self.page.locator('#buy').click()
-        self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'happy')
+        self.shop('toy');self.buy().click()
+        self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'play')
         self.assertEqual(self.page.locator('#coins').inner_text(),'110枚')
-        self.step(1);self.assertFalse(self.page.locator('#toy').is_disabled())
+        self.step(1);self.assertTrue(self.page.locator('#toy').is_disabled())
+        self.assertTrue(self.page.locator('#item-prop').is_visible())
+        self.step(2);self.assertFalse(self.page.locator('#toy').is_disabled())
 
     def test_reset_lifecycle_and_reload(self):
-        self.shop();self.page.locator('#buy').click();self.step(4)
+        self.shop();self.buy().click();self.step(4)
         self.page.locator('#reset').evaluate('e=>e.click()')
         self.assertEqual(self.page.locator('#coins').inner_text(),'115枚')
         self.page.once('dialog',lambda d:d.dismiss())
@@ -104,7 +109,7 @@ class CareBrowserTest(unittest.TestCase):
     def test_level_notification_insufficient_and_jump_guard(self):
         self.page.emulate_media(reduced_motion='reduce')
         for i in range(24):
-            self.shop('toy'); self.page.locator('#buy').evaluate('e=>e.click()'); self.step(1)
+            self.shop('toy'); self.buy().evaluate('e=>e.click()'); self.step(3)
             if i==7:
                 self.assertIn('Lv.2になったよ',self.page.locator('#growth').inner_text())
                 self.assertEqual(self.page.locator('#level').inner_text(),'Lv.2')
@@ -115,8 +120,8 @@ class CareBrowserTest(unittest.TestCase):
                 self.assertEqual(self.points(),f'{total} / {needed} Pt')
                 self.assertAlmostEqual(self.page.locator('#friendship').evaluate('e=>e.value'),total/needed)
         self.assertEqual(self.page.locator('#coins').inner_text(),'0枚')
-        before=self.points(); self.shop('toy');self.page.locator('#buy').click()
-        self.assertIn('足りません',self.page.locator('#shop-message').inner_text())
+        before=self.points(); self.shop('toy');self.assertTrue(self.buy().is_disabled())
+        self.assertIn('足りません',self.buy().inner_text())
         self.assertEqual(self.points(),before)
         self.assertEqual(self.page.locator('#coins').inner_text(),'0枚')
         self.page.locator('#shop-cancel').click()
@@ -182,10 +187,10 @@ class CareBrowserTest(unittest.TestCase):
         prop = self.page.locator('#item-prop')
         self.assertTrue(prop.is_hidden())
         for kind, index, item, duration in [('food',0,'meal',3),('food',1,'snack',3),
-                                           ('food',2,'feast',3),('toy',0,'ball',.65),('toy',1,'plush',.65)]:
+                                           ('food',2,'feast',3),('toy',0,'ball',3),('toy',1,'plush',3)]:
             self.shop(kind,index)
             self.assertTrue(prop.is_hidden())
-            self.page.locator('#buy').evaluate('e=>{e.click();e.click()}')
+            self.buy().evaluate('e=>{e.click();e.click()}')
             self.assertTrue(prop.is_visible())
             self.assertEqual(prop.get_attribute('data-item'),item)
             before = prop.get_attribute('style')
@@ -202,8 +207,9 @@ class CareBrowserTest(unittest.TestCase):
         prop = self.page.locator('#item-prop')
         self.shop(); self.page.locator('#shop-cancel').click()
         self.assertTrue(prop.is_hidden())
-        for event in ['pagehide','pageshow','visibilitychange']:
-            self.shop(); self.page.locator('#buy').click()
+        for kind,event in [('food','pagehide'),('food','pageshow'),('food','visibilitychange'),
+                           ('toy','pagehide'),('toy','pageshow'),('toy','visibilitychange')]:
+            self.shop(kind); self.buy().click()
             self.assertTrue(prop.is_visible())
             if event == 'visibilitychange':
                 self.page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
@@ -217,12 +223,12 @@ class CareBrowserTest(unittest.TestCase):
         self.assertTrue(prop.is_hidden())
         self.page.emulate_media(reduced_motion='reduce')
         for _ in range(24):
-            self.shop('toy');self.page.locator('#buy').click()
+            self.shop('toy');self.buy().click()
             before=prop.get_attribute('style');self.step(.2)
             self.assertEqual(prop.get_attribute('style'),before)
-            self.step(1)
-        self.shop('toy');self.page.locator('#buy').click()
-        self.assertIn('足りません',self.page.locator('#shop-message').inner_text())
+            self.step(3)
+        self.shop('toy');self.assertTrue(self.buy().is_disabled())
+        self.assertIn('足りません',self.buy().inner_text())
         self.assertTrue(prop.is_hidden())
         self.page.locator('#shop-cancel').click()
         self.page.select_option('#mode','eat',force=True);self.step(.1)
@@ -236,7 +242,7 @@ class CareBrowserTest(unittest.TestCase):
             for flip in [False,True]:
                 self.page.locator('#flip').evaluate("(e,value)=>{e.checked=value;e.dispatchEvent(new Event('change'))}",flip)
                 for kind in ['food','toy']:
-                    self.shop(kind);self.page.locator('#buy').click()
+                    self.shop(kind);self.buy().click()
                     prop=self.page.locator('#item-prop');box=prop.bounding_box()
                     room=self.page.locator('#room').bounding_box();petbox=self.page.locator('#pet').bounding_box()
                     center=petbox['x']+petbox['width']/2
@@ -252,3 +258,93 @@ class CareBrowserTest(unittest.TestCase):
                     if w==390 and not flip:
                         self.page.screenshot(path=f'/tmp/pet-prop-{kind}.png')
                     self.step(3)
+
+    def expose_test_state(self):
+        # Instrument the real module only in this isolated browser context.
+        source = (pet.ROOT / 'pet/pet.js').read_text()
+        self.page.route('**/pet/pet.js?*', lambda route: route.fulfill(
+            content_type='text/javascript', body=source + '\nwindow.__petTest={model,settings,layout,setCare:next=>{care={...care,...next}}};'))
+        self.page.reload()
+        self.page.wait_for_function('window.__petTest && !document.querySelector("#stroke").disabled', polling=50)
+        self.step(.01)
+
+    def test_one_screen_details_max_and_commit_recheck(self):
+        self.expose_test_state()
+        self.page.evaluate('window.__wall=Date.now();Date.now=()=>__wall')
+        for kind, count in [('food',3),('toy',2)]:
+            self.shop(kind)
+            self.assertEqual(self.page.locator('#items section').count(),count)
+            self.assertEqual(self.page.locator('#shop-coins').inner_text(),'120枚')
+            for section in self.page.locator('#items section').all():
+                text=section.inner_text()
+                for label in ['試用コイン','満腹度 +','ごきげん度 +','なかよし +','Pt']:
+                    self.assertIn(label,text)
+                self.assertTrue(section.locator('button').is_visible())
+            self.page.locator('#shop-cancel').click()
+        self.page.evaluate('__petTest.setCare({points:900,fullness:100,mood:100,updatedAt:__wall})')
+        self.shop()
+        self.assertTrue(all(b.is_disabled() for b in self.page.locator('#items button').all()))
+        self.assertIn('MAX',self.buy().inner_text())
+        self.page.locator('#shop-cancel').click()
+        self.page.evaluate('__petTest.setCare({points:0,fullness:70,mood:70})')
+        self.shop()
+        self.assertFalse(self.buy().is_disabled())
+        # Change balance after rendering; the commit must still reject the click.
+        self.page.evaluate('__petTest.setCare({coins:0})')
+        self.buy().evaluate('e=>e.click()')
+        self.assertIn('足りません',self.page.locator('#shop-message').inner_text())
+        self.assertTrue(self.page.locator('#item-prop').is_hidden())
+        self.assertEqual(self.points(),'0 / 40 Pt')
+
+    def test_food_floor_at_depth_edges_and_rotation(self):
+        self.expose_test_state()
+        for w,h in [(390,844),(844,390),(820,1180),(1180,820)]:
+            self.page.set_viewport_size({'width':w,'height':h})
+            for depth,flip in [(0,False),(1,True)]:
+                for index in range(3):
+                    self.page.evaluate('''({depth,flip})=>{
+                      const t=__petTest;t.model.depth=depth;t.model.direction=1;
+                      t.model.resume();t.model.scheduleJump();
+                      t.settings.flip=flip;t.model.x=flip?0:1;
+                      t.setCare({coins:120});t.layout();
+                    }''',{'depth':depth,'flip':flip})
+                    self.shop('food',index);self.buy().click()
+                    prop=self.page.locator('#item-prop')
+                    self.assertEqual(prop.locator('svg').count(),1)
+                    self.assertEqual(prop.evaluate('e=>getComputedStyle(e).backgroundColor'),'rgba(0, 0, 0, 0)')
+                    for seconds in [.0,.3]:
+                        self.step(seconds)
+                        box=prop.bounding_box();shadow=self.page.locator('#shadow').bounding_box()
+                        room=self.page.locator('#room').bounding_box()
+                        self.assertAlmostEqual(box['y']+box['height'],shadow['y']+shadow['height']/2,delta=.1)
+                        self.assertGreaterEqual(box['x'],room['x'])
+                        self.assertLessEqual(box['x']+box['width'],room['x']+room['width'])
+                        petbox=self.page.locator('#pet').bounding_box()
+                        # Food's top remains below the eating mouth's measured y=307.
+                        self.assertGreater(box['y'],petbox['y']+petbox['height']*307/512-3)
+                    self.step(3)
+                    self.assertTrue(prop.is_hidden())
+
+    def test_toys_exact_duration_lock_and_happy_preview(self):
+        for index in [0,1]:
+            self.shop('toy',index);self.buy().evaluate('e=>{e.click();e.click()}')
+            coins=self.page.locator('#coins').inner_text();points=self.points()
+            self.assertEqual(self.page.locator('#sprite').get_attribute('data-frame'),'happy')
+            self.step(.65)
+            self.assertEqual(self.page.locator('#sprite').get_attribute('data-frame'),'idle')
+            self.step(2.34)
+            self.assertTrue(self.page.locator('#item-prop').is_visible())
+            self.assertTrue(self.page.locator('#toy').is_disabled())
+            self.page.locator('#pet').dispatch_event('click',{'detail':0})
+            self.page.locator('#food').evaluate('e=>e.click()')
+            self.assertFalse(self.page.locator('#shop').evaluate('e=>e.open'))
+            self.assertEqual(self.points(),points)
+            self.assertEqual(self.page.locator('#coins').inner_text(),coins)
+            self.step(.01)
+            self.assertTrue(self.page.locator('#item-prop').is_hidden())
+            self.assertFalse(self.page.locator('#toy').is_disabled())
+        self.page.select_option('#mode','happy',force=True)
+        self.step(.64)
+        self.assertEqual(self.page.locator('#sprite').get_attribute('data-frame'),'happy')
+        self.step(.01)
+        self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'idle')
