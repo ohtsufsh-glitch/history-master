@@ -19,9 +19,15 @@ class GiftTrialTest(unittest.TestCase):
         r=self.js("return s.force('shiba',['gift_macaron','gift_macaron','gift_crown']);")
         ids=self.js('return s.snapshot();')['ids']
         self.js("await s.force('shiba',['gift_candy']);")
-        self.page.evaluate("window.__giftRace=window.open('/pet/gift-trial.html','gift-race')")
-        other=self.context.pages[-1];other.wait_for_url('**/pet/gift-trial.html');other.wait_for_load_state()
-        result=self.js("return Promise.all([s.openGifts(arg), window.__giftRace.eval(\"import(\"+JSON.stringify(new URL('/pet/gift-storage.js?race',location.href).href)+\").then(s=>s.openGifts(\"+JSON.stringify(arg)+\"))\")]);",ids)
+        other=self.context.new_page();other.goto(self.url+'/pet/gift-trial.html')
+        # Import in each document's own realm, then release both through a shared barrier.
+        for page in [self.page,other]:
+            self.js("window.__raceDone=false;window.__raceChannel=new BroadcastChannel('gift-open-race');window.__raceChannel.onmessage=()=>{s.openGifts(arg).then(r=>window.__raceResult=r,e=>window.__raceError=e.message).finally(()=>{window.__raceDone=true;window.__raceChannel.close()});};",ids,page=page)
+        self.page.evaluate("()=>{const start=new BroadcastChannel('gift-open-race');start.postMessage('start');start.close();}")
+        for page in [self.page,other]:
+            page.wait_for_function('window.__raceDone')
+            self.assertIsNone(page.evaluate('window.__raceError??null'))
+        result=[page.evaluate('window.__raceResult') for page in [self.page,other]]
         self.assertEqual(sum(len(x['result']['groups']) if x['result'] else 0 for x in result),2)
         m=self.js('return s.load();')['meta'];self.assertEqual(m['unopened'],1);self.assertEqual(m['counts']['gift_macaron']['count'],2)
         self.page.reload();self.page.locator('#gift-inbox').click()
