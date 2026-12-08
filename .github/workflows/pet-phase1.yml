@@ -16,6 +16,10 @@ on:
       - 'scripts/check_pet_image_delivery.py'
       - 'tests/pet_care_model_test.mjs'
       - 'tests/pet_gifts_test.mjs'
+      - 'tests/pet_gifts_review_test.mjs'
+      - 'tests/pet_gifts_refactor_test.mjs'
+      - 'scripts/gift_review_scenarios.mjs'
+      - 'scripts/simulate_pet_gifts_review.mjs'
       - 'scripts/check_gift_assets.py'
       - 'scripts/simulate_pet_gifts.mjs'
       - 'tests/pet_personality_model_test.mjs'
@@ -50,11 +54,16 @@ jobs:
         run: |
           python scripts/check_gift_assets.py
           node tests/pet_gifts_test.mjs
+          node tests/pet_gifts_refactor_test.mjs
+          node tests/pet_gifts_review_test.mjs
           node scripts/simulate_pet_gifts.mjs "$RUNNER_TEMP/pet-gifts-simulation.json"
+          node scripts/simulate_pet_gifts_review.mjs "$RUNNER_TEMP/pet-gifts-review.json"
       - uses: actions/upload-artifact@v4
         with:
           name: pet-gifts-p1-simulation
-          path: ${{ runner.temp }}/pet-gifts-simulation.json
+          path: |
+            ${{ runner.temp }}/pet-gifts-simulation.json
+            ${{ runner.temp }}/pet-gifts-review.json
           if-no-files-found: error
       - name: Pet assets, deterministic behavior, browser and version regressions
         run: |
