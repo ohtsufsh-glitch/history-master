@@ -1,5 +1,5 @@
 import * as store from './gift-storage.js?v=1.7.84';
-import { GIFTS } from './gift-config.js?v=1.7.84';
+import { GIFTS, CATEGORIES } from './gift-config.js?v=1.7.84';
 import { CHARACTERS } from './config.js?v=1.7.84';
 const $=id=>document.getElementById(id);
 const names=id=>CHARACTERS[id]?.name||id;
@@ -44,7 +44,27 @@ export function mount({refresh,residents,busy}) {
     if(r.meta.unopened>50)content.append(node('p','先に見つかった箱を50個ずつ表示します。まとめて開けると全件が対象です。'));
   });}
   $('gift-inbox').onclick=inbox;
-  $('gift-book').onclick=()=>run(async()=>{update((await store.load()).meta);show('プレゼントずかん');content.append(node('p','図鑑は次の内部工程で追加します。'));});
+  const categories=['お菓子','おもちゃ','家具','本','アクセサリー'];
+  function detail(g){const stats=meta.counts[g.id];if(!stats)return;
+    show(g.name);const d=node('div',null,'gift-detail');
+    d.append(image(g.image,g.name),node('p',categories[CATEGORIES.indexOf(g.category)]),stars(g),node('p',`累積 ${stats.count}個`),node('p',`初回発見：${date(stats.firstAt)}・${names(stats.firstPet)}`));
+    for(const [id,count] of Object.entries(stats.pets))d.append(node('p',`${names(id)}：${count}回`));
+    content.append(d,button('ずかんに戻る',book));
+  }
+  async function book(){await run(async()=>{update((await store.load()).meta);show('プレゼントずかん');
+    const n=Object.keys(meta.counts).length;content.append(node('p',`${n}／25種類${meta.complete?'・コンプリート！':''}`));
+    const progress=node('progress');progress.max=25;progress.value=n;progress.setAttribute('aria-label','全体の収集数');content.append(progress);
+    for(const [i,category] of CATEGORIES.entries()){
+      const gifts=GIFTS.filter(g=>g.category===category).sort((a,b)=>a.rarity-b.rarity);
+      content.append(node('h3',`${categories[i]} ${gifts.filter(g=>meta.counts[g.id]).length}／5`));const grid=node('div',null,'gift-grid');
+      for(const g of gifts){const stats=meta.counts[g.id],card=node('section',null,'gift-card');
+        if(stats)card.append(image(g.image,g.name),button(g.name,()=>detail(g)),stars(g),node('p',`${stats.count}個`));
+        else card.append(node('p','？ 未獲得'),stars(g),node('p',g.exclusive?`${names(g.exclusive)}限定`:'みんなが見つけられるよ'));
+        grid.append(card);
+      }content.append(grid);
+    }
+  });}
+  $('gift-book').onclick=book;
   async function announce(added){for(const f of added||[]){$('gift-notice').textContent=`${names(f.petId)}がプレゼントを見つけたよ！`;const e=residents.get(f.petId);if(!e)continue;
       const deadline=Date.now()+30000;const timer=setInterval(()=>{if(Date.now()>deadline||document.hidden){clearInterval(timer);return;}
         if(busy()||!e.images||!['idle','walk','sit','sleep','blink','depth'].includes(e.model.state))return;
