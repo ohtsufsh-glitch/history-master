@@ -358,3 +358,15 @@ class GiftTrialTest(unittest.TestCase):
         self.assertEqual(self.page.locator('.gift-marker').count(),0)
         self.page.locator('.gift-marker').wait_for()
         self.assertEqual(self.js('return s.load();')['meta']['unopened'],2)
+
+    def test_review_close_during_animation_preserves_unseen_receipt(self):
+        self.gift_ui_setup();self.page.emulate_media(reduced_motion='no-preference')
+        self.page.get_by_role('button',name='開ける',exact=True).click()
+        self.page.locator('.gift-shake').wait_for()
+        self.page.locator('#gift-close').click();self.page.locator('#gift-dialog').wait_for(state='hidden')
+        receipt=self.js('return s.pending();')['rows'][0]
+        self.assertEqual(self.js('return s.load();')['meta']['counts']['gift_macaron']['count'],1)
+        self.page.locator('#gift-inbox').click();self.page.locator('#gift-content .gift-card').first.wait_for()
+        self.assertEqual(self.js('return s.pending();')['rows'][0]['id'],receipt['id'])
+        self.page.locator('#gift-close').click();self.page.locator('#gift-dialog').wait_for(state='hidden')
+        self.assertEqual(self.js('return s.pending();')['rows'],[])

@@ -17,7 +17,7 @@ function image(src,alt){
 function stars(g){return node('p','★'.repeat(g.rarity),g.rarity===4?'gift-ur':'gift-stars');}
 export function mount({refresh,residents,busy}) {
   const dialog=$('gift-dialog'),content=$('gift-content');
-  let meta,locked=false,opener,resultId,retryAction,closeRequested=false,resultDisplayed=false,noticeKind=null;
+  let meta,locked=false,opener,resultId,retryAction,closeRequested=null,resultDisplayed=false,noticeKind=null;
   function clearError(){for(const id of ['gift-error','gift-dialog-error'])$(id).textContent='';for(const id of ['gift-retry','gift-dialog-retry'])$(id).hidden=true;retryAction=null;}
   function failure(error,fn,options){
     const message=(options.message?.()||'')+error.message;
@@ -29,7 +29,7 @@ export function mount({refresh,residents,busy}) {
     if(locked)return;locked=true;
     try{const result=await fn();if(!options.background)clearError();return result;}
     catch(e){if(!options.background||!retryAction)failure(e,fn,options);if(options.background)clearAnimations();}
-    finally{locked=false;if(closeRequested){closeRequested=false;void close();}}
+    finally{locked=false;if(closeRequested){const request=closeRequested;closeRequested=null;void close(request.allowAck);}}
   }
   $('gift-dialog-fail').onclick=()=>{store.injectFailure(true);$('gift-dialog-fault-status').textContent='開発用：保存失敗中';};
   $('gift-dialog-recover').onclick=()=>{store.injectFailure(false);$('gift-dialog-fault-status').textContent='保存を復旧しました。もう一度試してください。';};
@@ -43,11 +43,11 @@ export function mount({refresh,residents,busy}) {
     $('gift-book').textContent=`プレゼントずかん（${Object.keys(m.counts).length}／25）`;
   }
   function show(title){$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();} $('gift-title').focus({preventScroll:true});}
-  async function close(){
-    if(locked){closeRequested=true;return;}
+  async function close(allowAck=true){
+    if(locked){closeRequested={allowAck:!!allowAck&&resultDisplayed};return;}
     await run(async()=>{
       // A failed/unfinished display must remain in the durable pending inbox.
-      if(resultId&&resultDisplayed)await store.acknowledge(resultId);
+      if(allowAck&&resultId&&resultDisplayed)await store.acknowledge(resultId);
       resultId=null;resultDisplayed=false;dialog.close();opener?.focus({preventScroll:true});
     });
   }
