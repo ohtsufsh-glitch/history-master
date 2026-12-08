@@ -1,6 +1,6 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.80';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.80';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.80';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.81';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.81';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.81';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
@@ -239,7 +239,7 @@ function storageFailure(error) {
 }
 function storageSuccess() {
   careReady = true;
-  $('save-status').textContent = '育成データは、このブラウザ・端末に保存されます。';
+  $('save-status').textContent = formal ? '' : '育成データは、このブラウザ・端末に保存されます。';
 }
 async function refreshCare() {
   if (saving) { refreshPending = true; return; }
@@ -513,6 +513,8 @@ function renderCare() {
   updateCare('panel-target', 'textContent', CHARACTERS[selectedId]?.name ?? '未所有（お迎え後に調整できます）');
   for (const button of $('adoptions').querySelectorAll('button')) {
     const shortage = Object.keys(record.pets).length ? Math.max(0, PET_PRICE - record.coins) : 0;
+    const unavailable = !careReady || refreshing || purchaseBusy || $('shop').open || !!record.pets[button.dataset.adopt] || shortage > 0;
+    if (formal) button.classList.toggle('temporary-lock', !unavailable && (saving || activePointer !== null));
     button.disabled = selectionLocked() || !!record.pets[button.dataset.adopt] || shortage > 0;
     const reason = document.getElementById(button.getAttribute('aria-describedby'));
     const text = shortage ? `コインが足りません（あと${shortage}枚）` : '';
@@ -528,7 +530,7 @@ function renderCare() {
     updateCare(`${key}-value`, 'value', String(displayed));
   }
   updateCare('coins', 'textContent', `${care.coins}枚`);
-  updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
+  if (!formal) updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
     care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
   const blocked = shopBlocked();
   for (const id of ['food', 'toy']) {
@@ -938,7 +940,13 @@ export async function adoptPet(id) {
     `${CHARACTERS[id].name}のお迎えを保存できませんでした。${$('save-status').textContent}` :
     result.error ? `${CHARACTERS[id].name}：${result.error}` : `${CHARACTERS[id].name}をお迎えしました。`;
 }
+let adoptionKey;
 function renderAdoptions() {
+  // Ownership determines the available characters and the first-pet price.
+  // Balance and lock state are updated in place by renderCare.
+  const key = JSON.stringify(Object.keys(record.pets).sort());
+  if (formal && adoptionKey === key) return;
+  adoptionKey = key;
   $('adoptions').replaceChildren();
   const free = !Object.keys(record.pets).length;
   for (const [id, character] of Object.entries(CHARACTERS)) {

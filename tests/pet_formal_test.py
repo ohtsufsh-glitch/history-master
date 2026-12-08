@@ -90,7 +90,7 @@ class FormalPetTest(unittest.TestCase):
         f=self.page.frame_locator('#pet iframe')
         f.locator('[data-adopt="shiba"]').wait_for()
         f.locator('[data-adopt="shiba"]').click()
-        f.locator('#save-status').filter(has_text='このブラウザ').wait_for()
+        self.page.frames[1].wait_for_function("!document.querySelector('#pet').disabled")
         self.page.wait_for_function("async()=> (await readAll('petTransactions')).length===1")
         f.locator('#pet-name').filter(has_text='しば犬').wait_for()
         self.assertTrue(f.locator('#panel').is_hidden())
@@ -277,12 +277,18 @@ class FormalPetTest(unittest.TestCase):
         }""")
 
     def ui_buy(self, item, kind, target, cost, points):
-        before=self.ledger()
-        self.ui.locator('#'+kind).click()
+        # Removing an adoption card can leave WebKit's emulated mouse over a
+        # resident after parent reflow. Park it outside before taking the ledger.
+        self.page.mouse.move(0,0)
+        self.page.frames[1].evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        self.page.frames[1].wait_for_function("!document.querySelector('#pet-list').disabled")
+        self.ui.locator('#'+kind).tap()
         self.ui.locator('#shop-target').select_option(target)
+        # Measure the purchase itself after dialog/target setup has locked room input.
+        before=self.ledger()
         button=self.ui.locator(f'button[data-item="{item}"]')
         self.assertEqual(button.locator('..').locator('p').first.inner_text(),f'{cost}枚')
-        button.click()
+        button.tap()
         self.page.wait_for_function('()=>document.querySelector("#pet iframe").contentDocument.querySelector("#shop").open===false')
         self.page.frames[1].wait_for_function("kind=>document.querySelector('#room').dataset.state===kind",arg='eat' if kind=='food' else 'play')
         self.assertEqual(self.page.frames[1].evaluate('document.activeElement.id'),kind)
@@ -310,7 +316,7 @@ class FormalPetTest(unittest.TestCase):
         self.page.locator('#open-pet').click()
         self.page.reload();self.page.wait_for_function('appReady')
         self.ui.locator('#food').wait_for(state='visible')
-        self.page.frames[1].wait_for_function("document.querySelector('#save-status').textContent.includes('このブラウザ')")
+        self.page.frames[1].wait_for_function("!document.querySelector('#pet').disabled")
         after=self.ledger()
         self.assertEqual(after['balance'],balance)
         self.assertEqual(after['transactions'],before['transactions'])
@@ -464,3 +470,97 @@ class FormalPetTest(unittest.TestCase):
 
     def test_competing_pet_tabs_exact_records(self):
         self.verify_competition('peer',1500)
+
+    def test_phase6_layout_copy_and_home_cards(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        cards=self.page.locator('.arcade-home-grid > .arcade-home-panel')
+        self.assertEqual(cards.count(),3)
+        for card in cards.all():
+            for selector in ['.panel-head','.section-kicker','.arcade-home-cost','.arcade-home-body','.arcade-home-preview','.arcade-home-copy','.arcade-entry']:
+                self.assertEqual(card.locator(selector).count(),1)
+            self.assertEqual(card.locator('.section-kicker').inner_text(),'ARCADE')
+        self.ui_start('student',2000)
+        frame=self.page.frames[1]
+        frame.wait_for_function("!document.querySelector('#pet').disabled")
+        self.assertTrue(self.page.locator('#pet-host-status').is_hidden())
+        for w,h in [(390,844),(844,390),(820,1180),(1180,820),(320,900),(500,700)]:
+            for scale in ['100%','200%']:
+                self.page.set_viewport_size(dict(width=w,height=h))
+                frame.evaluate('(s)=>document.documentElement.style.fontSize=s',scale)
+                frame.wait_for_function('Math.abs(document.documentElement.scrollHeight-innerHeight)<2')
+                self.assertTrue(frame.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
+                self.assertEqual(frame.evaluate("Array.from(document.querySelector('.care-layout').children).filter(e=>e.matches('#room,.actions,#care-status')).map(e=>e.id||e.className)"),['room','actions','care-status'])
+                bounds=frame.evaluate("['#room','.actions','#care-status','#adoptions'].map(s=>{let r=document.querySelector(s).getBoundingClientRect();return {top:r.top,bottom:r.bottom}})")
+                self.assertLessEqual(bounds[1]['bottom'],bounds[2]['top']+1)
+                self.assertLessEqual(bounds[2]['bottom'],bounds[3]['top']+1)
+                if w<h or w<760:self.assertLessEqual(bounds[0]['bottom'],bounds[1]['top']+1)
+        text=frame.locator('body').inner_text()
+        for phrase in ['ペットと、ひとやすみ。','コイン・この端末に保存','いっしょに、のんびりしよう。','育成データは','ペットをタップ']:
+            self.assertNotIn(phrase,text)
+        self.assertEqual(frame.locator('#save-status').text_content(),'')
+        self.assertTrue(frame.locator('#save-status').is_hidden())
+
+    def test_phase6_temporary_lock_color_guard_and_storage_error(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        self.ui_start('student',1600)
+        frame=self.page.frames[1]
+        frame.wait_for_function("!document.querySelector('#pet').disabled")
+        b=frame.locator('[data-adopt="sloth"]')
+        color=lambda:b.evaluate('e=>{let s=getComputedStyle(e);return [s.backgroundColor,s.color,s.opacity]}')
+        # Clear the previous adoption button's emulated mouse hover before comparison.
+        self.page.mouse.move(0,0)
+        frame.wait_for_function("!document.querySelector('[data-adopt=sloth]').matches(':hover')")
+        normal=color();before=self.ledger()
+        b.evaluate('e=>window.__adoptionButton=e')
+        frame.locator('#pet').hover(force=True);self.page.mouse.down()
+        try:
+            frame.wait_for_function("document.querySelector('[data-adopt=sloth]').disabled")
+            self.assertEqual(color(),normal)
+            for key in ['Enter','Space']:b.dispatch_event('keydown',dict(key=key))
+            b.evaluate("e=>{for(let i=0;i<5;i++){e.click();e.dispatchEvent(new MouseEvent('click',{bubbles:true}))}}")
+            self.assertEqual(self.ledger()['transactions'],before['transactions'])
+        finally:self.page.mouse.up()
+        frame.wait_for_function("!document.querySelector('[data-adopt=sloth]').disabled")
+        self.assertEqual(color(),normal)
+        self.assertTrue(b.evaluate('e=>e===__adoptionButton'))
+        b.click()
+        self.page.wait_for_function("async()=>(await readAll('petTransactions')).some(t=>t.action==='adopt')")
+        frame.wait_for_function("!document.querySelector('#pet').disabled")
+        self.assertIn('お迎えしました',frame.locator('#adoption-message').inner_text())
+        self.assertIn('あと400枚',frame.locator('#adoption-reason-bear').inner_text())
+        self.assertTrue(frame.locator('[data-adopt="bear"]').is_disabled())
+        self.page.evaluate("()=>{window.__put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw Error('test disk full')}}")
+        frame.locator('#save-retry').click()
+        frame.locator('#save-status').filter(has_text='保存できません').wait_for()
+        self.assertTrue(frame.locator('#save-status').is_visible())
+        self.assertTrue(frame.locator('#save-retry').is_visible())
+        self.assertTrue(frame.locator('[data-adopt="bear"]').is_disabled())
+        self.assertEqual(frame.locator('[data-adopt="bear"]').evaluate('e=>getComputedStyle(e).backgroundColor'),'rgb(119, 119, 119)')
+        self.page.evaluate('()=>{IDBObjectStore.prototype.put=__put}')
+        frame.locator('#save-retry').click()
+        frame.wait_for_function("!document.querySelector('#pet').disabled")
+        self.assertTrue(frame.locator('#save-status').is_hidden())
+
+    def test_phase6_selection_save_keeps_color_and_refuses_adoption(self):
+        # Hold the actual selection save at the async boundary; production guards run unchanged.
+        source=(base.ROOT/'pet/pet.js').read_text().replace(
+            'const result = await transact(action, id,',
+            "if (action === 'select') await new Promise(r=>window.__releaseSelection=r);\n    const result = await transact(action, id,")
+        self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(body=source,content_type='text/javascript'))
+        self.page.emulate_media(reduced_motion='reduce');self.ui_start('student',3000)
+        frame=self.page.frames[1]
+        self.ui.locator('[data-adopt="sloth"]').click()
+        frame.wait_for_function("!document.querySelector('#pet-list').disabled")
+        b=frame.locator('[data-adopt="bear"]')
+        css=lambda:b.evaluate('e=>{let s=getComputedStyle(e);return [s.backgroundColor,s.color,s.opacity]}')
+        normal=css();before=self.ledger()
+        self.ui.locator('#pet-list').select_option('shiba')
+        frame.wait_for_function('!!window.__releaseSelection')
+        self.assertTrue(b.is_disabled());self.assertEqual(css(),normal)
+        for key in ['Enter','Space']:b.dispatch_event('keydown',dict(key=key))
+        b.evaluate("e=>{e.click();e.dispatchEvent(new MouseEvent('click',{bubbles:true}))}")
+        self.assertEqual(self.ledger()['transactions'],before['transactions'])
+        frame.evaluate('__releaseSelection()')
+        frame.wait_for_function("!document.querySelector('#pet-list').disabled")
+        self.assertEqual(css(),normal)
+        self.assertNotIn('bear',self.ledger()['states'][0]['pets'])
