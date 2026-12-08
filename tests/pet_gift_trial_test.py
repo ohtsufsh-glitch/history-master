@@ -19,9 +19,9 @@ class GiftTrialTest(unittest.TestCase):
         r=self.js("return s.force('shiba',['gift_macaron','gift_macaron','gift_crown']);")
         ids=self.js('return s.snapshot();')['ids']
         self.js("await s.force('shiba',['gift_candy']);")
-        self.page.evaluate("window.open('/pet/gift-trial.html','gift-race')")
-        other=self.context.pages[-1];other.wait_for_load_state()
-        result=self.js("return Promise.all([s.openGifts(arg), window.open('', 'gift-race').eval(\"import('/pet/gift-storage.js?race').then(s=>s.openGifts(\"+JSON.stringify(arg)+\"))\")]);",ids)
+        self.page.evaluate("window.__giftRace=window.open('/pet/gift-trial.html','gift-race')")
+        other=self.context.pages[-1];other.wait_for_url('**/pet/gift-trial.html');other.wait_for_load_state()
+        result=self.js("return Promise.all([s.openGifts(arg), window.__giftRace.eval(\"import(\"+JSON.stringify(new URL('/pet/gift-storage.js?race',location.href).href)+\").then(s=>s.openGifts(\"+JSON.stringify(arg)+\"))\")]);",ids)
         self.assertEqual(sum(len(x['result']['groups']) if x['result'] else 0 for x in result),2)
         m=self.js('return s.load();')['meta'];self.assertEqual(m['unopened'],1);self.assertEqual(m['counts']['gift_macaron']['count'],2)
         self.page.reload();self.page.locator('#gift-inbox').click()
