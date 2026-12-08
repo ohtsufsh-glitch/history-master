@@ -277,9 +277,15 @@ class FormalPetTest(unittest.TestCase):
         }""")
 
     def ui_buy(self, item, kind, target, cost, points):
-        before=self.ledger()
+        # Removing an adoption card can leave WebKit's emulated mouse over a
+        # resident after parent reflow. Park it outside before taking the ledger.
+        self.page.mouse.move(0,0)
+        self.page.frames[1].evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        self.page.frames[1].wait_for_function("!document.querySelector('#pet-list').disabled")
         self.ui.locator('#'+kind).tap()
         self.ui.locator('#shop-target').select_option(target)
+        # Measure the purchase itself after dialog/target setup has locked room input.
+        before=self.ledger()
         button=self.ui.locator(f'button[data-item="{item}"]')
         self.assertEqual(button.locator('..').locator('p').first.inner_text(),f'{cost}枚')
         button.tap()
