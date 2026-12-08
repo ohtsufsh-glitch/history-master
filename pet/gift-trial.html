@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>わくわくペット｜プレゼント P2〜P4 試作</title>
+<link rel="stylesheet" href="style.css?v=1.7.84">
+<link rel="stylesheet" href="gift-trial.css?v=1.7.84">
+</head>
+<body>
+<main>
+  <header><span class="badge">プレゼント P2〜P4・独立試作</span><h1>わくわくペット <small>（仮称）</small></h1>
+  <p>プレゼント専用の独立試作です。既存の試用データとは別に保存します。正式版は<a href="../">学習ホーム</a>から開いてください。</p>
+  <p>ペットと、ひとやすみ。<strong>試用コイン・この端末に保存</strong></p></header>
+  <div class="care-layout">
+  <section id="care-status" aria-label="しば犬の育成状態">
+    <div class="care-heading"><h2><span id="pet-name">しば犬</span> <span id="level">Lv.1</span></h2>
+    <select id="pet-list" aria-label="お世話するペット" hidden></select></div>
+    <label>なかよし <span id="points">0 / 40 Pt</span><progress id="friendship" max="1" value="0" aria-label="次のなかよしレベルまで"></progress></label>
+    <label>満腹度 <output id="fullness-value">70</output><progress id="fullness" max="100" value="70" aria-label="満腹度"></progress></label>
+    <label>ごきげん度 <output id="mood-value">70</output><progress id="mood" max="100" value="70" aria-label="ごきげん度"></progress></label>
+    <p id="care-message">いっしょに、のんびりしよう。</p>
+    <p>試用コイン：<strong id="coins">120枚</strong></p>
+    <p id="growth" role="status" aria-live="polite" aria-atomic="true"></p>
+  </section>
+  <div id="room" aria-label="みんなのお部屋">
+    <div class="window" aria-hidden="true"></div><div class="rug" aria-hidden="true"></div>
+    <div id="shadow" aria-hidden="true" hidden></div>
+    <button id="pet" aria-label="しば犬を撫でる" disabled hidden><img id="sprite" alt="" draggable="false" width="512" height="512"></button>
+    <span id="item-prop" aria-hidden="true" hidden><span id="prop-content"></span></span>
+    <span id="heart" aria-hidden="true" hidden>♥</span>
+    <p id="loading" role="status">ペットを呼んでいます…</p>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <button id="image-retry" type="button" hidden>画像を再読み込み</button>
+  <details id="image-diagnostics" hidden><summary>画像読込の詳細</summary><pre id="image-details"></pre></details>
+  <div class="actions">
+    <button id="stroke" disabled>なでる ♡</button>
+    <button id="food" disabled>ごはん 🍚</button>
+    <button id="toy" disabled>あそぶ ⚽</button>
+    <button id="replay" type="button" disabled hidden>もう一度再生</button>
+    <span id="status" aria-hidden="true">準備中</span>
+  </div>
+  </div>
+  <section id="gift-entry" aria-label="プレゼント"><button id="gift-inbox">プレゼント（0）</button><button id="gift-book">プレゼントずかん（0／25）</button><p id="gift-notice" role="status"></p><p id="gift-error" role="alert"></p><button id="gift-retry" hidden>もう一度試す</button></section>
+  <div id="adoptions" aria-label="新しいペット"></div>
+  <p id="adoption-message" role="status" aria-live="polite"></p>
+  <p class="memory-note">育成データと試用コインは、利用中のブラウザ・端末に保存されます。端末間の自動同期には対応していません。Safariのサイトデータ削除などで消えることがあります。学習データや正式コインにはつながりません。</p>
+  <p class="hint">ペットをタップ、または上で指やマウスを動かしてね。キーボードでもボタンを押せます。</p>
+  <p id="motion-note" hidden>動きを減らす設定に合わせ、自動歩行・ジャンプや呼吸の動きを控えています。調整パネルでは各動作を確認できます。</p>
+  <details id="panel"><summary>開発用・動きの調整</summary>
+    <p>調整対象：<strong id="panel-target"></strong></p>
+    <button id="grant-coins" type="button">試用コイン +1000枚</button>
+    <p>個別の動きは、お部屋の下の「もう一度再生」で見直せます。このページを閉じると初期値に戻ります。</p>
+    <label>確認モード<select id="mode">
+      <option value="auto">自動行動</option>
+      <option value="walk">左右歩行ループ</option>
+      <option value="idle">待機・まばたき</option>
+      <option value="pet">撫でる動作（ボタンで再生）</option>
+      <option value="sit">おすわり・まばたき</option>
+      <option value="sleep">睡眠</option>
+      <option value="eat">食事</option>
+      <option value="happy">喜び</option>
+      <option value="depth">奥行き移動</option>
+      <option value="jump">ジャンプ</option>
+      <option value="still">フレーム静止</option>
+    </select></label>
+    <label>静止フレーム<select id="frame"></select></label>
+    <div id="controls"></div>
+    <label class="check"><input type="checkbox" id="flip">左右反転確認（歩行以外）</label>
+    <label class="check"><input type="checkbox" id="returnViaPet1">pet_1を経由して待機に戻る</label>
+    <div class="actions"><button id="reset">調整の初期値に戻す</button><button id="copy">設定JSONをコピー</button></div>
+    <label>現在の設定（選択して手動コピーできます）<textarea id="json" readonly rows="8" spellcheck="false"></textarea></label>
+    <p id="copy-status" role="status"></p>
+  </details>
+  <p id="save-status" role="status" aria-live="polite">育成データを読み込んでいます…</p>
+  <button id="save-retry" type="button">保存を読み直す</button>
+  <button id="care-reset" disabled type="button">試用データを初期化</button>
+  <dialog id="shop" aria-labelledby="shop-title">
+    <h2 id="shop-title">アイテムを選んでね</h2>
+    <p>試用コイン残高：<strong id="shop-coins">120枚</strong></p>
+    <label id="shop-target-label">お世話するペット<select id="shop-target"></select></label>
+    <div id="items"></div>
+    <p id="shop-message" role="status"></p>
+    <button id="shop-cancel">キャンセル</button>
+  </dialog>
+  <details id="gift-dev"><summary>開発用・プレゼント確認（通常抽選とは別）</summary><div id="gift-tools"></div></details>
+  <dialog id="gift-dialog" aria-labelledby="gift-title"><h2 id="gift-title"></h2><div id="gift-content"></div><button id="gift-close">閉じる</button></dialog>
+  <footer>基本育成・お世話の独立試作です。試用データはこのブラウザに保存されます。</footer>
+</main>
+<script type="module" src="pet.js?v=1.7.84"></script>
+</body></html>
