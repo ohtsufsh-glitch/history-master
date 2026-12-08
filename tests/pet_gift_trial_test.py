@@ -58,6 +58,7 @@ class GiftTrialTest(unittest.TestCase):
         self.page.locator('#gift-book').click();self.page.locator('#gift-content .gift-card').first.wait_for();self.assertEqual(self.page.locator('#gift-content .gift-card').count(),25)
         self.assertNotIn('キャンディ',self.page.locator('#gift-content').inner_text())
         self.page.get_by_role('button',name='マカロン',exact=True).click()
+        self.assertEqual(self.page.evaluate('document.activeElement.id'),'gift-title')
         self.assertIn('しば犬：1回',self.page.locator('#gift-content').inner_text());self.assertIn('くま：1回',self.page.locator('#gift-content').inner_text())
         self.page.locator('#gift-close').click()
         result=self.js("const {GIFTS}=await import('/pet/gift-config.js?v="+pet.APP_VERSION[1:]+"');for(const g of GIFTS)await s.force(g.exclusive||'shiba',[g.id]);return s.openGifts((await s.snapshot()).ids);")

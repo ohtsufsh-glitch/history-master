@@ -21,7 +21,7 @@ export function mount({refresh,residents,busy}) {
     catch(e){$('gift-error').textContent=e.message;retryAction=fn;$('gift-retry').hidden=false;}finally{locked=false;if(closeRequested){closeRequested=false;void close();}}}
   $('gift-retry').onclick=()=>run(retryAction);
   function update(m){meta=m;if(m.offlineNotice)$('gift-notice').textContent=`お留守番中にプレゼントを${m.offlineNotice}個見つけたよ！`;$('gift-inbox').textContent=`プレゼント（${m.unopened}）`;$('gift-book').textContent=`プレゼントずかん（${Object.keys(m.counts).length}／25）`;}
-  function show(title){$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();} }
+  function show(title){$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();} $('gift-title').focus({preventScroll:true}); }
   let closing=false;
   async function close(){if(locked){closeRequested=true;return;}if(closing)return;closing=true;try{if(resultId)await store.acknowledge(resultId);resultId=null;dialog.close();opener?.focus({preventScroll:true});}catch(e){$('gift-error').textContent=e.message;retryAction=close;$('gift-retry').hidden=false;}finally{closing=false;}}
   $('gift-close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
