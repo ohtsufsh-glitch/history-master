@@ -63,3 +63,67 @@ class GiftTrialTest(unittest.TestCase):
         self.assertTrue(result['result']['complete']);self.assertEqual(len(result['meta']['counts']),25)
         self.js("await s.force('shiba',['gift_macaron']);")
         self.assertFalse(self.js('return s.openGifts((await s.snapshot()).ids);')['result']['complete'])
+    def test_time_transactions_multi_tabs_mutation_failure_and_offline(self):
+        self.seed()
+        # End real UI observers so virtual ownership is entirely deterministic.
+        self.page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        t=self.js('return s.load();')['meta']['high']+20000
+        self.js("return s.transaction((m,{save})=>{m.high=arg;m.lease=null;save();});",t)
+        a=self.js("return s.heartbeat(true,arg,'a',()=>0);",t)
+        other=self.context.new_page();other.goto(self.url+'/pet/gift-trial.html');other.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        self.js('return s.load();',page=other)
+        self.js("return s.heartbeat(true,arg,'a',()=>0);",t+5000)
+        r=self.js("return s.heartbeat(true,arg,'b',()=>0);",t+5000,page=other)
+        day=list(r['meta']['days'].values())[-1];self.assertEqual(day['active'],5)
+        r=self.js("return s.heartbeat(true,arg,'b',()=>0);",t+100000,page=other)
+        self.assertEqual(r['added'][0]['mode'],'inactive')
+        before=r['meta']['high']
+        self.assertTrue(self.js("s.injectFailure(true);try{await s.heartbeat(true,arg,'b',()=>0)}catch{return true}finally{s.injectFailure(false)}",t+200000,page=other))
+        self.assertEqual(self.js('return s.load();',page=other)['meta']['high'],before)
+        self.assertEqual(self.js("return s.heartbeat(true,arg,'b',()=>0);",t-1000,page=other)['meta']['high'],before)
+        r=self.js("return s.heartbeat(true,arg,'b',()=>0);",t+7*86400000,page=other)
+        self.assertLessEqual(len(r['added']),4)
+        self.assertTrue(all(f['at']>=t+6*86400000 for f in r['added']))
+        self.assertEqual(self.js("return s.heartbeat(true,arg,'b',()=>0);",t+7*86400000,page=other)['added'],[])
+    def test_synthetic_formal_and_old_trial_unchanged(self):
+        # Test DBs contain original, nonprivate sentinel data only.
+        self.page.evaluate('''async()=>{for(const [name,version] of [['history-master-sample-v1',11],['history-master-pet-trial-v1',3]]){
+          const db=await new Promise(r=>{const q=indexedDB.open(name,version);q.onupgradeneeded=()=>q.result.createObjectStore('synthetic');q.onsuccess=()=>r(q.result)});
+          await new Promise(r=>{const tx=db.transaction('synthetic','readwrite');tx.objectStore('synthetic').put({sample:'original-synthetic-only'},'sentinel');tx.oncomplete=r});db.close();}}''')
+        def read(): return self.page.evaluate('''async()=>{const out=[];for(const name of ['history-master-sample-v1','history-master-pet-trial-v1']){const db=await new Promise(r=>{const q=indexedDB.open(name);q.onsuccess=()=>r(q.result)});out.push(await new Promise(r=>{const tx=db.transaction('synthetic');const q=tx.objectStore('synthetic').get('sentinel');tx.oncomplete=()=>r({version:db.version,stores:[...db.objectStoreNames],value:q.result})}));db.close();}return out;}''')
+        before=read();self.seed();self.js("await s.force('shiba',['gift_crown']);await s.openGifts((await s.snapshot()).ids);await s.reset();")
+        self.assertEqual(read(),before)
+    def test_layout_motion_keyboard_images_and_captures(self):
+        from pathlib import Path
+        import os
+        out=Path(os.environ.get('GIFT_CAPTURES','/tmp/pet-gift-captures'));out.mkdir(parents=True,exist_ok=True)
+        self.js('await s.configure(3,10);');self.page.reload()
+        self.page.wait_for_function("document.querySelector('#loading').hidden")
+        self.page.emulate_media(reduced_motion='reduce')
+        for w,h in [(390,844),(844,390),(820,1180),(1180,820),(320,900),(500,700)]:
+            self.page.set_viewport_size({'width':w,'height':h})
+            self.page.locator('#gift-book').click();self.page.locator('#gift-content .gift-card').first.wait_for()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),w)
+            self.page.locator('#gift-close').scroll_into_view_if_needed()
+            rect=self.page.locator('#gift-close').bounding_box();self.assertGreaterEqual(rect['height'],44);self.assertLessEqual(rect['y']+rect['height'],h)
+            self.page.keyboard.press('Escape');self.page.locator('#gift-dialog').wait_for(state='hidden')
+            self.page.screenshot(path=str(out/f'room-{w}x{h}.png'),full_page=True)
+        self.page.set_viewport_size({'width':390,'height':844})
+        self.page.locator('#gift-dev').evaluate('e=>e.open=true');self.page.screenshot(path=str(out/'development.png'),full_page=True)
+        self.page.locator('#gift-tools select[aria-label="指定アイテム"]').select_option('gift_crown')
+        self.page.get_by_role('button',name='指定したプレゼントを強制発見').click()
+        self.page.locator('.gift-marker').wait_for();self.page.screenshot(path=str(out/'discovery.png'),full_page=True)
+        self.page.locator('#gift-inbox').click();self.page.get_by_role('button',name='開ける',exact=True).first.wait_for();self.page.screenshot(path=str(out/'inbox.png'))
+        self.page.emulate_media(reduced_motion='no-preference');self.page.get_by_role('button',name='開ける',exact=True).first.click()
+        self.page.locator('.gift-shake').wait_for();self.page.screenshot(path=str(out/'opening.png'))
+        self.page.locator('#gift-content .gift-card').first.wait_for();self.page.screenshot(path=str(out/'new-ur.png'))
+        self.page.locator('#gift-close').click();self.page.locator('#gift-dialog').wait_for(state='hidden')
+        self.js("await s.force('shiba',['gift_macaron','gift_macaron','gift_candy']);")
+        self.page.locator('#gift-inbox').click();self.page.get_by_role('button',name='まとめて開ける（3個）').click()
+        self.page.get_by_role('heading',name='プレゼントを開けたよ！').wait_for()
+        self.page.locator('#gift-content .gift-card').first.wait_for();self.page.screenshot(path=str(out/'batch.png'))
+        self.page.locator('#gift-close').click();self.page.locator('#gift-dialog').wait_for(state='hidden');self.page.locator('#gift-book').click();self.page.locator('#gift-content .gift-card').first.wait_for();self.page.screenshot(path=str(out/'book.png'))
+        self.page.get_by_role('button',name='マカロン',exact=True).click();self.page.screenshot(path=str(out/'detail.png'))
+        self.page.locator('#gift-close').click();self.js("await s.collectionFixture(true);")
+        self.page.locator('#gift-inbox').click();self.page.get_by_role('button',name='まとめて開ける（25個）').click()
+        self.page.get_by_role('heading',name='25種類コンプリート！ おめでとう！').wait_for();self.page.locator('#gift-content .gift-card').first.wait_for();self.page.screenshot(path=str(out/'complete.png'))

@@ -14,7 +14,7 @@ const PET_PRICE = formal && bridge?.free ? 0 : TRIAL_PET_PRICE;
 const purchase = (state,id,now) => trialPurchase(formal && bridge?.free ? {...state,coins:TRIAL_ITEMS.find(i=>i.id===id)?.cost??0}:state,id,now);
 const initialRecord = now => formal ? {schemaVersion:3,selectedPetId:null,pets:{},coins:0} : trialInitialRecord(now);
 const transact = (action,id,now,observedAt,target) => {
-  if(giftTrial)return giftStorage.careTransact(action,id,now,observedAt,target);
+  if(giftTrial)return giftStorage.careTransact(action,id,now,observedAt,target).then(result => { window.dispatchEvent(new CustomEvent('gift-saved',{detail:result})); return result; });
   if(!formal)return trialTransact(action,id,now,observedAt,target);
   if(!bridge)return Promise.reject(new Error('学習ホームからペットを開いてください。'));
   if(!['load','stroke','select','buy','adopt','adopt-free'].includes(action))return Promise.reject(new Error('正式画面では利用できません。'));

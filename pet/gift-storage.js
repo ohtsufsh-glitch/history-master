@@ -1,5 +1,7 @@
 import { initialRecord, reduceCare, selectedCare, TrialDataError } from './storage.js?v=1.7.84';
 import { levelFromPoints } from './gifts.js?v=1.7.84';
+import { advance, observe } from './gift-clock.js?v=1.7.84';
+import { LEVELS, initialCare } from './care.js?v=1.7.84';
 import { GIFTS } from './gift-config.js?v=1.7.84';
 
 export const DB_NAME = 'history-master-pet-gifts-trial-v1';
@@ -8,7 +10,7 @@ const tab = crypto.randomUUID();
 let epoch, failure = false;
 export const injectFailure = value => { failure = value; };
 const initial = now => ({ schema: 1, epoch: crypto.randomUUID(), care: initialRecord(now), high: now,
-  days: {}, seen: [], counts: {}, unopened: 0, complete: false, lease: null });
+  offset: 0, days: {}, seen: [], counts: {}, unopened: 0, complete: false, lease: null });
 function database() {
   return new Promise((resolve,reject) => {
     const q = indexedDB.open(DB_NAME, DB_VERSION);
@@ -16,6 +18,7 @@ function database() {
       q.result.createObjectStore('meta');
       const f = q.result.createObjectStore('finds', {keyPath:'id'});
       f.createIndex('opened','opened');
+      f.createIndex('queue',['opened','at','id']);
       q.result.createObjectStore('results',{keyPath:'id'});
     };
     q.onerror = () => reject(q.error);
@@ -57,7 +60,7 @@ export const force = (petId,giftIds) => transaction((m,{finds,save})=>{
   const added=giftIds.map(giftId=>addFind(m,finds,{giftId,petId,at:Math.max(Date.now(),m.high)}));save({added});
 });
 export function inbox() {return transaction((m,{finds,save})=>{
-  const q=finds.index('opened').getAll(IDBKeyRange.only(0),50);q.onsuccess=()=>save({rows:q.result});
+  const q=finds.index('queue').getAll(IDBKeyRange.bound([0,0,''],[0,Number.MAX_SAFE_INTEGER,'\uffff']),50);q.onsuccess=()=>save({rows:q.result});
 });}
 export function snapshot() {return transaction((m,{finds,save})=>{
   const q=finds.index('opened').getAllKeys(IDBKeyRange.only(0));q.onsuccess=()=>save({ids:q.result});
@@ -89,8 +92,34 @@ export function openGifts(ids,now=Date.now()) {
   },now);
 }
 export function careTransact(action='load',id,now=Date.now(),observedAt=now,target) {
-  return transaction((m,{save})=>{
+  return transaction((m,{finds,save})=>{
     if(action==='reset')throw new Error('プレゼント開発パネルの初期化を使ってください。');
-    const result=reduceCare(m.care,action,id,now,observedAt,target);m.care=result.record;save(result);
+    const time=Math.max(now+(m.offset||0),m.high);
+    const added=action==='load'&&m.lease?.owner!==tab&&m.lease?.until>time?[]:advance(m,time,m.lease?.owner===tab&&m.lease.until>=time?'active':'inactive').map(f=>addFind(m,finds,f));
+    const result=reduceCare(m.care,action,id,time,Math.max(observedAt,time),target);m.care=result.record;save({...result,added});
   },now);
 }
+
+export const heartbeat = (visible=true,now=Date.now(),owner=tab,rng=Math.random) => transaction((m,{finds,save})=>{
+  const added=observe(m,now+(m.offset||0),owner,visible,rng).map(f=>addFind(m,finds,f));save({added});
+},now);
+export const configure = (count,level,now=Date.now()) => transaction((m,{finds,save})=>{
+  if(!Number.isInteger(count)||count<0||count>3||!Number.isInteger(level)||level<1||level>10)throw new Error('Invalid configuration');
+  const time=Math.max(m.high,now+(m.offset||0));const added=advance(m,time,m.lease?.owner===tab&&m.lease.until>=time?'active':'inactive').map(f=>addFind(m,finds,f));
+  const ids=['shiba','sloth','bear'].slice(0,count);
+  m.care.pets=Object.fromEntries(ids.map(id=>{const {coins,...pet}=m.care.pets[id]||initialCare(time);return [id,{...pet,petId:id,points:LEVELS[level-1],updatedAt:time}];}));
+  m.care.selectedPetId=ids[0]||null;save({added});
+},now);
+// Explicit virtual-clock development action; affects only this isolated database.
+export const simulate = (minutes,mode,now=Date.now(),rng=Math.random) => transaction((m,{finds,save})=>{
+  if(!Number.isFinite(minutes)||minutes<0||minutes>10080)throw new Error('0〜10080分を指定してください。');
+  const time=Math.max(m.high,now+(m.offset||0))+Math.round(minutes*60000);
+  const added=advance(m,time,mode,rng).map(f=>addFind(m,finds,f));m.offset=time-now;m.lease=null;save({added});
+},now);
+export const collectionFixture = complete => transaction((m,{finds,results,save})=>{
+  if(Object.keys(m.care.pets).length!==3)throw new Error('先に3匹の所有状態を設定してください。');
+  finds.clear();results.clear();m.seen=[];m.counts={};m.unopened=0;m.complete=false;m.celebrated=false;
+  const added=GIFTS.slice(0,complete?25:24).map(g=>addFind(m,finds,{giftId:g.id,petId:g.exclusive||'shiba',at:m.high}));save({added});
+});
+
+export const claimCelebration = () => transaction((m,{save})=>{const animate=m.complete&&!m.celebrated;if(animate)m.celebrated=true;save({animate});});

@@ -16,16 +16,18 @@ function image(src,alt){
 }
 function stars(g){return node('p','★'.repeat(g.rarity),g.rarity===4?'gift-ur':'gift-stars');}
 export function mount({refresh,residents,busy}) {
-  const dialog=$('gift-dialog'),content=$('gift-content');let meta,locked=false,opener,resultId,retryAction;
+  const dialog=$('gift-dialog'),content=$('gift-content');let meta,locked=false,opener,resultId,retryAction,closeRequested=false;
   async function run(fn){if(locked)return;locked=true;try{$('gift-error').textContent='';$('gift-retry').hidden=true;return await fn();}
-    catch(e){$('gift-error').textContent=e.message;retryAction=fn;$('gift-retry').hidden=false;}finally{locked=false;}}
+    catch(e){$('gift-error').textContent=e.message;retryAction=fn;$('gift-retry').hidden=false;}finally{locked=false;if(closeRequested){closeRequested=false;void close();}}}
   $('gift-retry').onclick=()=>run(retryAction);
   function update(m){meta=m;$('gift-inbox').textContent=`プレゼント（${m.unopened}）`;$('gift-book').textContent=`プレゼントずかん（${Object.keys(m.counts).length}／25）`;}
   function show(title){$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();} }
-  async function close(){await run(async()=>{if(resultId)await store.acknowledge(resultId);resultId=null;dialog.close();opener?.focus({preventScroll:true});});}
+  let closing=false;
+  async function close(){if(locked){closeRequested=true;return;}if(closing)return;closing=true;try{if(resultId)await store.acknowledge(resultId);resultId=null;dialog.close();opener?.focus({preventScroll:true});}catch(e){$('gift-error').textContent=e.message;retryAction=close;$('gift-retry').hidden=false;}finally{closing=false;}}
   $('gift-close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
   async function results(result,animate=false){
     if(!result)return inbox();resultId=result.id;show(result.complete?'25種類コンプリート！ おめでとう！':'プレゼントを開けたよ！');
+    if(result.complete){const claim=await store.claimCelebration();if(claim.animate){const cheer=node('p','★ ★ ★ 25種類あつまったよ！ ★ ★ ★','gift-celebrate');content.append(cheer);}}
     const stage=image(box(false),'プレゼント箱');content.append(stage);
     if(animate){stage.classList.add('gift-shake');await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:900));}
     // The durable receipt can always be restored, even if this visual stage is interrupted.
@@ -77,7 +79,21 @@ export function mount({refresh,residents,busy}) {
   const gift=node('select');gift.setAttribute('aria-label','指定アイテム');for(const g of GIFTS)gift.add(new Option(`${g.name} ${'★'.repeat(g.rarity)}`,g.id));
   tools.append(pet,gift,button('指定したプレゼントを強制発見',()=>run(async()=>{const r=await store.force(pet.value,[gift.value]);update(r.meta);await announce(r.added);})),button('同じ箱を5個生成（重複確認）',()=>run(async()=>{update((await store.force(pet.value,Array(5).fill(gift.value))).meta);})),button('保存失敗を有効にする',()=>{store.injectFailure(true);$('gift-notice').textContent='開発用：保存失敗中';}),button('保存を復旧する',()=>{store.injectFailure(false);$('gift-notice').textContent='開発用：保存を復旧しました。再試行できます。';}),button('プレゼント試作データを初期化',()=>{if(confirm('このプレゼント試作の育成・コイン・全プレゼントを初期化しますか？'))run(async()=>{update((await store.reset()).meta);resultId=null;if(dialog.open)dialog.close();await refresh();});}));
   $('care-reset').hidden=true;
-  run(async()=>{update((await store.load()).meta);});
-  // Receipts are offered through the inbox; no forced modal on arrival.
-  setInterval(()=>{if(!locked)run(async()=>{const r=await store.load();update(r.meta);});},5000);
+  const count=node('select');count.setAttribute('aria-label','所有ペット数');for(const n of [0,1,2,3])count.add(new Option(`${n}匹`,n));count.value=3;
+  const level=node('input');level.type='number';level.min=1;level.max=10;level.value=1;level.setAttribute('aria-label','ペットのレベル');
+  const minutes=node('input');minutes.type='number';minutes.min=0;minutes.max=10080;minutes.value=60;minutes.setAttribute('aria-label','経過分');
+  const mode=node('select');mode.setAttribute('aria-label','時間判定モード');mode.add(new Option('起動中','active'));mode.add(new Option('非起動中','inactive'));
+  tools.prepend(count,level,button('所有数・レベルを設定',()=>run(async()=>{update((await store.configure(+count.value,+level.value)).meta);await refresh();})));
+  tools.append(minutes,mode,button('指定した分だけ時間を進める',()=>run(async()=>{const r=await store.simulate(+minutes.value,mode.value);update(r.meta);report(r.added);await refresh();})),
+    button('次のJST日付へ進める',()=>run(async()=>{const r=await store.load();const next=(Math.floor((r.meta.high+9*3600000)/86400000)+1)*86400000-9*3600000;const n=await store.simulate((next-r.meta.high)/60000,'inactive');update(n.meta);report(n.added);})),
+    button('図鑑残り1種類（3匹が必要）',()=>fixture(false)),button('全25種類を生成（3匹が必要）',()=>fixture(true)));
+  async function fixture(complete){if(!confirm('プレゼント履歴だけを確認用の状態に置き換えますか？'))return;await run(async()=>{await store.collectionFixture(complete);const r=await store.openGifts((await store.snapshot()).ids);update(r.meta);await results(r.result);});}
+  function report(added){const offline=added?.filter(f=>f.mode==='inactive').length||0;if(offline)$('gift-notice').textContent=`お留守番中にプレゼントを${offline}個見つけたよ！`;void announce(added?.filter(f=>f.mode!=='inactive'));}
+  window.addEventListener('gift-saved',e=>{update(e.detail.meta);report(e.detail.added);});
+  let enabled=true;
+  async function heartbeat(){if(!enabled)return;await run(async()=>{const r=await store.heartbeat(!document.hidden);update(r.meta);report(r.added);});}
+  document.addEventListener('visibilitychange',()=>{void heartbeat();});
+  window.addEventListener('pagehide',()=>{enabled=false;void store.heartbeat(false).catch(()=>{});});
+  window.addEventListener('pageshow',()=>{enabled=true;void heartbeat();});
+  void heartbeat();setInterval(()=>{if(!document.hidden)void heartbeat();},5000);
 }

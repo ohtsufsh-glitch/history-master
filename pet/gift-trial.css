@@ -7,3 +7,4 @@
 .gift-shake{animation:gift-shake .45s ease-in-out 2}@keyframes gift-shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
 .gift-marker{position:absolute;pointer-events:none;text-align:center;font-size:32px;z-index:9999}.gift-marker img{display:block;width:60px;height:60px}
 @media(prefers-reduced-motion:reduce){.gift-shake{animation:none}}
+.gift-celebrate{text-align:center;color:#825c00;background:#fff0a8;border-radius:12px;padding:1rem;animation:gift-celebrate .7s ease-in-out 2}@keyframes gift-celebrate{50%{transform:scale(1.04)}}@media(prefers-reduced-motion:reduce){.gift-celebrate{animation:none}}

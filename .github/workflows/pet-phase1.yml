@@ -15,6 +15,8 @@ on:
       - 'tests/pet_safari_purchase_test.py'
       - 'scripts/check_pet_image_delivery.py'
       - 'tests/pet_care_model_test.mjs'
+      - 'tests/pet_gift_trial_test.py'
+      - 'tests/pet_gift_clock_test.mjs'
       - 'tests/pet_gifts_test.mjs'
       - 'tests/pet_gifts_review_test.mjs'
       - 'tests/pet_gifts_refactor_test.mjs'
@@ -53,6 +55,7 @@ jobs:
       - name: Gift P1 asset verification, pure model and 20000-trial scenarios
         run: |
           python scripts/check_gift_assets.py
+          node tests/pet_gift_clock_test.mjs
           node tests/pet_gifts_test.mjs
           node tests/pet_gifts_refactor_test.mjs
           node tests/pet_gifts_review_test.mjs
@@ -67,6 +70,7 @@ jobs:
           if-no-files-found: error
       - name: Pet assets, deterministic behavior, browser and version regressions
         run: |
+          python -m unittest discover -s tests -p 'pet_gift_trial_test.py' -v
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase1_test.py' -v
           python -m unittest discover -s tests -p 'pet_care_test.py' -v
@@ -89,7 +93,9 @@ jobs:
         if: always()
         with:
           name: pet-phase1-captures
-          path: docs/pet-phase1/*.png
+          path: |
+            docs/pet-phase1/*.png
+            /tmp/pet-gift-captures/*.png
       - name: Capture stage 2 in Chromium
         run: python scripts/capture_pet_stage2.py "$RUNNER_TEMP/pet-stage2"
       - uses: actions/upload-artifact@v4
@@ -122,6 +128,7 @@ jobs:
         env:
           PET_BROWSER: webkit
         run: |
+          python -m unittest discover -s tests -p 'pet_gift_trial_test.py' -v
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_images_test.py' -v
           python -m unittest discover -s tests -p 'pet_safari_purchase_test.py' -v
@@ -139,6 +146,7 @@ jobs:
           path: |
             ${{ runner.temp }}/pet-image-delivery.json
             /tmp/pet-legacy-webkit.json
+            /tmp/pet-gift-captures/*.png
 
   formal-data:
     runs-on: ubuntu-latest
