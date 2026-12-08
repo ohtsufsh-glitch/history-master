@@ -1,9 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.83';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.83';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.83';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.84';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.84';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.84';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
+const giftTrial = location.pathname.endsWith('/gift-trial.html');
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.84') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -12,6 +14,7 @@ const PET_PRICE = formal && bridge?.free ? 0 : TRIAL_PET_PRICE;
 const purchase = (state,id,now) => trialPurchase(formal && bridge?.free ? {...state,coins:TRIAL_ITEMS.find(i=>i.id===id)?.cost??0}:state,id,now);
 const initialRecord = now => formal ? {schemaVersion:3,selectedPetId:null,pets:{},coins:0} : trialInitialRecord(now);
 const transact = (action,id,now,observedAt,target) => {
+  if(giftTrial)return giftStorage.careTransact(action,id,now,observedAt,target).then(result => { window.dispatchEvent(new CustomEvent('gift-saved',{detail:result})); return result; });
   if(!formal)return trialTransact(action,id,now,observedAt,target);
   if(!bridge)return Promise.reject(new Error('学習ホームからペットを開いてください。'));
   if(!['load','stroke','select','buy','adopt','adopt-free'].includes(action))return Promise.reject(new Error('正式画面では利用できません。'));
@@ -985,4 +988,9 @@ if(formal) {
   const resize=()=>{const style=getComputedStyle(document.body);bridge?.resize(document.querySelector('main').getBoundingClientRect().height+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));};
   new ResizeObserver(resize).observe(document.querySelector('main'));
   resize();
+}
+
+if (giftTrial) {
+  const { mount } = await import('./gift-ui.js?v=1.7.84');
+  mount({ refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }

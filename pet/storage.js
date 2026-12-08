@@ -1,5 +1,5 @@
-import { CHARACTERS } from './config.js?v=1.7.83';
-import { initialCare, elapse, strokeCare, purchase, dayJST, PET_PRICE } from './care.js?v=1.7.83';
+import { CHARACTERS } from './config.js?v=1.7.84';
+import { initialCare, elapse, strokeCare, purchase, dayJST, PET_PRICE } from './care.js?v=1.7.84';
 
 // This database never opens or migrates the main application's database.
 export const DB_NAME = 'history-master-pet-trial-v1';
@@ -75,43 +75,50 @@ export async function transact(action = 'load', id, now = Date.now(), observedAt
           // Only explicit, confirmed reset can replace invalid/unknown records.
           let record = action === 'reset' ? initialRecord(now) :
             exists.result === 0 ? initialRecord(now) : migrateRecord(read.result);
-          const target = targetId ?? record.selectedPetId;
-          const time = action === 'reset' ? now : Math.max(now, observedAt, ...Object.values(record.pets).map(p => p.updatedAt));
-          record = { ...record, pets: Object.fromEntries(Object.entries(record.pets).map(([key, pet]) => [key, elapse(pet, time)])) };
-          if (!Object.hasOwn(record.pets, target) && ['stroke', 'buy', 'select'].includes(action)) throw new TrialTargetError('お世話するペットを確認してください。');
-          const before = selectedCare(record, action === 'reset' ? record.selectedPetId : target);
-          let state = before, error, item;
-          if (action === 'stroke') { if (now >= state.updatedAt) state = strokeCare(state, now); }
-          else if (action === 'buy') ({ state, error, item } = purchase(state, id, now));
-          else if (action === 'select') record.selectedPetId = target;
-          else if (action === 'adopt' || action === 'adopt-free') {
-            if (!PET_IDS.includes(id) || !CHARACTERS[id]) error = 'このペットは準備中です。';
-            else if (action === 'adopt-free' && Object.keys(record.pets).length) error = '初回のお迎えは別のタブで完了しました。';
-            else if (action === 'adopt' && !Object.keys(record.pets).length) error = '所有状態が変わったため、追加購入を中止しました。最初のペットを無料で選び直してください。';
-            else if (Object.hasOwn(record.pets, id)) error = 'すでにお迎えしています。';
-            else if (action === 'adopt' && record.coins < PET_PRICE) error = `コインが足りません（あと${PET_PRICE - record.coins}枚）`;
-            else {
-              const { coins, ...pet } = initialCare(time);
-              if (action === 'adopt') record.coins -= PET_PRICE;
-              record.pets[id] = { ...pet, petId: id };
-              record.selectedPetId = id;
-            }
-          }
-          else if (action === 'grant') {
-            if (record.coins > Number.MAX_SAFE_INTEGER - 1000) error = '試用コインの上限です。';
-            else record.coins += 1000;
-          }
-          else if (!['load', 'reset'].includes(action)) throw new Error('Unknown trial action');
-          if (['stroke', 'buy'].includes(action)) {
-            record.selectedPetId = target;
-            const { coins, ...pet } = state;
-            record.coins = coins; record.pets[target] = pet;
-          }
+          result = reduceCare(record, action, id, now, observedAt, targetId);
+          record = result.record;
           record = validateRecord(record);
           if (exists.result === 0 || action === 'reset' || JSON.stringify(record) !== JSON.stringify(read.result)) store.put(record, KEY);
-          result = { record, state: selectedCare(record), error, item, gained: (state.points ?? 0) - (before.points ?? 0), oldPoints: before.points ?? 0 };
+
         } catch (e) { failure = e; tx.abort(); }
       };
     });
   } finally { db.close(); }
+}
+
+export function reduceCare(record, action, id, now, observedAt = now, targetId) {
+  const target = targetId ?? record.selectedPetId;
+  const time = action === 'reset' ? now : Math.max(now, observedAt, ...Object.values(record.pets).map(p => p.updatedAt));
+  record = { ...record, pets: Object.fromEntries(Object.entries(record.pets).map(([key, pet]) => [key, elapse(pet, time)])) };
+  if (!Object.hasOwn(record.pets, target) && ['stroke', 'buy', 'select'].includes(action)) throw new TrialTargetError('お世話するペットを確認してください。');
+  const before = selectedCare(record, action === 'reset' ? record.selectedPetId : target);
+  let state = before, error, item;
+  if (action === 'stroke') { if (now >= state.updatedAt) state = strokeCare(state, now); }
+  else if (action === 'buy') ({ state, error, item } = purchase(state, id, now));
+  else if (action === 'select') record.selectedPetId = target;
+  else if (action === 'adopt' || action === 'adopt-free') {
+    if (!PET_IDS.includes(id) || !CHARACTERS[id]) error = 'このペットは準備中です。';
+    else if (action === 'adopt-free' && Object.keys(record.pets).length) error = '初回のお迎えは別のタブで完了しました。';
+    else if (action === 'adopt' && !Object.keys(record.pets).length) error = '所有状態が変わったため、追加購入を中止しました。最初のペットを無料で選び直してください。';
+    else if (Object.hasOwn(record.pets, id)) error = 'すでにお迎えしています。';
+    else if (action === 'adopt' && record.coins < PET_PRICE) error = `コインが足りません（あと${PET_PRICE - record.coins}枚）`;
+    else {
+      const { coins, ...pet } = initialCare(time);
+      if (action === 'adopt') record.coins -= PET_PRICE;
+      record.pets[id] = { ...pet, petId: id };
+      record.selectedPetId = id;
+    }
+  }
+  else if (action === 'grant') {
+    if (record.coins > Number.MAX_SAFE_INTEGER - 1000) error = '試用コインの上限です。';
+    else record.coins += 1000;
+  }
+  else if (!['load', 'reset'].includes(action)) throw new Error('Unknown trial action');
+  if (['stroke', 'buy'].includes(action)) {
+    record.selectedPetId = target;
+    const { coins, ...pet } = state;
+    record.coins = coins; record.pets[target] = pet;
+  }
+  record = validateRecord(record);
+  return { record, state: selectedCare(record), error, item, gained: (state.points ?? 0) - (before.points ?? 0), oldPoints: before.points ?? 0 };
 }

@@ -1,0 +1,11 @@
+#gift-entry{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:1rem}#gift-entry p{flex-basis:100%;margin:0}
+#gift-dialog{box-sizing:border-box;width:min(680px,calc(100% - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:1rem;border:2px solid #b99570;border-radius:20px;background:#fffaf0;color:#443327}
+#gift-dialog::backdrop{background:#30241699}#gift-close{position:sticky;bottom:0;display:block;margin:.75rem 0 0 auto;background:#fff}
+.gift-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:.6rem}.gift-card{border:1px solid #dcc8a6;border-radius:16px;padding:.6rem;text-align:center;min-width:0;overflow-wrap:anywhere;background:#fff}
+.gift-card img,.gift-box{display:block;width:112px;height:112px;object-fit:contain;margin:auto}.gift-detail img{width:min(280px,100%);height:auto}.gift-card button{width:100%}.gift-stars{color:#775b08}.gift-ur{color:#946300;font-weight:bold;text-shadow:0 1px #ffdf78}.gift-new{color:#a82b47;font-weight:bold}
+#gift-tools{display:grid;gap:.5rem}#gift-tools label{display:grid;gap:.3rem}#gift-tools select,#gift-tools input{min-height:44px;max-width:100%;box-sizing:border-box}#gift-tools button,#gift-dialog button,#gift-entry button{min-height:44px;white-space:normal}
+.gift-shake{animation:gift-shake .45s ease-in-out 2}@keyframes gift-shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.gift-marker{position:absolute;pointer-events:none;text-align:center;font-size:32px;z-index:9999}.gift-marker img{display:block;width:60px;height:60px}
+@media(prefers-reduced-motion:reduce){.gift-shake{animation:none}}
+.gift-celebrate{text-align:center;color:#825c00;background:#fff0a8;border-radius:12px;padding:1rem;animation:gift-celebrate .7s ease-in-out 2}@keyframes gift-celebrate{50%{transform:scale(1.04)}}@media(prefers-reduced-motion:reduce){.gift-celebrate{animation:none}}
+.gift-dialog-feedback{position:sticky;top:0;z-index:2;background:#fffaf0}.gift-dialog-feedback p:empty{display:none}.gift-dialog-feedback p{color:#9b2737;white-space:pre-wrap}
