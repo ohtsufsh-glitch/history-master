@@ -168,3 +168,13 @@ class GiftTrialTest(unittest.TestCase):
         self.assertNotEqual(after['epoch'],before['epoch'])
         self.js("await s.careTransact('adopt-free','shiba');await s.careTransact('stroke');")
         self.assertEqual(self.js('return s.load();')['meta']['care']['pets']['shiba']['points'],5)
+
+    def test_batch_snapshots_at_click_not_at_list_display(self):
+        self.seed();self.js("await s.force('shiba',['gift_macaron']);")
+        self.page.locator('#gift-inbox').click();self.page.get_by_role('button',name='まとめて開ける（1個）').wait_for()
+        self.js("await s.force('shiba',['gift_candy']);")
+        self.page.get_by_role('button',name='まとめて開ける（1個）').click()
+        self.page.get_by_role('heading',name='プレゼントを開けたよ！').wait_for()
+        receipt=self.js('return s.pending();')['rows'][0]
+        self.assertEqual(sum(g['count'] for g in receipt['groups']),2)
+        self.assertEqual(self.js('return s.load();')['meta']['unopened'],0)

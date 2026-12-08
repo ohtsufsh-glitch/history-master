@@ -36,13 +36,13 @@ export function mount({refresh,residents,busy}) {
       card.append(image(g.image,g.name),node('h3',g.name),stars(g),node('p',group.isNew?'NEW':`累積 ${group.total}個`,group.isNew?'gift-new':''),node('p',`今回 ${group.count}個・所持 ${group.total}個`));grid.append(card);}
     content.append(grid);
   }
-  async function open(ids){await run(async()=>{const r=await store.openGifts(ids);update(r.meta);await results(r.result,true);});}
+  async function open(ids){await run(async()=>{const targets=ids??(await store.snapshot()).ids;const r=await store.openGifts(targets);update(r.meta);await results(r.result,true);});}
   async function inbox(){await run(async()=>{
     await store.readOfflineNotice();
     const p=await store.pending();if(p.rows.length){update(p.meta);await results(p.rows[0]);return;}
     const r=await store.inbox();update(r.meta);show('未開封のプレゼント');
     if(!r.rows.length){content.append(node('p','まだプレゼントはありません。'));return;}
-    const snapshot=await store.snapshot();content.append(button(`まとめて開ける（${snapshot.ids.length}個）`,()=>open(snapshot.ids)));
+    const snapshot=await store.snapshot();content.append(button(`まとめて開ける（${snapshot.ids.length}個）`,()=>open()));
     const grid=node('div',null,'gift-grid');for(const f of r.rows){const c=node('section',null,'gift-card');c.append(node('p',`${names(f.petId)}が発見`),image(box(false),'中身はお楽しみ'),node('p',date(f.at)),button('開ける',()=>open([f.id])));grid.append(c);}content.append(grid);
     if(r.meta.unopened>50)content.append(node('p','先に見つかった箱を50個ずつ表示します。まとめて開けると全件が対象です。'));
   });}
