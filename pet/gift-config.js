@@ -229,3 +229,19 @@ export const GIFTS = Object.freeze([
 export const CATEGORIES = Object.freeze(["sweets", "toys", "furniture", "books", "accessories"]);
 export const AFFINITIES = Object.freeze({shiba: Object.freeze([1,1.3,.9,.9,1]), sloth: Object.freeze([.9,.8,1.3,1.2,1]), bear: Object.freeze([1.2,1,1,.9,1.1])});
 export const DAILY_CAPS = Object.freeze({active:5, inactive:2});
+// Probability tuning parameters. Values unchanged from P1 v1.7.82.
+export const DISCOVERY = Object.freeze({
+  minLevel: 1, maxLevel: 10,
+  factorBase: 1, factorSlope: 1,
+  discovererWeightBase: 1, discovererWeightSlope: 1,
+  activeMeanMinutes: 12, inactiveMeanMinutes: 1440,
+  maxInactiveMinutes: 1440,
+  virtualActiveMinutes: 5, virtualInactiveMinutes: 1435
+});
+export const RARITY_RATE_COEFFICIENTS = Object.freeze([
+  Object.freeze([80,-33]), Object.freeze([16,9]),
+  Object.freeze([3.5,12.5]), Object.freeze([.5,11.5])
+]);
+export const RARITY_RATE_SCALE = 100;
+export const UNSEEN_MULTIPLIERS = Object.freeze([1,1,1,1,1,2,3,5,10,20]);
+export const SEEN_MULTIPLIER = 1;
