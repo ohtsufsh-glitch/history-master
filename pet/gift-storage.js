@@ -10,7 +10,7 @@ const tab = crypto.randomUUID();
 let epoch, failure = false;
 export const injectFailure = value => { failure = value; };
 const initial = now => ({ schema: 1, epoch: crypto.randomUUID(), care: initialRecord(now), high: now,
-  offset: 0, days: {}, seen: [], counts: {}, unopened: 0, complete: false, lease: null });
+  offlineNotice: 0, offset: 0, days: {}, seen: [], counts: {}, unopened: 0, complete: false, lease: null });
 function database() {
   return new Promise((resolve,reject) => {
     const q = indexedDB.open(DB_NAME, DB_VERSION);
@@ -52,7 +52,7 @@ export async function transaction(reducer, now = Date.now(), reset = false) {
 export function addFind(m,store,{giftId,petId,at,mode='forced',level}) {
   if(!GIFTS.some(g=>g.id===giftId)||!m.care.pets[petId])throw new Error('所有ペットとアイテムを選んでください。');
   const f={id:crypto.randomUUID(),giftId,petId,level:level??levelFromPoints(m.care.pets[petId].points),at,mode,opened:0};
-  store.put(f);m.unopened++;if(!m.seen.includes(giftId))m.seen.push(giftId);return f;
+  store.put(f);m.unopened++;if(mode==='inactive')m.offlineNotice=(m.offlineNotice||0)+1;if(!m.seen.includes(giftId))m.seen.push(giftId);return f;
 }
 export const load = () => transaction((m,{save})=>save());
 export const reset = () => transaction((m,{save})=>save(),Date.now(),true);
@@ -123,3 +123,5 @@ export const collectionFixture = complete => transaction((m,{finds,results,save}
 });
 
 export const claimCelebration = () => transaction((m,{save})=>{const animate=m.complete&&!m.celebrated;if(animate)m.celebrated=true;save({animate});});
+
+export const readOfflineNotice = () => transaction((m,{save})=>{m.offlineNotice=0;save();});

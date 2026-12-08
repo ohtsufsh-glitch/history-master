@@ -20,7 +20,7 @@ export function mount({refresh,residents,busy}) {
   async function run(fn){if(locked)return;locked=true;try{$('gift-error').textContent='';$('gift-retry').hidden=true;return await fn();}
     catch(e){$('gift-error').textContent=e.message;retryAction=fn;$('gift-retry').hidden=false;}finally{locked=false;if(closeRequested){closeRequested=false;void close();}}}
   $('gift-retry').onclick=()=>run(retryAction);
-  function update(m){meta=m;$('gift-inbox').textContent=`プレゼント（${m.unopened}）`;$('gift-book').textContent=`プレゼントずかん（${Object.keys(m.counts).length}／25）`;}
+  function update(m){meta=m;if(m.offlineNotice)$('gift-notice').textContent=`お留守番中にプレゼントを${m.offlineNotice}個見つけたよ！`;$('gift-inbox').textContent=`プレゼント（${m.unopened}）`;$('gift-book').textContent=`プレゼントずかん（${Object.keys(m.counts).length}／25）`;}
   function show(title){$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();} }
   let closing=false;
   async function close(){if(locked){closeRequested=true;return;}if(closing)return;closing=true;try{if(resultId)await store.acknowledge(resultId);resultId=null;dialog.close();opener?.focus({preventScroll:true});}catch(e){$('gift-error').textContent=e.message;retryAction=close;$('gift-retry').hidden=false;}finally{closing=false;}}
@@ -38,6 +38,7 @@ export function mount({refresh,residents,busy}) {
   }
   async function open(ids){await run(async()=>{const r=await store.openGifts(ids);update(r.meta);await results(r.result,true);});}
   async function inbox(){await run(async()=>{
+    await store.readOfflineNotice();
     const p=await store.pending();if(p.rows.length){update(p.meta);await results(p.rows[0]);return;}
     const r=await store.inbox();update(r.meta);show('未開封のプレゼント');
     if(!r.rows.length){content.append(node('p','まだプレゼントはありません。'));return;}
