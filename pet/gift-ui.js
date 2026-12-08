@@ -48,7 +48,7 @@ export function mount({refresh,residents,busy,store}) {
     await run(async()=>{
       // A failed/unfinished display must remain in the durable pending inbox.
       if(allowAck&&resultId&&resultDisplayed)await store.acknowledge(resultId);
-      resultId=null;resultDisplayed=false;dialog.close();opener?.focus({preventScroll:true});
+      resultId=null;resultDisplayed=false;dialog.close();const destination=opener?.isConnected&&!opener.closest('[hidden]')?opener:$('gift-inbox');destination?.focus({preventScroll:true});
     });
   }
   $('gift-close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
@@ -134,7 +134,7 @@ export function mount({refresh,residents,busy,store}) {
       if(!q.pending.length){removeAnimation(id);continue;}
       if(busy()||!e.images||!['idle','walk','sit','sleep','blink','depth'].includes(e.model.state))continue;
       q.pending.shift();e.model.enter('happy');
-      const marker=node('span',null,'gift-marker');marker.append(node('span','！','gift-exclamation'));marker.dataset.petId=id;marker.append(image(box(false),''));$('room').append(marker);placeMarker(marker,e);
+      const marker=node('span',null,'gift-marker');marker.append(node('span','！','gift-exclamation'));marker.setAttribute('aria-hidden','true');marker.dataset.petId=id;marker.append(image(box(false),''));$('room').append(marker);placeMarker(marker,e);
       q.active={marker,until:Date.now()+(matchMedia('(prefers-reduced-motion: reduce)').matches?700:1800)};
     }
     if(!animations.size&&animationTimer!==null){clearInterval(animationTimer);animationTimer=null;}

@@ -3280,6 +3280,7 @@ async function exportBackup() {
   $("backup-export").disabled = true;
   try {
     const snapshot = await snapshotAllStores();
+    giftContract.validate(snapshot);
     const now = new Date();
     const content = JSON.stringify({
       backupFormat: BACKUP_FORMAT,

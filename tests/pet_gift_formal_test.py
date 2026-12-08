@@ -176,6 +176,9 @@ class FormalGiftTest(unittest.TestCase):
         self.page.locator('#open-admin').click()
         if not self.page.locator('#admin-backup-group').evaluate('e=>e.open'):self.page.locator('#admin-backup-group > summary').click()
         self.page.locator('#toggle-backup').click()
+        with self.page.expect_download() as event:self.page.locator('#backup-export').click()
+        backup=json.loads(Path(event.value.path()).read_text())
+        self.assertEqual(backup['backupVersion'],12);self.assertEqual(len(backup['data']['petGiftDiscoveries']),28)
         for version,name in [(12,'backup-preview'),(11,'legacy-warning')]:
             backup['backupVersion']=version
             self.page.locator('#backup-file').set_input_files({'name':f'synthetic-v{version}.json','mimeType':'application/json','buffer':json.dumps(backup).encode()})
@@ -203,3 +206,13 @@ class FormalGiftTest(unittest.TestCase):
           const after=await snapshotAllStores();return {failed,unchanged:JSON.stringify(before)===JSON.stringify(after)};
         }""")
         self.assertEqual(result,dict(failed=True,unchanged=True))
+    def test_formal_save_retry_preserves_box_and_focus_after_last_open(self):
+        self.start();self.seed(1);frame=self.page.frame_locator('iframe')
+        frame.locator('#gift-chest').click()
+        self.page.evaluate("()=>{window.originalGiftAdd=IDBObjectStore.prototype.add;IDBObjectStore.prototype.add=function(v){if(this.name==='petGiftResults')throw new Error('synthetic write failure');return originalGiftAdd.call(this,v)}}")
+        frame.get_by_role('button',name='開ける',exact=True).click();frame.locator('#gift-dialog-retry').wait_for(state='visible')
+        self.assertEqual(frame.locator('#gift-chest-count').inner_text(),'1')
+        self.page.evaluate('()=>{IDBObjectStore.prototype.add=originalGiftAdd}')
+        frame.locator('#gift-dialog-retry').click();frame.locator('.gift-card h3').wait_for()
+        frame.locator('#gift-chest').wait_for(state='hidden');frame.locator('#gift-close').click()
+        self.assertEqual(frame.locator('body').evaluate('()=>document.activeElement.id'),'gift-inbox')
