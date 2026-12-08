@@ -49,6 +49,7 @@ export async function operate(db,session,current,action,arg,visible) {
             const ids=[...new Set(arg)],found=[];let left=ids.length;
             const finish=()=>{try{
               const at=found.reduce((a,f)=>Math.max(a,f.at),Math.max(Date.now(),m.lastOpen+1));
+              if(!time(at))throw new Error('開封日時が保存できる範囲を超えています。端末の日時とバックアップを確認してください。');
               const receipt=reveal(m,found,at,crypto.randomUUID(),p.profile);
               for(const f of found)finds.put(f);
               if(receipt){m.lastOpen=at;results.add(receipt);const q=results.count();q.onsuccess=()=>{if(q.result>100000)abort(new Error('未確認結果が多すぎます。結果を確認してから、もう一度試してください。'));};}save({result:receipt});

@@ -216,3 +216,18 @@ class FormalGiftTest(unittest.TestCase):
         frame.locator('#gift-dialog-retry').click();frame.locator('.gift-card h3').wait_for()
         frame.locator('#gift-chest').wait_for(state='hidden');frame.locator('#gift-close').click()
         self.assertEqual(frame.locator('body').evaluate('()=>document.activeElement.id'),'gift-inbox')
+    def test_maximum_restored_open_time_cannot_create_invalid_timestamp(self):
+        self.start();self.seed(2)
+        result=self.page.evaluate("""async()=>{
+          const ids=(await gift('snapshot')).ids;await gift('open',ids.slice(0,1));closeFormalPet();await runnerTransaction(['petGiftStates'],()=>{});
+          await runnerTransaction(['petGiftStates','petGiftDiscoveries','petGiftResults'],(tx,d)=>{
+            for(const m of d.petGiftStates)if(m.profile==='student')tx.objectStore('petGiftStates').put({...m,lastOpen:8640000000000000});
+            for(const f of d.petGiftDiscoveries)if(f.opened)tx.objectStore('petGiftDiscoveries').put({...f,openedAt:8640000000000000});
+            for(const r of d.petGiftResults)tx.objectStore('petGiftResults').put({...r,at:8640000000000000});
+          });
+          const before=await snapshotAllStores();validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:12,data:before});
+          const p=before.petStates.find(p=>p.profile==='student');let refused=false;
+          try{await giftContract.operate(db,{profile:p.profile,epoch:p.epoch,owner:crypto.randomUUID()},()=>true,'open',ids.slice(1),true)}catch{refused=true}
+          return {refused,unchanged:JSON.stringify(before)===JSON.stringify(await snapshotAllStores())};
+        }""")
+        self.assertEqual(result,dict(refused=True,unchanged=True))
