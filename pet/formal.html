@@ -4,35 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>わくわくペット｜正式版</title>
-<link rel="stylesheet" href="style.css?v=1.7.80">
+<link rel="stylesheet" href="style.css?v=1.7.81">
 <style>
 html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin:0 auto} [hidden]{display:none!important}
-.care-layout {grid-template-columns:none;grid-template-rows:none;grid-template-areas:"stats" "room" "actions"}
+.care-layout {grid-template-columns:none;grid-template-rows:none;grid-template-areas:"room" "actions" "stats"}
 .care-layout > #room {height:clamp(200px,calc(var(--formal-vh,600px)*.3),400px)}
 @media(min-width:760px) {
-  html[data-formal-landscape] .care-layout {grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);grid-template-rows:1fr auto;grid-template-areas:"room stats" "room actions"}
+  html[data-formal-landscape] .care-layout {grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);grid-template-rows:auto 1fr;grid-template-areas:"room actions" "room stats"}
   html[data-formal-landscape] .care-layout > #room {height:max(270px,calc(var(--formal-vh,600px)*.64))}
 }
 #shop {top:var(--formal-shop-top,8px);bottom:auto;margin:0 auto;max-height:var(--formal-shop-height,80vh);overscroll-behavior:contain}
 #shop-cancel {position:sticky;bottom:0;background:#fffdf7}
+#save-status:empty, #growth:empty, #adoption-message:empty, .adoption-reason:empty {display:none}
+/* Native disabled and the synchronous adoption guard remain active during gestures. */
+#adoptions button.temporary-lock:disabled {background:#fffdf7;border-color:#bba487;color:inherit;opacity:1}
+#adoptions button.temporary-lock:disabled:hover {background:#f3ead8}
 .actions button[aria-disabled="true"] {opacity:.5;cursor:wait}
 </style>
 </head>
 <body>
 <main>
   <header><span class="badge">正式版</span><h1>わくわくペット</h1>
-  <p>ペットと、ひとやすみ。<strong>コイン・この端末に保存</strong></p></header>
+  </header>
   <div class="care-layout">
-  <section id="care-status" aria-label="しば犬の育成状態">
-    <div class="care-heading"><h2><span id="pet-name">しば犬</span> <span id="level">Lv.1</span></h2>
-    <select id="pet-list" aria-label="お世話するペット" hidden></select></div>
-    <label>なかよし <span id="points">0 / 40 Pt</span><progress id="friendship" max="1" value="0" aria-label="次のなかよしレベルまで"></progress></label>
-    <label>満腹度 <output id="fullness-value">70</output><progress id="fullness" max="100" value="70" aria-label="満腹度"></progress></label>
-    <label>ごきげん度 <output id="mood-value">70</output><progress id="mood" max="100" value="70" aria-label="ごきげん度"></progress></label>
-    <p id="care-message">いっしょに、のんびりしよう。</p>
-    <p>コイン：<strong id="coins">0枚</strong></p>
-    <p id="growth" role="status" aria-live="polite" aria-atomic="true"></p>
-  </section>
   <div id="room" aria-label="みんなのお部屋">
     <div class="window" aria-hidden="true"></div><div class="rug" aria-hidden="true"></div>
     <div id="shadow" aria-hidden="true" hidden></div>
@@ -51,11 +45,19 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
     <button id="replay" type="button" disabled hidden>もう一度再生</button>
     <span id="status" aria-hidden="true">準備中</span>
   </div>
+  <section id="care-status" aria-label="しば犬の育成状態">
+    <div class="care-heading"><h2><span id="pet-name">しば犬</span> <span id="level">Lv.1</span></h2>
+    <select id="pet-list" aria-label="お世話するペット" hidden></select></div>
+    <label>なかよし <span id="points">0 / 40 Pt</span><progress id="friendship" max="1" value="0" aria-label="次のなかよしレベルまで"></progress></label>
+    <label>満腹度 <output id="fullness-value">70</output><progress id="fullness" max="100" value="70" aria-label="満腹度"></progress></label>
+    <label>ごきげん度 <output id="mood-value">70</output><progress id="mood" max="100" value="70" aria-label="ごきげん度"></progress></label>
+    <p id="care-message" hidden></p>
+    <p>コイン：<strong id="coins">0枚</strong></p>
+    <p id="growth" role="status" aria-live="polite" aria-atomic="true"></p>
+  </section>
   </div>
   <div id="adoptions" aria-label="新しいペット"></div>
   <p id="adoption-message" role="status" aria-live="polite"></p>
-  <p class="memory-note">育成データは学習データといっしょに、このブラウザ・端末に保存されます。完全バックアップで保存してください。端末間の自動同期には対応していません。</p>
-  <p class="hint">ペットをタップ、または上で指やマウスを動かしてね。キーボードでもボタンを押せます。</p>
   <p id="motion-note" hidden>動きを減らす設定に合わせ、自動歩行・ジャンプや呼吸の動きを控えています。調整パネルでは各動作を確認できます。</p>
   <details id="panel" hidden inert><summary>開発用・動きの調整</summary>
     <p>調整対象：<strong id="panel-target"></strong></p>
@@ -93,7 +95,6 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
     <p id="shop-message" role="status"></p>
     <button id="shop-cancel">キャンセル</button>
   </dialog>
-  <footer>学習でためたコインで、ペットを育てよう。</footer>
 </main>
-<script type="module" src="pet.js?v=1.7.80"></script>
+<script type="module" src="pet.js?v=1.7.81"></script>
 </body></html>

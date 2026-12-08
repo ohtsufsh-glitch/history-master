@@ -666,8 +666,8 @@
     .runner-retire-actions button { flex:1 1 10rem; min-height:48px; overflow-wrap:anywhere; }
     #runner-retire-confirm { color:#8b2438; border:2px solid #a94b5a; background:#fff; }
   </style>
-  <link rel="stylesheet" href="./runner/balance.css?v=1.7.80">
-  <link rel="stylesheet" href="./runner/selection.css?v=1.7.80">
+  <link rel="stylesheet" href="./runner/balance.css?v=1.7.81">
+  <link rel="stylesheet" href="./runner/selection.css?v=1.7.81">
 </head>
 <body>
 <!-- 立体的な金貨イラスト：ホーム・正解時に共用 -->
@@ -748,8 +748,11 @@
     </section>
 
     <div class="home-panel arcade-home-panel">
-      <div class="panel-head"><div><span class="section-kicker">PET</span><h3>わくわくペット</h3></div><div class="arcade-home-cost">入場無料</div></div>
-      <p>最初の1匹は無料</p><p id="pet-home-status">所有状況を確認しています…</p>
+      <div class="panel-head"><div><span class="section-kicker">ARCADE</span><h3>🐕 わくわくペット</h3></div><div class="arcade-home-cost">入場無料</div></div>
+      <div class="arcade-home-body">
+        <div class="arcade-home-preview" aria-hidden="true">🐕 <span>🦥</span> 🧸</div>
+        <div class="arcade-home-copy"><p>かわいいペットをお迎えして育てよう！</p><p class="small muted">最初の1匹は無料</p><p id="pet-home-status" class="small muted">所有状況を確認しています…</p></div>
+      </div>
       <button id="open-pet" class="primary arcade-entry" type="button">ペットに会いに行く →</button>
     </div>
     </div>
@@ -1065,11 +1068,11 @@
     <div class="manager-actions"><button id="feedback-save" class="primary" type="submit">保存する</button><button id="feedback-cancel" type="button">キャンセル</button></div>
   </form>
 </dialog>
-<script src="./question-images.js?v=1.7.80"></script>
+<script src="./question-images.js?v=1.7.81"></script>
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.80";
+const APP_VERSION = "v1.7.81";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -3364,7 +3367,7 @@ function summarizeRunnerPlays(records, who) {
 // C3-B 内部API。無料試遊のURL/選択UIからは呼ばない。
 let runnerModelPromise;
 function loadRunnerModel() {
-  return runnerModelPromise ||= import('./runner/game.js?v=1.7.80');
+  return runnerModelPromise ||= import('./runner/game.js?v=1.7.81');
 }
 function runnerTransaction(names, action, {mode='readwrite', keys={}}={}) {
   return new Promise((resolve,reject)=>{
@@ -3811,7 +3814,7 @@ async function startFormalRunner(ctx,d,m) {
   const frame=current.frame;
   frame.title='わくわくランナー';frame.className='runner-formal-frame';
   frame.onload=()=>{if(formalRunner===current){frame.contentWindow.mountFormalRunner(current.bridge);choices();}};
-  frame.src='./runner/?embedded=1&v=1.7.80';
+  frame.src='./runner/?embedded=1&v=1.7.81';
   $('runner-frame-host').replaceChildren(frame);choices();
 }
 // Parent owns profile, database and the lifetime of each bridge closure.
@@ -3824,8 +3827,9 @@ async function renderFormalPet() {
   const frame=document.createElement('iframe'), who=profile;
   frame.title='わくわくペット';frame.style.cssText='display:block;width:100%;border:0;height:900px;overflow:hidden;overflow-anchor:none';
   const session={frame,profile:who,epoch:null,active:true};formalPet=session;
-  $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'学習でためたコインで育てよう。';
-  frame.src='./pet/formal.html?v=1.7.80';$('pet-frame-host').replaceChildren(frame);
+  $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'';
+  $('pet-host-status').hidden=who!=='test';
+  frame.src='./pet/formal.html?v=1.7.81';$('pet-frame-host').replaceChildren(frame);
 }
 window.connectFormalPet = source => {
   const session=formalPet;
@@ -5367,7 +5371,7 @@ $("plush-detail-dialog").addEventListener("click",event=>{
 (async () => {
   try {
     $("app-version").textContent=`アプリバージョン：${APP_VERSION}`;
-    petContract = await import("./pet/formal.js?v=1.7.80");
+    petContract = await import("./pet/formal.js?v=1.7.81");
     db = await openDatabase();
     populateManagementEras();
     for(const [id,label] of ERAS) {
