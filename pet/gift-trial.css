@@ -8,3 +8,4 @@
 .gift-marker{position:absolute;pointer-events:none;text-align:center;font-size:32px;z-index:9999}.gift-marker img{display:block;width:60px;height:60px}
 @media(prefers-reduced-motion:reduce){.gift-shake{animation:none}}
 .gift-celebrate{text-align:center;color:#825c00;background:#fff0a8;border-radius:12px;padding:1rem;animation:gift-celebrate .7s ease-in-out 2}@keyframes gift-celebrate{50%{transform:scale(1.04)}}@media(prefers-reduced-motion:reduce){.gift-celebrate{animation:none}}
+.gift-dialog-feedback{position:sticky;top:0;z-index:2;background:#fffaf0}.gift-dialog-feedback p:empty{display:none}.gift-dialog-feedback p{color:#9b2737;white-space:pre-wrap}

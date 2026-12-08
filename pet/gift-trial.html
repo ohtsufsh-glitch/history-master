@@ -85,7 +85,7 @@
     <button id="shop-cancel">キャンセル</button>
   </dialog>
   <details id="gift-dev"><summary>開発用・プレゼント確認（通常抽選とは別）</summary><div id="gift-tools"></div></details>
-  <dialog id="gift-dialog" aria-labelledby="gift-title"><h2 id="gift-title" tabindex="-1"></h2><div id="gift-content"></div><button id="gift-close">閉じる</button></dialog>
+  <dialog id="gift-dialog" aria-labelledby="gift-title"><h2 id="gift-title" tabindex="-1"></h2><div class="gift-dialog-feedback"><p id="gift-dialog-error" role="alert"></p><button id="gift-dialog-retry" hidden>もう一度試す</button></div><details id="gift-dialog-dev"><summary>開発用・保存障害の確認</summary><button id="gift-dialog-fail">この画面で保存失敗を有効にする</button><button id="gift-dialog-recover">この画面で保存を復旧する</button><p id="gift-dialog-fault-status" role="status"></p></details><div id="gift-content"></div><button id="gift-close">閉じる</button></dialog>
   <footer>基本育成・お世話の独立試作です。試用データはこのブラウザに保存されます。</footer>
 </main>
 <script type="module" src="pet.js?v=1.7.84"></script>
