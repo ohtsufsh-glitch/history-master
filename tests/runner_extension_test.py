@@ -205,7 +205,7 @@ class RunnerExtensionCompatibilityTest(unittest.TestCase):
             const summary=summarizeRunnerPlays(await readAll('runnerPlays'),profile);
             if(summary.bestByStageCharacter[id+':bear'])throw Error('retire best');
             const next=await buy({profile,stageId:'S01',characterId:'bear'});if(next.stageId!=='S01'||next.snapshot.lives!==3)throw Error('choose after retire');
-          }return DB_VERSION===10&&BACKUP_VERSION===10;
+          }return DB_VERSION===11&&BACKUP_VERSION===11;
         }""",INPUTS))
 
 class RunnerExtensionFormalUITest(unittest.TestCase):

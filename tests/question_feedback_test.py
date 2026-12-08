@@ -3,6 +3,7 @@
 実行方法はquestion_editor_test.pyを参照。Safari実機の保証ではない。
 """
 import json
+import subprocess
 from pathlib import Path
 import unittest
 
@@ -389,8 +390,8 @@ class QuestionFeedbackTest(unittest.TestCase):
           await performReset({},true);await replaceAllStores(savedBackup);
         }''')
         self.assertEqual(self.snapshot(), before)
-        self.assertEqual(len(before), 17)
-        self.assertEqual(self.page.evaluate('[DB_VERSION,BACKUP_VERSION]'), [10, 10])
+        self.assertEqual(len(before), 19)
+        self.assertEqual(self.page.evaluate('[DB_VERSION,BACKUP_VERSION]'), [11, 11])
 
     def test_v8_backup_rejects_bad_reports(self):
         self.seed()
@@ -465,12 +466,13 @@ class QuestionFeedbackTest(unittest.TestCase):
         context = self.browser.new_context()
         page = context.new_page()
         source = (Path(__file__).resolve().parents[1] / 'index.html').read_text()
-        old = source.replace('const DB_VERSION = 10;', 'const DB_VERSION = 7;')
+        old = subprocess.check_output(['git','show','a043e617:index.html'], cwd=Path(__file__).resolve().parents[1], text=True).replace('const DB_VERSION = 10;', 'const DB_VERSION = 7;')
         old = old.replace('      if (!database.objectStoreNames.contains("questionFeedback")) database.createObjectStore("questionFeedback", {keyPath:"reportId"});', '')
         old = old.replace(', "questionFeedback", "studySets", "runnerPlays"];', '];')
         old = old.replace('      if (!database.objectStoreNames.contains("runnerPlays")) database.createObjectStore("runnerPlays", {keyPath:"id"});', '')
         old = old.replace('      if (!database.objectStoreNames.contains("studySets")) database.createObjectStore("studySets", {keyPath:"key"});', '')
         old = old.replace('  const sets=await readAll("studySets");', '  const sets=[];')
+        old = old.replace('  await refreshRunnerHome(ctx);', '') # v7 has no runner store or home card
         page.route(self.url, lambda route: route.fulfill(body=old, content_type='text/html'))
         page.goto(self.url); self.ready(page)
         from plush_test import FIXTURE_HELPERS
@@ -481,7 +483,7 @@ class QuestionFeedbackTest(unittest.TestCase):
         page.unroute(self.url)
         page.reload(); self.ready(page)
         after = self.snapshot(page)
-        self.assertEqual(page.evaluate('[db.version,db.objectStoreNames.length]'), [10, 17])
+        self.assertEqual(page.evaluate('[db.version,db.objectStoreNames.length]'), [11, 19])
         for name in before:
             self.assertEqual(after[name], before[name], name)
         self.assertEqual(after['questionFeedback'], [])
@@ -504,12 +506,13 @@ class QuestionFeedbackTest(unittest.TestCase):
         context = self.browser.new_context()
         page = context.new_page()
         source = (Path(__file__).resolve().parents[1] / 'index.html').read_text()
-        old = source.replace('const DB_VERSION = 10;', 'const DB_VERSION = 7;')
+        old = subprocess.check_output(['git','show','a043e617:index.html'], cwd=Path(__file__).resolve().parents[1], text=True).replace('const DB_VERSION = 10;', 'const DB_VERSION = 7;')
         old = old.replace('      if (!database.objectStoreNames.contains("questionFeedback")) database.createObjectStore("questionFeedback", {keyPath:"reportId"});', '')
         old = old.replace(', "questionFeedback", "studySets", "runnerPlays"];', '];')
         old = old.replace('      if (!database.objectStoreNames.contains("runnerPlays")) database.createObjectStore("runnerPlays", {keyPath:"id"});', '')
         old = old.replace('      if (!database.objectStoreNames.contains("studySets")) database.createObjectStore("studySets", {keyPath:"key"});', '')
         old = old.replace('  const sets=await readAll("studySets");', '  const sets=[];')
+        old = old.replace('  await refreshRunnerHome(ctx);', '') # v7 has no runner store or home card
         page.route(self.url, lambda route: route.fulfill(body=old, content_type='text/html'))
         page.goto(self.url); self.ready(page)
         from plush_test import FIXTURE_HELPERS

@@ -266,7 +266,7 @@ class RunnerIntegrationTest(unittest.TestCase):
     def test_home_spacing_and_choices_below_game(self):
         self.page.set_viewport_size(dict(width=390,height=844))
         metrics=self.page.evaluate("""()=>{
-          const crane=document.querySelector('#game-center-home'),runner=document.querySelector('.runner-home-panel'),weak=crane.previousElementSibling;
+          const crane=document.querySelector('#game-center-home'),runner=document.querySelector('.runner-home-panel'),weak=crane.parentElement.previousElementSibling;
           return {gap:runner.getBoundingClientRect().top-crane.getBoundingClientRect().bottom,
             other:crane.getBoundingClientRect().top-weak.getBoundingClientRect().bottom,
             styles:[crane,runner].map(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.padding,s.boxShadow]})};
