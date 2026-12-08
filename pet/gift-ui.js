@@ -26,7 +26,7 @@ export function mount({refresh,residents,busy}) {
   async function close(){if(locked){closeRequested=true;return;}if(closing)return;closing=true;try{if(resultId)await store.acknowledge(resultId);resultId=null;dialog.close();opener?.focus({preventScroll:true});}catch(e){$('gift-error').textContent=e.message;retryAction=close;$('gift-retry').hidden=false;}finally{closing=false;}}
   $('gift-close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
   async function results(result,animate=false){
-    if(!result)return inbox();resultId=result.id;show(result.complete?'25種類コンプリート！ おめでとう！':'プレゼントを開けたよ！');
+    if(!result){show('開封状態が更新されました');content.append(node('p','別の画面で開封済みです。'),button('確定済み結果を確認',inbox));return;}resultId=result.id;show(result.complete?'25種類コンプリート！ おめでとう！':'プレゼントを開けたよ！');
     if(result.complete){const claim=await store.claimCelebration();if(claim.animate){const cheer=node('p','★ ★ ★ 25種類あつまったよ！ ★ ★ ★','gift-celebrate');content.append(cheer);}}
     const stage=image(box(false),'プレゼント箱');content.append(stage);
     if(animate){stage.classList.add('gift-shake');await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:900));}

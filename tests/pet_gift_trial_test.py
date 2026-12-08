@@ -158,3 +158,12 @@ class GiftTrialTest(unittest.TestCase):
         self.assertTrue(self.page.locator('#sprite').get_attribute('data-frame').startswith('eat_'))
         self.page.locator('.gift-marker').wait_for()
         self.assertEqual(self.js('return s.load();')['meta']['unopened'],1)
+
+    def test_reset_clears_virtual_clock_and_keeps_old_epoch_rejected(self):
+        self.seed();self.js("await s.simulate(10080,'inactive');")
+        before=self.js('return s.load();')['meta']
+        after=self.js('return s.reset();')['meta']
+        self.assertEqual(after['offset'],0);self.assertLess(after['high'],before['high']-6*86400000)
+        self.assertNotEqual(after['epoch'],before['epoch'])
+        self.js("await s.careTransact('adopt-free','shiba');await s.careTransact('stroke');")
+        self.assertEqual(self.js('return s.load();')['meta']['care']['pets']['shiba']['points'],5)

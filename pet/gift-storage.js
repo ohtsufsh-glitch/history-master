@@ -42,7 +42,7 @@ export async function transaction(reducer, now = Date.now(), reset = false) {
       const m=q.result || initial(now);
       if(m.schema!==1)throw new TrialDataError('未対応の試作データです。');
       if(epoch && epoch!==m.epoch)throw new Error('別のタブで初期化されました。このページを再読み込みしてください。');
-      const current=reset?initial(Math.max(now,m.high)):m;
+      const current=reset?initial(now):m;
       if(reset){finds.clear();results.clear();}
       const save=extra=>{if(failure)throw new Error('開発用の保存失敗です。復旧して再試行してください。');meta.put(current,'state');result={...extra,meta:current,epoch:current.epoch};};
       reducer(current,{finds,results,save,abort,tx});
