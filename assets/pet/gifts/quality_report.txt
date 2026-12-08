@@ -1,0 +1,18 @@
+P1 accepted asset verification, 2026-12-08 JST
+Original ZIP SHA-256: 1060e3152ec08f3fd871307437a9cb030b9de7dead131216745354f3cd6bb4b5
+27/27: 512x512 RGBA VP8L; transparent outer edges; SHA-256, bytes, alpha_bbox match original metadata; no duplicate images.
+Image bytes: 3918368
+Approved rename only: gift_fairy_tale_book.webp -> gift_fairy_book.webp; gift_pearl_necklace.webp -> gift_pearl.webp. No image bytes modified.
+Safari actual device rendering not verified.
+
+Original delivery report:
+検証結果
+・25種類＋開封用2枚＝27枚、重複なし。
+・全27枚 512×512、RGBA、VP8L、透明画素あり、外周透明。保存後のRGBA画素一致を確認。
+・SHA-256、ファイルサイズ、外接矩形を記録。
+・既存3種は元画像から変換のみ。新規デザインの再生成なし。
+・集合画像から各アイテムを抽出し、広い半透明光彩や孤立したノイズを除去。微細な輪郭・元画像の精細さには差が残る可能性。
+・箱は共通倍率・共通下端位置。実機で開封時の切替確認が必要。
+・Safari実機評価未実施。
+・既定の3ID以外は命名案。
+・クッキー、ボール、ミニぬいぐるみは収録しない。

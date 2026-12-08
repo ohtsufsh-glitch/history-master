@@ -15,6 +15,9 @@ on:
       - 'tests/pet_safari_purchase_test.py'
       - 'scripts/check_pet_image_delivery.py'
       - 'tests/pet_care_model_test.mjs'
+      - 'tests/pet_gifts_test.mjs'
+      - 'scripts/check_gift_assets.py'
+      - 'scripts/simulate_pet_gifts.mjs'
       - 'tests/pet_personality_model_test.mjs'
       - 'tests/pet_personality_test.py'
       - 'tests/app_version_test.py'
@@ -29,7 +32,7 @@ permissions:
 jobs:
   pet-phase1:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,6 +43,19 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright pillow
       - run: python -m playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Gift P1 asset verification, pure model and 20000-trial scenarios
+        run: |
+          python scripts/check_gift_assets.py
+          node tests/pet_gifts_test.mjs
+          node scripts/simulate_pet_gifts.mjs "$RUNNER_TEMP/pet-gifts-simulation.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pet-gifts-p1-simulation
+          path: ${{ runner.temp }}/pet-gifts-simulation.json
+          if-no-files-found: error
       - name: Pet assets, deterministic behavior, browser and version regressions
         run: |
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
