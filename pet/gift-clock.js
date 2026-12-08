@@ -1,7 +1,7 @@
 // Pure time reducer. Caller commits this state and all emitted finds in one transaction.
-import { discoveryTiming, drawGift, levelFromPoints } from './gifts.js?v=1.7.84';
-import { DAILY_CAPS, DISCOVERY } from './gift-config.js?v=1.7.84';
-import { dayJST } from './care.js?v=1.7.84';
+import { discoveryTiming, drawGift, levelFromPoints } from './gifts.js?v=1.7.85';
+import { DAILY_CAPS, DISCOVERY } from './gift-config.js?v=1.7.85';
+import { dayJST } from './care.js?v=1.7.85';
 export const DAY=86400000, LEASE=15000;
 export function advance(m, now, mode, rng=Math.random) {
   if(!Number.isSafeInteger(now)||now<0||!Object.hasOwn(DAILY_CAPS,mode))throw new Error('Invalid time');

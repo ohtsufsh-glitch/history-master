@@ -33,7 +33,7 @@ class FormalPetTest(unittest.TestCase):
 
     def install(self):
         self.page.evaluate(base.FIXTURE_HELPERS)
-        self.page.evaluate("async()=>{await plushInstall(plushFixture([]));window.petSession={profile:'student',epoch:null};window.petOp=async(action,id=null,target=null,transactionId=crypto.randomUUID(),s=petSession)=>{const r=await runnerTransaction(['petStates','petTransactions','coinEvents','reviewEvents','coinSpends','arcadePlays','runnerPlays'],(tx,d)=>petContract.apply(tx,d,s,{action,id,target,transactionId},availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,s.profile)));s.epoch=r.record.epoch;return r;};await petOp('load');}")
+        self.page.evaluate("async()=>{await plushInstall(plushFixture([]));window.petSession={profile:'student',epoch:null};window.petOp=async(action,id=null,target=null,transactionId=crypto.randomUUID(),s=petSession)=>{const r=await runnerTransaction(['petStates','petTransactions','coinEvents','reviewEvents','coinSpends','arcadePlays','runnerPlays','petGiftStates'],(tx,d)=>{const r=petContract.apply(tx,d,s,{action,id,target,transactionId},availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,s.profile));const m=d.petGiftStates.find(m=>m.profile===s.profile);if(!m||m.epoch!==r.record.epoch)tx.objectStore('petGiftStates').put(giftContract.initial(s.profile,r.record.epoch,Date.now()));return r;});s.epoch=r.record.epoch;return r;};await petOp('load');}")
 
     def test_atomic_prices_idempotence_profiles_and_all_items(self):
         self.install()
@@ -185,9 +185,10 @@ class FormalPetTest(unittest.TestCase):
           const after=await snapshotAllStores();
           const valid=validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:11,data:before});
           await replaceAllStores(valid);const restored=await snapshotAllStores();
+          const giftConsistency=restored.petGiftStates.every(g=>g.epoch===restored.petStates.find(p=>p.profile===g.profile).epoch&&g.unopened===0);
           const changedEpoch=restored.petStates[0].epoch!==before.petStates[0].epoch;
           restored.petStates[0].epoch=before.petStates[0].epoch;
-          return {failed,unchanged:JSON.stringify(before)===JSON.stringify(after),changedEpoch,roundtrip:JSON.stringify(before)===JSON.stringify(restored)};
+          return {failed,unchanged:JSON.stringify(before)===JSON.stringify(after),changedEpoch,roundtrip:Object.keys(before).filter(k=>!k.startsWith('petGift')&&k!=='petStates').every(k=>JSON.stringify(before[k])===JSON.stringify(restored[k]))&&JSON.stringify(before.petStates)===JSON.stringify(restored.petStates)&&giftConsistency};
         }""")
         self.assertEqual(r,dict(failed=True,unchanged=True,changedEpoch=True,roundtrip=True))
 

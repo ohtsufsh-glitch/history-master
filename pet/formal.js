@@ -1,5 +1,5 @@
-import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.84';
-import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.84';
+import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.85';
+import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.85';
 export const emptyState = (profile, epoch = crypto.randomUUID()) => ({schemaVersion:1, profile, epoch, selectedPetId:null, pets:{}});
 const profiles = ['student','test'], ids = ['shiba','sloth','bear'];
 const fields = (v, keys) => v && typeof v==='object' && !Array.isArray(v) && Object.keys(v).sort().join()===keys.sort().join();
@@ -49,7 +49,7 @@ export function apply(tx, d, session, request, balance) {
   validateState(record);
   if(epoch!==null && record.epoch!==epoch)throw new Error('保存データが変更されました。ホームから入り直してください。');
   if(epoch===null && action!=='load')throw new Error('連携を開始してください。');
-  const beforeRecord=structuredClone(record), now=Date.now();
+  const beforeRecord=structuredClone(record), now=request.parentTime??Date.now();
   const observedAt=request.observedAt??now;
   if(!Number.isSafeInteger(observedAt)||observedAt<0||observedAt>8640000000000000)fail();
   const time=Math.max(now,observedAt,...Object.values(record.pets).map(p=>p.updatedAt));

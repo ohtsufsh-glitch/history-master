@@ -390,8 +390,8 @@ class QuestionFeedbackTest(unittest.TestCase):
           await performReset({},true);await replaceAllStores(savedBackup);
         }''')
         self.assertEqual(self.snapshot(), before)
-        self.assertEqual(len(before), 19)
-        self.assertEqual(self.page.evaluate('[DB_VERSION,BACKUP_VERSION]'), [11, 11])
+        self.assertEqual(len(before), 22)
+        self.assertEqual(self.page.evaluate('[DB_VERSION,BACKUP_VERSION]'), [12, 12])
 
     def test_v8_backup_rejects_bad_reports(self):
         self.seed()
@@ -483,7 +483,7 @@ class QuestionFeedbackTest(unittest.TestCase):
         page.unroute(self.url)
         page.reload(); self.ready(page)
         after = self.snapshot(page)
-        self.assertEqual(page.evaluate('[db.version,db.objectStoreNames.length]'), [11, 19])
+        self.assertEqual(page.evaluate('[db.version,db.objectStoreNames.length]'), [12, 22])
         for name in before:
             self.assertEqual(after[name], before[name], name)
         self.assertEqual(after['questionFeedback'], [])

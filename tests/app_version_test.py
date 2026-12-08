@@ -187,13 +187,13 @@ class DeliveryVersionTest(unittest.TestCase):
         for name in ['index.html', 'runner/index.html', 'runner/game.js',
                      'pet/index.html', 'pet/pet.js', 'pet/storage.js', 'pet/formal.js', 'pet/formal.html',
                      'pet/gifts.js', 'pet/gift-config.js', 'pet/gift-trial.html',
-                     'pet/gift-ui.js', 'pet/gift-storage.js', 'pet/gift-clock.js']:
+                     'pet/gift-ui.js', 'pet/gift-storage.js', 'pet/gift-clock.js', 'pet/gift-formal.js']:
             values = re.findall(r'[?&]v=([0-9]+\.[0-9]+\.[0-9]+)', (root / name).read_text())
             self.assertTrue(values, name)
             self.assertTrue(all(value == version for value in values), (name, values, version))
             refs.extend(values)
         # Existing 52 delivery references plus isolated gift trial module/image references.
-        self.assertEqual(len(refs), 69)
+        self.assertEqual(len(refs), 77)
         self.assertTrue(check.is_app_path('pet/storage.js'))
         for name in ['pet/gift-trial.html','pet/gift-clock.js','pet/gift-storage.js','pet/gift-ui.js','pet/gift-trial.css']:
             self.assertTrue(check.is_app_path(name), name)
