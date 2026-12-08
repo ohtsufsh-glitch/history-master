@@ -1,0 +1,226 @@
+{
+  "seed": 20261208,
+  "rng": "Mulberry32 (uint32)",
+  "trials": 20000,
+  "maxDays": 180,
+  "dayOrder": "prior-day points -> owned pets -> active Poisson/draws -> inactive Poisson/draws; discovered updated after each draw; immediate opening; growth starts next day",
+  "scenarios": [
+    {
+      "name": "baseline",
+      "assumptions": {
+        "name": "baseline"
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 30.1406,
+      "median": 30,
+      "p90": 34,
+      "completion30": 0.54855,
+      "completion45": 0.99905,
+      "meanDiscovered": {
+        "7": 7.67135,
+        "14": 13.70145,
+        "21": 19.7449,
+        "30": 24.4126
+      }
+    },
+    {
+      "name": "single-shiba",
+      "assumptions": {
+        "name": "single-shiba",
+        "adopt": [
+          1
+        ]
+      },
+      "completed": 0,
+      "censored": 20000,
+      "maxDiscovered": 23,
+      "meanCompletionDays": null,
+      "median": null,
+      "p90": null,
+      "completion30": 0,
+      "completion45": 0,
+      "meanDiscovered": {
+        "7": 7.60915,
+        "14": 13.56865,
+        "21": 19.30835,
+        "30": 22.8631
+      }
+    },
+    {
+      "name": "sequential",
+      "assumptions": {
+        "name": "sequential",
+        "adopt": [
+          1,
+          8,
+          15
+        ]
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 38.3602,
+      "median": 38,
+      "p90": 45,
+      "completion30": 0.04325,
+      "completion45": 0.90835,
+      "meanDiscovered": {
+        "7": 7.58755,
+        "14": 13.1236,
+        "21": 17.6717,
+        "30": 22.75585
+      }
+    },
+    {
+      "name": "active-2m",
+      "assumptions": {
+        "name": "active-2m",
+        "minutes": 2
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 32.53365,
+      "median": 32,
+      "p90": 37,
+      "completion30": 0.2798,
+      "completion45": 0.9925,
+      "meanDiscovered": {
+        "7": 6.5232,
+        "14": 12.0605,
+        "21": 17.91825,
+        "30": 23.7328
+      }
+    },
+    {
+      "name": "active-10m",
+      "assumptions": {
+        "name": "active-10m",
+        "minutes": 10
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 27.61585,
+      "median": 27,
+      "p90": 32,
+      "completion30": 0.80545,
+      "completion45": 1,
+      "meanDiscovered": {
+        "7": 9.253,
+        "14": 15.77585,
+        "21": 21.6252,
+        "30": 24.7893
+      }
+    },
+    {
+      "name": "growth-10pt",
+      "assumptions": {
+        "name": "growth-10pt",
+        "points": 10
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 63.90225,
+      "median": 63,
+      "p90": 76,
+      "completion30": 0,
+      "completion45": 0.0113,
+      "meanDiscovered": {
+        "7": 7.1319,
+        "14": 11.58405,
+        "21": 14.623,
+        "30": 17.41355
+      }
+    },
+    {
+      "name": "initial-max",
+      "assumptions": {
+        "name": "initial-max",
+        "max": true
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 14.39545,
+      "median": 14,
+      "p90": 18,
+      "completion30": 0.9991,
+      "completion45": 1,
+      "meanDiscovered": {
+        "7": 15.48715,
+        "14": 24.324,
+        "21": 24.9736,
+        "30": 24.9991
+      }
+    },
+    {
+      "name": "long-absence",
+      "assumptions": {
+        "name": "long-absence",
+        "minutes": 0,
+        "inactive": 10080
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 35.02365,
+      "median": 34,
+      "p90": 41,
+      "completion30": 0.09465,
+      "completion45": 0.971,
+      "meanDiscovered": {
+        "7": 5.7191,
+        "14": 10.7935,
+        "21": 16.29515,
+        "30": 22.6982
+      }
+    },
+    {
+      "name": "one-left",
+      "assumptions": {
+        "name": "one-left",
+        "initial": "one"
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 18.1921,
+      "median": 18,
+      "p90": 26,
+      "completion30": 0.9902,
+      "completion45": 1,
+      "meanDiscovered": {
+        "7": 24.0593,
+        "14": 24.2639,
+        "21": 24.695,
+        "30": 24.9902
+      }
+    },
+    {
+      "name": "exclusive-last",
+      "assumptions": {
+        "name": "exclusive-last",
+        "initial": "exclusive"
+      },
+      "completed": 20000,
+      "censored": 0,
+      "maxDiscovered": 25,
+      "meanCompletionDays": 27.8873,
+      "median": 28,
+      "p90": 33,
+      "completion30": 0.7013,
+      "completion45": 0.99905,
+      "meanDiscovered": {
+        "7": 22.0877,
+        "14": 22.4382,
+        "21": 23.33755,
+        "30": 24.6684
+      }
+    }
+  ],
+  "baselineWithinGuideline": true
+}
