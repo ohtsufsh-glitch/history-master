@@ -278,11 +278,11 @@ class FormalPetTest(unittest.TestCase):
 
     def ui_buy(self, item, kind, target, cost, points):
         before=self.ledger()
-        self.ui.locator('#'+kind).click()
+        self.ui.locator('#'+kind).tap()
         self.ui.locator('#shop-target').select_option(target)
         button=self.ui.locator(f'button[data-item="{item}"]')
         self.assertEqual(button.locator('..').locator('p').first.inner_text(),f'{cost}枚')
-        button.click()
+        button.tap()
         self.page.wait_for_function('()=>document.querySelector("#pet iframe").contentDocument.querySelector("#shop").open===false')
         self.page.frames[1].wait_for_function("kind=>document.querySelector('#room').dataset.state===kind",arg='eat' if kind=='food' else 'play')
         self.assertEqual(self.page.frames[1].evaluate('document.activeElement.id'),kind)
@@ -501,6 +501,9 @@ class FormalPetTest(unittest.TestCase):
         frame.wait_for_function("!document.querySelector('#pet').disabled")
         b=frame.locator('[data-adopt="sloth"]')
         color=lambda:b.evaluate('e=>{let s=getComputedStyle(e);return [s.backgroundColor,s.color,s.opacity]}')
+        # Clear the previous adoption button's emulated mouse hover before comparison.
+        self.page.mouse.move(0,0)
+        frame.wait_for_function("!document.querySelector('[data-adopt=sloth]').matches(':hover')")
         normal=color();before=self.ledger()
         b.evaluate('e=>window.__adoptionButton=e')
         frame.locator('#pet').hover(force=True);self.page.mouse.down()
