@@ -50,8 +50,10 @@ class FormalGiftTest(unittest.TestCase):
     def test_approved_layout_sizes_and_screenshots(self):
         self.start();self.seed(1);frame=self.page.frame_locator('iframe')
         output=Path('/tmp/pet-gift-formal-captures');output.mkdir(exist_ok=True)
-        for w,h in [(390,844),(844,390),(820,1180),(1180,820),(320,900),(500,700)]:
+        for w,h in [(390,844),(844,390),(820,1180),(1180,820),(320,900),(500,700),(500,320)]:
             self.page.set_viewport_size({'width':w,'height':h})
+            self.page.wait_for_function("formalPet.frame.contentDocument.documentElement.hasAttribute('data-formal-landscape')===(innerWidth>innerHeight)&&Math.abs(parseFloat(formalPet.frame.contentDocument.documentElement.style.getPropertyValue('--formal-vh'))-(visualViewport?.height||innerHeight))<1")
+            if w<760:self.assertTrue(frame.locator('#room').evaluate("e=>e.getBoundingClientRect().bottom<=document.querySelector('.actions').getBoundingClientRect().top+1"))
             self.assertEqual(frame.locator('.care-layout').evaluate("e=>[...e.children].filter(e=>['room','gift-entry','care-status'].includes(e.id)||e.classList.contains('actions')).map(e=>e.id||'actions')"),['room','actions','gift-entry','care-status'])
             frame.locator('#gift-chest').wait_for(state='visible')
             frame.locator('#gift-inbox').scroll_into_view_if_needed()

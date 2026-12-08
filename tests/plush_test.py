@@ -466,7 +466,7 @@ class PlushTest(unittest.TestCase):
                 self.page.locator('#crane-start').click()
                 # busy解除後の非同期renderArcade()がボタンを更新するまで待つ。
                 self.page.wait_for_function("""status=>!arcadeBusy &&
-                  (status==='aiming' ? !document.querySelector('#crane-catch').disabled : arcadePlay?.status==='finished')
+                  (status==='aiming' ? !document.querySelector('#crane-catch').disabled && arcadeSweepFrame!==null : arcadePlay?.status==='finished')
                 """, arg=status)
                 if status == 'aiming':
                     self.assertFalse(self.page.locator('#crane-catch').is_disabled())

@@ -14,7 +14,7 @@
 .care-layout{grid-template-areas:"room" "actions" "gifts" "stats";grid-template-columns:minmax(0,1fr)}
 #gift-entry{grid-area:gifts;margin-block:.25rem}
 @media(min-width:760px) and (orientation:landscape){.care-layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);grid-template-areas:"room actions" "room gifts" "room stats";grid-template-rows:auto auto 1fr}}
-html[data-formal-landscape] .care-layout{grid-template-areas:"room actions" "room gifts" "room stats";grid-template-rows:auto auto 1fr}
+@media(min-width:760px){html[data-formal-landscape] .care-layout{grid-template-areas:"room actions" "room gifts" "room stats";grid-template-rows:auto auto 1fr}}
 html[style*="--formal-vh"]:not([data-formal-landscape]) .care-layout{grid-template-areas:"room" "actions" "gifts" "stats";grid-template-columns:minmax(0,1fr)}
 #gift-chest{position:absolute;right:8px;bottom:8px;width:72px;height:72px;padding:0;border:0;background:#fff5d9c9;border-radius:16px;z-index:10000;touch-action:manipulation}
 #gift-chest img{width:64px;height:64px;pointer-events:none}

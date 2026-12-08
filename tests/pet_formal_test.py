@@ -488,6 +488,7 @@ class FormalPetTest(unittest.TestCase):
             for scale in ['100%','200%']:
                 self.page.set_viewport_size(dict(width=w,height=h))
                 frame.evaluate('(s)=>document.documentElement.style.fontSize=s',scale)
+                frame.wait_for_function("document.documentElement.hasAttribute('data-formal-landscape')===(parent.innerWidth>parent.innerHeight)&&Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--formal-vh'))-(parent.visualViewport?.height||parent.innerHeight))<1")
                 frame.wait_for_function('Math.abs(document.documentElement.scrollHeight-innerHeight)<2')
                 self.assertTrue(frame.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
                 self.assertEqual(frame.evaluate("Array.from(document.querySelector('.care-layout').children).filter(e=>e.matches('#room,.actions,#care-status')).map(e=>e.id||e.className)"),['room','actions','care-status'])
