@@ -19,17 +19,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        if: github.head_ref == 'feature/178-gift-p1-review'
-        with:
-          node-version: '24'
       - name: Fetch latest main and check version
-        env:
-          REVIEW_HEAD: ${{ github.head_ref }}
         run: |
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          if [ "$REVIEW_HEAD" = "feature/178-gift-p1-review" ]; then
-            GIFT_P1_REVIEW=1 python3 scripts/check_gift_review_version.py
-          else
-            python3 scripts/check_app_version.py --base origin/main --head HEAD
-          fi
+          python3 scripts/check_app_version.py --base origin/main --head HEAD

@@ -18,7 +18,6 @@ on:
       - 'tests/pet_gifts_test.mjs'
       - 'tests/pet_gifts_review_test.mjs'
       - 'tests/pet_gifts_refactor_test.mjs'
-      - 'scripts/check_gift_review_version.py'
       - 'scripts/gift_review_scenarios.mjs'
       - 'scripts/simulate_pet_gifts_review.mjs'
       - 'scripts/check_gift_assets.py'
