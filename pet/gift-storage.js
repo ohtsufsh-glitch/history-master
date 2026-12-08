@@ -1,6 +1,6 @@
 import { initialRecord, reduceCare, selectedCare, TrialDataError } from './storage.js?v=1.7.84';
 import { levelFromPoints } from './gifts.js?v=1.7.84';
-import { advance, observe } from './gift-clock.js?v=1.7.84';
+import { advance, observe, settle } from './gift-clock.js?v=1.7.84';
 import { LEVELS, initialCare } from './care.js?v=1.7.84';
 import { GIFTS } from './gift-config.js?v=1.7.84';
 
@@ -27,24 +27,24 @@ function database() {
   });
 }
 // All reducers run synchronously inside IDB request callbacks. Never publish before oncomplete.
-export async function transaction(reducer, now = Date.now(), reset = false) {
+export async function transaction(reducer, now = Date.now(), reset = false, readOnly = false) {
   const db = await database();
   try { return await new Promise((resolve,reject) => {
-    const tx=db.transaction(['meta','finds','results'],'readwrite');
+    const tx=db.transaction(['meta','finds','results'],readOnly?'readonly':'readwrite');
     const meta=tx.objectStore('meta'), finds=tx.objectStore('finds'), results=tx.objectStore('results');
-    let result, error;
+    let result, error, existed=false;
     const abort=e=>{error=e;tx.abort();};
     tx.onabort=()=>reject(error||tx.error||new Error('保存できませんでした。'));
     tx.onerror=()=>{};
-    tx.oncomplete=()=>{epoch=result.epoch;resolve(result);};
+    tx.oncomplete=()=>{if(!readOnly||existed)epoch=result.epoch;resolve(result);};
     const q=meta.get('state');q.onsuccess=()=>{try {
       if(!Number.isSafeInteger(now)||now<0)throw new Error('端末の日時を確認してください。');
-      const m=q.result || initial(now);
+      existed=!!q.result;const m=q.result || initial(now);
       if(m.schema!==1)throw new TrialDataError('未対応の試作データです。');
       if(epoch && epoch!==m.epoch)throw new Error('別のタブで初期化されました。このページを再読み込みしてください。');
       const current=reset?initial(now):m;
       if(reset){finds.clear();results.clear();}
-      const save=extra=>{if(failure)throw new Error('開発用の保存失敗です。復旧して再試行してください。');meta.put(current,'state');result={...extra,meta:current,epoch:current.epoch};};
+      const save=extra=>{if(readOnly){result={...extra,meta:current,epoch:current.epoch};return;}if(failure)throw new Error('開発用の保存失敗です。復旧して再試行してください。');meta.put(current,'state');result={...extra,meta:current,epoch:current.epoch};};
       reducer(current,{finds,results,save,abort,tx});
     }catch(e){abort(e);}};
   }); } finally {db.close();}
@@ -64,7 +64,7 @@ export function inbox() {return transaction((m,{finds,save})=>{
 });}
 export function snapshot() {return transaction((m,{finds,save})=>{
   const q=finds.index('opened').getAllKeys(IDBKeyRange.only(0));q.onsuccess=()=>save({ids:q.result});
-});}
+},Date.now(),false,true);}
 export function pending() {return transaction((m,{results,save})=>{const q=results.getAll();q.onsuccess=()=>save({rows:q.result});});}
 export const acknowledge=id=>transaction((m,{results,save})=>{results.delete(id);save();});
 export function openGifts(ids,now=Date.now()) {
@@ -91,11 +91,11 @@ export function openGifts(ids,now=Date.now()) {
     for(const id of unique){const q=finds.get(id);q.onsuccess=()=>{if(q.result?.opened===0)found.push(q.result);if(!--remaining)finish();};}
   },now);
 }
-export function careTransact(action='load',id,now=Date.now(),observedAt=now,target) {
+export function careTransact(action='load',id,now=Date.now(),observedAt=now,target,rng=Math.random) {
   return transaction((m,{finds,save})=>{
     if(action==='reset')throw new Error('プレゼント開発パネルの初期化を使ってください。');
     const time=Math.max(now+(m.offset||0),m.high);
-    const added=action==='load'&&m.lease?.owner!==tab&&m.lease?.until>time?[]:advance(m,time,m.lease?.owner===tab&&m.lease.until>=time?'active':'inactive').map(f=>addFind(m,finds,f));
+    const added=settle(m,time,rng).map(f=>addFind(m,finds,f));
     const result=reduceCare(m.care,action,id,time,Math.max(observedAt,time),target);m.care=result.record;save({...result,added});
   },now);
 }
@@ -103,9 +103,9 @@ export function careTransact(action='load',id,now=Date.now(),observedAt=now,targ
 export const heartbeat = (visible=true,now=Date.now(),owner=tab,rng=Math.random) => transaction((m,{finds,save})=>{
   const added=observe(m,now+(m.offset||0),owner,visible,rng).map(f=>addFind(m,finds,f));save({added});
 },now);
-export const configure = (count,level,now=Date.now()) => transaction((m,{finds,save})=>{
+export const configure = (count,level,now=Date.now(),rng=Math.random) => transaction((m,{finds,save})=>{
   if(!Number.isInteger(count)||count<0||count>3||!Number.isInteger(level)||level<1||level>10)throw new Error('Invalid configuration');
-  const time=Math.max(m.high,now+(m.offset||0));const added=advance(m,time,m.lease?.owner===tab&&m.lease.until>=time?'active':'inactive').map(f=>addFind(m,finds,f));
+  const time=Math.max(m.high,now+(m.offset||0));const added=settle(m,time,rng).map(f=>addFind(m,finds,f));
   const ids=['shiba','sloth','bear'].slice(0,count);
   m.care.pets=Object.fromEntries(ids.map(id=>{const {coins,...pet}=m.care.pets[id]||initialCare(time);return [id,{...pet,petId:id,points:LEVELS[level-1],updatedAt:time}];}));
   m.care.selectedPetId=ids[0]||null;save({added});

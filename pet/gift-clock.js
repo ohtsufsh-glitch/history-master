@@ -27,13 +27,20 @@ export function advance(m, now, mode, rng=Math.random) {
   for(const day of Object.keys(m.days))if(+day<dayJST(now)-1)delete m.days[day];
   return added;
 }
-// Unobserved gaps after lease expiration (sleep/crash) are always inactive.
+// Every caller classifies against the same owner observation, without renewing it.
+// Old trial records derive observedAt from the original fixed lease duration.
+export function timeMode(m, now) {
+  const lease=m.lease, observed=lease?.observedAt ?? (lease?.until-LEASE);
+  return lease && Number.isFinite(observed) && observed<=m.high && m.high<=now &&
+    observed<=now && now<=lease.until ? 'active' : 'inactive';
+}
+export const settle = (m,now,rng=Math.random) => advance(m,now,timeMode(m,now),rng);
+// Only a visible observer may renew its own authority. Expired gaps stay inactive.
 export function observe(m, now, owner, visible, rng=Math.random) {
   if(now<m.high)return [];
   const lease=m.lease;
   if(lease&&lease.owner!==owner&&lease.until>now)return [];
-  const continuous=lease?.owner===owner&&lease.until>=now;
-  const added=advance(m,now,continuous?'active':'inactive',rng);
-  m.lease=visible?{owner,until:now+LEASE}:null;
+  const added=settle(m,now,rng);
+  m.lease=visible?{owner,observedAt:now,until:now+LEASE}:null;
   return added;
 }
