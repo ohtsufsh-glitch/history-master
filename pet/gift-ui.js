@@ -1,8 +1,8 @@
-import { GIFTS, CATEGORIES } from './gift-config.js?v=1.7.85';
-import { CHARACTERS } from './config.js?v=1.7.85';
+import { GIFTS, CATEGORIES } from './gift-config.js?v=1.7.86';
+import { CHARACTERS } from './config.js?v=1.7.86';
 const $=id=>document.getElementById(id);
 const names=id=>CHARACTERS[id]?.name||id;
-const box=open=>`../assets/pet/gifts/gift_box_${open?'open':'closed'}.webp?v=1.7.85`;
+const box=open=>`../assets/pet/gifts/gift_box_${open?'open':'closed'}.webp?v=1.7.86`;
 const date=at=>new Date(at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
 function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
 function button(text,fn){const b=node('button',text);b.type='button';b.onclick=fn;return b;}
@@ -39,10 +39,12 @@ export function mount({refresh,residents,busy,store}) {
     const chest=$('gift-chest');chest.hidden=m.unopened===0;chest.setAttribute('aria-label',`未開封のプレゼント ${m.unopened}個`);$('gift-chest-count').textContent=m.unopened;
     if(m.offlineNotice){noticeKind='offline';$('gift-notice').textContent=`お留守番中にプレゼントを${m.offlineNotice}個見つけたよ！`;}
     else if(noticeKind==='offline'){noticeKind=null;$('gift-notice').textContent='';}
-    $('gift-inbox').textContent=`プレゼント（${m.unopened}）`;
-    $('gift-book').textContent=`プレゼントずかん（${Object.keys(m.counts).length}／25）`;
+    $('gift-inbox-count').textContent=m.unopened;
+    $('gift-book-count').textContent=`${Object.keys(m.counts).length}／25`;
+    $('gift-inbox').setAttribute('aria-label',`プレゼント（${m.unopened}）`);
+    $('gift-book').setAttribute('aria-label',`プレゼントずかん（${Object.keys(m.counts).length}／25）`);
   }
-  function show(title){$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();} $('gift-title').focus({preventScroll:true});}
+  function show(title){dialog.classList.remove('gift-results');$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();}dialog.scrollTop=0; $('gift-title').focus({preventScroll:true});}
   async function close(allowAck=true){
     if(locked){closeRequested={allowAck:!!allowAck&&resultDisplayed};return;}
     await run(async()=>{
@@ -58,9 +60,18 @@ export function mount({refresh,residents,busy,store}) {
     const stage=image(box(false),'プレゼント箱');content.append(stage);
     if(animate){stage.classList.add('gift-shake');await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:900));}
     // The durable receipt can always be restored, even if this visual stage is interrupted.
-    stage.replaceWith(image(box(true),'開いたプレゼント箱'));
+    const opened=image(box(true),'開いたプレゼント箱');opened.classList.add('gift-result-box');stage.replaceWith(opened);
+    // Only the committed receipt describes what this operation actually acquired.
+    const summary=node('div',null,'gift-result-summary');
+    summary.append(node('p',`${result.groups.reduce((n,g)=>n+g.count,0)}個ゲット！`,'gift-result-total'),node('p',`${result.groups.length}種類のプレゼントを獲得`));
+    content.prepend(summary);dialog.classList.add('gift-results');dialog.scrollTop=0;
     const grid=node('div',null,'gift-grid');for(const group of result.groups){const g=GIFTS.find(g=>g.id===group.giftId),card=node('section',null,'gift-card');
-      card.append(image(g.image,g.name),node('h3',g.name),stars(g),node('p',group.isNew?'NEW':`累積 ${group.total}個`,group.isNew?'gift-new':''),node('p',`今回 ${group.count}個・所持 ${group.total}個`));grid.append(card);}
+      const art=node('div',null,'gift-result-art'),badge=node('span',`×${group.count}`,'gift-count-badge');
+      badge.setAttribute('role','img');badge.setAttribute('aria-label',`今回 ${group.count}個獲得`);art.append(image(g.image,g.name),badge);
+      card.append(art,node('h3',g.name),stars(g));
+      if(g.rarity===4)card.append(node('p','UR','gift-ur'));
+      if(group.isNew)card.append(node('p','NEW','gift-new'));
+      card.append(node('p',`累積所持 ${group.total}個`));grid.append(card);}
     content.append(grid);resultDisplayed=true;
   }
   async function open(ids){
