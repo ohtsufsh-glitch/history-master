@@ -102,6 +102,7 @@ jobs:
           path: |
             docs/pet-phase1/*.png
             /tmp/pet-gift-captures/*.png
+            /tmp/pet-gift-ui-captures/*.png
             /tmp/pet-gift-formal-captures/*.png
             /tmp/pet-gift-formal-performance.json
             /tmp/pet-gift-review-capacity-*.json
@@ -159,6 +160,7 @@ jobs:
             ${{ runner.temp }}/pet-image-delivery.json
             /tmp/pet-legacy-webkit.json
             /tmp/pet-gift-captures/*.png
+            /tmp/pet-gift-ui-captures/*.png
             /tmp/pet-gift-formal-captures/*.png
             /tmp/pet-gift-formal-performance.json
             /tmp/pet-gift-review-capacity-*.json

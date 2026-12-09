@@ -315,7 +315,7 @@ class GiftTrialTest(unittest.TestCase):
         self.page.wait_for_function("document.querySelector('#loading').hidden && !document.querySelector('#stroke').disabled")
         self.force_five_ui()
         self.page.once('dialog',lambda d:d.accept());self.page.get_by_role('button',name='プレゼント試作データを初期化').click()
-        self.page.wait_for_function("document.querySelector('#gift-inbox').textContent==='プレゼント（0）'")
+        self.page.wait_for_function("document.querySelector('#gift-inbox-count').textContent==='0'")
         self.page.wait_for_timeout(1000);self.assertEqual(self.page.locator('.gift-marker').count(),0)
         self.page.get_by_role('button',name='所有数・レベルを設定').click()
         self.page.wait_for_function("document.querySelector('#loading').hidden && !document.querySelector('#stroke').disabled")
@@ -324,7 +324,7 @@ class GiftTrialTest(unittest.TestCase):
         other.once('dialog',lambda d:d.accept());other.get_by_role('button',name='プレゼント試作データを初期化').click()
         self.page.wait_for_function("document.querySelectorAll('.gift-marker').length===0")
         self.page.wait_for_timeout(1500);self.assertEqual(self.page.locator('.gift-marker').count(),0)
-        other.wait_for_function("document.querySelector('#gift-inbox').textContent==='プレゼント（0）'")
+        other.wait_for_function("document.querySelector('#gift-inbox-count').textContent==='0'")
         self.assertEqual(self.js('return s.load();',page=other)['meta']['unopened'],0)
 
     def test_review_offline_notice_acknowledgement_keeps_saved_gifts(self):

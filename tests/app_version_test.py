@@ -193,7 +193,7 @@ class DeliveryVersionTest(unittest.TestCase):
             self.assertTrue(all(value == version for value in values), (name, values, version))
             refs.extend(values)
         # Existing 52 delivery references plus isolated gift trial module/image references.
-        self.assertEqual(len(refs), 77)
+        self.assertEqual(len(refs), 79)  # Two entry-card box images in formal/trial HTML.
         self.assertTrue(check.is_app_path('pet/storage.js'))
         for name in ['pet/gift-trial.html','pet/gift-clock.js','pet/gift-storage.js','pet/gift-ui.js','pet/gift-trial.css']:
             self.assertTrue(check.is_app_path(name), name)
