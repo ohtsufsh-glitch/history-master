@@ -102,7 +102,7 @@ export function mount({refresh,residents,busy,store}) {
       content.append(node('h3',`${categories[i]} ${gifts.filter(g=>meta.counts[g.id]).length}／5`));const grid=node('div',null,'gift-grid');
       for(const g of gifts){const stats=meta.counts[g.id],card=node('section',null,'gift-card');
         if(stats)card.append(image(g.image,g.name),button(g.name,()=>detail(g)),stars(g),node('p',`${stats.count}個`));
-        else card.append(node('p','？ 未獲得'),stars(g),node('p',g.exclusive?`${names(g.exclusive)}限定`:'みんなが見つけられるよ'));
+        else {card.append(node('p','未獲得'),stars(g));if(g.exclusive)card.append(node('p',`${names(g.exclusive)}限定`));}
         grid.append(card);
       }content.append(grid);
     }

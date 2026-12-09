@@ -89,7 +89,7 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
     <p id="copy-status" role="status"></p>
   </details>
   <p id="save-status" role="status" aria-live="polite">育成データを読み込んでいます…</p>
-  <button id="save-retry" type="button">保存を読み直す</button>
+  <button id="save-retry" type="button" hidden>保存を読み直す</button>
   <button id="care-reset" hidden disabled type="button">試用データを初期化</button>
   <dialog id="shop" aria-labelledby="shop-title">
     <h2 id="shop-title">アイテムを選んでね</h2>
@@ -97,6 +97,7 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
     <label id="shop-target-label">お世話するペット<select id="shop-target"></select></label>
     <div id="items"></div>
     <p id="shop-message" role="status"></p>
+    <button id="shop-save-retry" type="button" hidden>保存を読み直す</button>
     <button id="shop-cancel">キャンセル</button>
   </dialog>
   <dialog id="gift-dialog" aria-labelledby="gift-title"><h2 id="gift-title" tabindex="-1"></h2><div class="gift-dialog-feedback"><p id="gift-dialog-error" role="alert"></p><button id="gift-dialog-retry" hidden>もう一度試す</button></div><div id="gift-content"></div><button id="gift-close">閉じる</button></dialog>

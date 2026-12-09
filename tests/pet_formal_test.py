@@ -384,7 +384,7 @@ class FormalPetTest(unittest.TestCase):
             for(let i=0;i<1000;i++)tx.objectStore('reviewEvents').put({key:'review:student:'+crypto.randomUUID(),profile:'student',questionId:'TEST-PLUSH-001',difficulty:'basic',amount:2,at:'2020-01-01T00:00:00.000Z'});
           });
         }""")
-        self.ui.locator('#save-retry').click()
+        self.page.evaluate("()=>formalPet.frame.contentWindow.dispatchEvent(new Event('formal-resume'))")
         self.ui.locator('#coins').filter(has_text='2000枚').wait_for()
         before=self.ledger()
         for kind in ['food','toy']:
@@ -532,7 +532,7 @@ class FormalPetTest(unittest.TestCase):
         self.assertIn('あと400枚',frame.locator('#adoption-reason-bear').inner_text())
         self.assertTrue(frame.locator('[data-adopt="bear"]').is_disabled())
         self.page.evaluate("()=>{window.__put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw Error('test disk full')}}")
-        frame.locator('#save-retry').click()
+        frame.evaluate("()=>window.dispatchEvent(new Event('formal-resume'))")
         frame.locator('#save-status').filter(has_text='保存できません').wait_for()
         self.assertTrue(frame.locator('#save-status').is_visible())
         self.assertTrue(frame.locator('#save-retry').is_visible())

@@ -77,7 +77,7 @@
     <p id="copy-status" role="status"></p>
   </details>
   <p id="save-status" role="status" aria-live="polite">育成データを読み込んでいます…</p>
-  <button id="save-retry" type="button">保存を読み直す</button>
+  <button id="save-retry" type="button" hidden>保存を読み直す</button>
   <button id="care-reset" disabled type="button">試用データを初期化</button>
   <dialog id="shop" aria-labelledby="shop-title">
     <h2 id="shop-title">アイテムを選んでね</h2>
@@ -85,6 +85,7 @@
     <label id="shop-target-label">お世話するペット<select id="shop-target"></select></label>
     <div id="items"></div>
     <p id="shop-message" role="status"></p>
+    <button id="shop-save-retry" type="button" hidden>保存を読み直す</button>
     <button id="shop-cancel">キャンセル</button>
   </dialog>
   <details id="gift-dev"><summary>開発用・プレゼント確認（通常抽選とは別）</summary><div id="gift-tools"></div></details>
