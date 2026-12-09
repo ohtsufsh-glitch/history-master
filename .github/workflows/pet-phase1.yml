@@ -6,6 +6,7 @@ on:
       - 'index.html'
       - 'tests/pet_formal_test.py'
       - 'tests/pet_gift_formal_test.py'
+      - 'tests/pet_gift_review_test.py'
       - 'assets/pet/**'
       - 'tests/pet_phase1_test.py'
       - 'tests/pet_care_test.py'
@@ -73,6 +74,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'pet_gift_trial_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_formal_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase1_test.py' -v
           python -m unittest discover -s tests -p 'pet_care_test.py' -v
@@ -100,6 +102,7 @@ jobs:
             /tmp/pet-gift-captures/*.png
             /tmp/pet-gift-formal-captures/*.png
             /tmp/pet-gift-formal-performance.json
+            /tmp/pet-gift-review-capacity-*.json
       - name: Capture stage 2 in Chromium
         run: python scripts/capture_pet_stage2.py "$RUNNER_TEMP/pet-stage2"
       - uses: actions/upload-artifact@v4
@@ -117,7 +120,7 @@ jobs:
 
   pet-webkit:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -134,6 +137,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'pet_gift_trial_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_formal_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_images_test.py' -v
           python -m unittest discover -s tests -p 'pet_safari_purchase_test.py' -v
@@ -154,6 +158,7 @@ jobs:
             /tmp/pet-gift-captures/*.png
             /tmp/pet-gift-formal-captures/*.png
             /tmp/pet-gift-formal-performance.json
+            /tmp/pet-gift-review-capacity-*.json
 
   formal-data:
     runs-on: ubuntu-latest

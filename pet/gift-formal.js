@@ -4,14 +4,31 @@ import { observe, settle } from './gift-clock.js?v=1.7.85';
 import { levelFromPoints } from './gifts.js?v=1.7.85';
 import { GIFTS } from './gift-config.js?v=1.7.85';
 export const STORES=['petGiftStates','petGiftDiscoveries','petGiftResults'];
-export const initial=(profile,epoch,now)=>({profile,epoch,schema:1,high:now,lastOpen:0,days:{},seen:[],counts:{},unopened:0,complete:false,celebrated:false,offlineNotice:0,lease:null});
+// Formal care and committed gift time share a monotonic floor. Never draw the
+// skipped interval when importing a future care clock or returning from rollback.
+export function timeFloor(care,now,high=0,transactions=[]) {
+  let floor=Math.max(now,high);
+  for(const p of Object.values(care?.pets||{}))floor=Math.max(floor,p.updatedAt);
+  for(const t of transactions)if(t.profile===care?.profile)floor=Math.max(floor,Date.parse(t.at));
+  return floor;
+}
+export function align(m,care,transactions=[]) {
+  const high=timeFloor(care,m.high,m.high,transactions);
+  if(high>m.high){m.high=high;m.lease=null;}
+  const day=Math.floor((m.high+32400000)/86400000);
+  for(const d of Object.keys(m.days))if(+d<day-1)delete m.days[d];
+  return m;
+}
+export const initial=(profile,epoch,now,care=null,transactions=[])=>({profile,epoch,schema:1,high:timeFloor(care,now,0,transactions),lastOpen:0,days:{},seen:[],counts:{},unopened:0,complete:false,celebrated:false,offlineNotice:0,lease:null});
 export function upgrade(db,tx,now=Date.now()) {
   db.createObjectStore(STORES[0],{keyPath:'profile'});
   const f=db.createObjectStore(STORES[1],{keyPath:'id'});f.createIndex('profile','profile');f.createIndex('queue',['profile','opened','at','id']);
   db.createObjectStore(STORES[2],{keyPath:'id'}).createIndex('profile','profile');
-  const q=tx.objectStore('petStates').getAll();q.onsuccess=()=>{for(const p of q.result)tx.objectStore(STORES[0]).put(initial(p.profile,p.epoch,now));};
+  const q=tx.objectStore('petStates').getAll(),t=tx.objectStore('petTransactions').getAll();
+  t.onsuccess=()=>{for(const p of q.result)tx.objectStore(STORES[0]).put(initial(p.profile,p.epoch,now,p,t.result));};
 }
 export function advance(tx,m,care,now,owner,visible,heartbeat=false) {
+  align(m,care);
   const model={...m,care};
   const added=(heartbeat?observe(model,now,owner,visible):settle(model,Math.max(now,m.high))).map(f=>({...f,id:crypto.randomUUID(),profile:m.profile,opened:0}));
   delete model.care;Object.assign(m,model);
@@ -33,7 +50,7 @@ export async function operate(db,session,current,action,arg,visible) {
       try{if(!current()||!p||session.epoch!==p.epoch)throw new Error('保存データが変更されました。ホームから入り直してください。');
         const sq=tx.objectStore(STORES[0]).get(session.profile);sq.onsuccess=()=>{try{
           if(!current())throw new Error('画面が切り替わりました。');
-          const m=sq.result||initial(p.profile,p.epoch,Date.now());if(m.epoch!==p.epoch)throw new Error('世代が異なります。');
+          const m=sq.result||initial(p.profile,p.epoch,Date.now(),p);if(m.epoch!==p.epoch)throw new Error('世代が異なります。');
           const finds=tx.objectStore(STORES[1]),results=tx.objectStore(STORES[2]);
           const save=extra=>{tx.objectStore(STORES[0]).put(m);result={...extra,meta:publicMeta(m,p)};};
           if(['heartbeat','release'].includes(action)){save({added:advance(tx,m,p,observedAt,session.owner,visible&&action!=='release',true)});}

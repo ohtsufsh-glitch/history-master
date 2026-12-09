@@ -3864,9 +3864,11 @@ window.connectFormalPet = source => {
         if((session.epoch!==null&&(pet?.epoch||m?.epoch)!==session.epoch)||(session.epoch===null&&(pet||m)))throw new Error('保存データが変更されました。');
         if(!pet&&m)d.petStates.push(petContract.emptyState(session.profile,m.epoch));
         if(m&&pet&&m.epoch!==pet.epoch)throw new Error('プレゼントの世代が異なります。ホームから入り直してください。');
+        if(m)giftContract.align(m,pet,d.petTransactions);
         const added=pet&&m?giftContract.advance(tx,m,pet,parentTime,session.owner,!document.hidden):[];
-        const result=petContract.apply(tx,d,session,{action,id,target,transactionId,observedAt:parentTime,parentTime},availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,session.profile));
-        if(!m)tx.objectStore('petGiftStates').put(giftContract.initial(session.profile,result.record.epoch,Date.now()));
+        const effectiveTime=giftContract.timeFloor(pet,parentTime,m?.high||0,d.petTransactions);
+        const result=petContract.apply(tx,d,session,{action,id,target,transactionId,observedAt:effectiveTime,parentTime},availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,session.profile));
+        if(!m)tx.objectStore('petGiftStates').put(giftContract.initial(session.profile,result.record.epoch,parentTime,result.record,d.petTransactions));
         return {...result,added};
       },{keys:{petGiftStates:session.profile,petGiftDiscoveries:"__no_record__"}});
       if(!current())throw new Error('画面が切り替わりました。');
@@ -4299,8 +4301,8 @@ function replaceAllStores(data) {
         const state=data.petStates.find(s=>s.profile===who)||petContract.emptyState(who);
         const epoch=crypto.randomUUID();
         if(whoSet.has(who))tx.objectStore('petStates').put({...state,epoch});
-        const gift=data.petGiftStates.find(s=>s.profile===who)||giftContract.initial(who,epoch,Date.now());
-        const high=Math.max(gift.high,Date.now()),day=Math.floor((high+32400000)/86400000);
+        const gift=data.petGiftStates.find(s=>s.profile===who)||giftContract.initial(who,epoch,Date.now(),state,data.petTransactions);
+        const high=giftContract.timeFloor(state,Date.now(),gift.high,data.petTransactions),day=Math.floor((high+32400000)/86400000);
         tx.objectStore('petGiftStates').put({...gift,epoch,high,days:Object.fromEntries(Object.entries(gift.days).filter(([d])=>+d>=day-1)),lease:null});
       }
     };

@@ -112,7 +112,7 @@ class FormalGiftTest(unittest.TestCase):
     def test_real_parent_discovery_and_child_cannot_choose_time_or_item(self):
         self.start()
         r=self.page.evaluate("""async()=>{
-          await runnerTransaction(['petGiftStates','petTransactions','coinSpends'],(tx,d)=>{const at=new Date(Date.now()-10000).toISOString();for(const name of ['petTransactions','coinSpends'])for(const t of d[name].filter(t=>t.game==='pet'))tx.objectStore(name).put({...t,at});const m=d.petGiftStates[0];m.high=Date.now()-5000;m.lease={owner:formalPet.owner,observedAt:m.high,until:Date.now()+15000};m.days={};tx.objectStore('petGiftStates').put(m)});
+          await runnerTransaction(['petGiftStates','petTransactions','coinSpends','petStates'],(tx,d)=>{const settled=Date.now()-5000;for(const p of d.petStates)tx.objectStore('petStates').put({...p,pets:Object.fromEntries(Object.entries(p.pets).map(([id,pet])=>[id,{...pet,updatedAt:settled,strokeDay:Math.floor((settled+32400000)/86400000)}]))});const at=new Date(settled-5000).toISOString();for(const name of ['petTransactions','coinSpends'])for(const t of d[name].filter(t=>t.game==='pet'))tx.objectStore(name).put({...t,at});const m=d.petGiftStates[0];m.high=settled;m.lease={owner:formalPet.owner,observedAt:m.high,until:Date.now()+15000};m.days={};tx.objectStore('petGiftStates').put(m)});
           const random=Math.random;Math.random=()=>0;let a;try{a=await gift('heartbeat')}finally{Math.random=random}
           let rejected=0;for(const action of ['force','configure','simulate','grant','reset'])try{await gift(action,{giftId:'gift_crown',profile:'test',now:0})}catch{rejected++}
           const rows=await readAll('petGiftDiscoveries'),again=await gift('heartbeat');
@@ -152,9 +152,12 @@ class FormalGiftTest(unittest.TestCase):
         self.assertEqual(len(self.page.evaluate("()=>gift('pending')")['rows']),2)
         second.close()
     def test_capture_formal_results_book_completion_and_restore_preview(self):
+        # Fixed screenshot fixtures; natural parent draws are tested separately.
+        self.page.evaluate('()=>{Math.random=()=>.999999}')
         self.start();self.seed()
         output=Path('/tmp/pet-gift-formal-captures');output.mkdir(exist_ok=True)
         frame=self.page.frame_locator('iframe')
+        frame.locator('#sprite').wait_for(state='visible')
         self.page.evaluate("async()=>{const r=await gift('load');r.added=[{id:'synthetic-marker',petId:'shiba',mode:'active'}];formalPet.frame.contentWindow.dispatchEvent(new CustomEvent('gift-saved',{detail:r}))}")
         frame.locator('.gift-marker').wait_for();self.page.screenshot(path=str(output/'discovery.png'),full_page=True)
         frame.locator('#gift-inbox').click();frame.get_by_role('button',name='開ける',exact=True).first.click();frame.locator('.gift-card h3').wait_for()
