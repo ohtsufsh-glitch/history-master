@@ -1,8 +1,9 @@
-import { initialRecord, reduceCare, selectedCare, TrialDataError } from './storage.js?v=1.7.84';
-import { levelFromPoints } from './gifts.js?v=1.7.84';
-import { advance, observe, settle } from './gift-clock.js?v=1.7.84';
-import { LEVELS, initialCare } from './care.js?v=1.7.84';
-import { GIFTS } from './gift-config.js?v=1.7.84';
+import { reveal } from './gift-opening.js?v=1.7.85';
+import { initialRecord, reduceCare, selectedCare, TrialDataError } from './storage.js?v=1.7.85';
+import { levelFromPoints } from './gifts.js?v=1.7.85';
+import { advance, observe, settle } from './gift-clock.js?v=1.7.85';
+import { LEVELS, initialCare } from './care.js?v=1.7.85';
+import { GIFTS } from './gift-config.js?v=1.7.85';
 
 export const DB_NAME = 'history-master-pet-gifts-trial-v1';
 export const DB_VERSION = 1;
@@ -72,19 +73,8 @@ export function openGifts(ids,now=Date.now()) {
   return transaction((m,{finds,results,save,abort})=>{
     const found=[];let remaining=unique.length;
     const finish=()=>{try {
-      const groups={};
-      found.sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
-      for(const f of found){
-        const old=m.counts[f.giftId];
-        const stats=old||{count:0,firstAt:f.at,firstPet:f.petId,firstId:f.id,pets:{}};
-        if(f.at<stats.firstAt||(f.at===stats.firstAt&&f.id<stats.firstId)){stats.firstAt=f.at;stats.firstPet=f.petId;stats.firstId=f.id;}
-        const g=groups[f.giftId]??={giftId:f.giftId,count:0,isNew:!old};g.count++;
-        stats.count++;stats.pets[f.petId]=(stats.pets[f.petId]||0)+1;m.counts[f.giftId]=stats;
-        f.opened=1;f.openedAt=now;finds.put(f);m.unopened--;
-      }
-      const complete=!m.complete&&Object.keys(m.counts).length===25;
-      if(complete)m.complete=true;
-      const result=found.length?{id:crypto.randomUUID(),at:now,complete,groups:Object.values(groups).map(g=>({...g,total:m.counts[g.giftId].count}))}:null;
+      const result=reveal(m,found,now,crypto.randomUUID());
+      for(const f of found)finds.put(f);
       if(result)results.put(result);save({result});
     }catch(e){abort(e);}};
     if(!remaining){finish();return;}

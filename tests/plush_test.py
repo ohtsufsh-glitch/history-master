@@ -160,7 +160,7 @@ class PlushTest(unittest.TestCase):
         })""")
         self.assertEqual(actual['types'], TYPES)
         self.assertEqual(actual['ids'], IDS)
-        self.assertEqual((actual['db'], actual['backup']), (11, 11))
+        self.assertEqual((actual['db'], actual['backup']), (12, 12))
         for prize_id, image in zip(IDS, actual['images']):
             self.assertEqual(image['path'], f'assets/plush/{prize_id}.webp')
             self.assertGreater(image['width'], 0)
@@ -340,7 +340,7 @@ class PlushTest(unittest.TestCase):
         with self.page.expect_download() as event:
             self.page.locator('#backup-export').click()
         backup = json.loads(Path(event.value.path()).read_text())
-        self.assertEqual(backup['backupVersion'], 11)
+        self.assertEqual(backup['backupVersion'], 12)
         self.assertEqual(backup['data'], before)
         self.install(self.fixture())
         cleared = self.snapshot()
@@ -466,7 +466,7 @@ class PlushTest(unittest.TestCase):
                 self.page.locator('#crane-start').click()
                 # busy解除後の非同期renderArcade()がボタンを更新するまで待つ。
                 self.page.wait_for_function("""status=>!arcadeBusy &&
-                  (status==='aiming' ? !document.querySelector('#crane-catch').disabled : arcadePlay?.status==='finished')
+                  (status==='aiming' ? !document.querySelector('#crane-catch').disabled && arcadeSweepFrame!==null : arcadePlay?.status==='finished')
                 """, arg=status)
                 if status == 'aiming':
                     self.assertFalse(self.page.locator('#crane-catch').is_disabled())

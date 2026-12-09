@@ -1,11 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.84';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.84';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.84';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.85';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.85';
+import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.85';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
 const giftTrial = location.pathname.endsWith('/gift-trial.html');
-const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.84') : null;
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.85') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -18,7 +18,7 @@ const transact = (action,id,now,observedAt,target) => {
   if(!formal)return trialTransact(action,id,now,observedAt,target);
   if(!bridge)return Promise.reject(new Error('学習ホームからペットを開いてください。'));
   if(!['load','stroke','select','buy','adopt','adopt-free'].includes(action))return Promise.reject(new Error('正式画面では利用できません。'));
-  return bridge.transact(action,id,now,observedAt,target,crypto.randomUUID());
+  return bridge.transact(action,id,now,observedAt,target,crypto.randomUUID()).then(r=>{void bridge.gift('load').then(g=>window.dispatchEvent(new CustomEvent('gift-saved',{detail:{...g,added:r.added}}))).catch(()=>{});return r;});
 };
 
 const STROKE_GRACE = .4; // Seconds: tolerate short gaps in small pointer movements.
@@ -233,16 +233,31 @@ let growthUntil = 0, panelBusy = null, activeProp = null, shopTargetId = null;
 const SHOP_TARGET_GONE = 'お世話するペットの所有状態が変わったため、購入を中止しました。ペットを選び直してください。';
 let careReady = false, saving = false, refreshing = false, refreshPending = false;
 let generation = 0, lifecycle = 0, pointerGeneration = 0;
+// Only the formal and gift-trial pages opt into error-only recovery controls.
+// The legacy pet trial keeps its existing controls and behavior.
+let careStorageFailed = false;
+function storageRecovery(failed) {
+  if (!formal && !giftTrial) return;
+  const restoreFocus = ['save-retry','shop-save-retry'].includes(document.activeElement?.id);
+  if (!failed && careStorageFailed && $('shop').open) $('shop-message').textContent = '';
+  careStorageFailed = failed;
+  for (const id of ['save-retry','shop-save-retry']) $(id).hidden = !failed;
+  if (!failed && restoreFocus) queueMicrotask(() => {
+    if (!document.hidden) ($('shop').open ? $('shop-cancel') : $('food')).focus({preventScroll:true});
+  });
+}
 function storageFailure(error) {
   careReady = false;
   $('save-status').textContent = error instanceof TrialDataError ?
     `${error.message} データはそのまま残しています。${formal ? "学習ホームから入り直してください。" : "再読み込みしても直らない場合は「試用データを初期化」でやり直せます。"}` :
     '育成データを読み込み・保存できませんでした。育成とコインの使用を止めています。別のタブやブラウザの保存設定を確認し、「保存を読み直す」を押してください。';
   if ($('shop').open) $('shop-message').textContent = $('save-status').textContent;
+  storageRecovery(true);
 }
 function storageSuccess() {
   careReady = true;
   $('save-status').textContent = formal ? '' : '育成データは、このブラウザ・端末に保存されます。';
+  storageRecovery(false);
 }
 async function refreshCare() {
   if (saving) { refreshPending = true; return; }
@@ -718,6 +733,7 @@ window.addEventListener('pageshow', resumePage);
 window.addEventListener('focus', () => { if (!formal && !document.hidden) resumePage(); });
 window.addEventListener('formal-resume', () => {if(formal && !document.hidden) resumePage();});
 $('save-retry').addEventListener('click', () => void refreshCare());
+$('shop-save-retry')?.addEventListener('click', () => void refreshCare());
 new ResizeObserver(layout).observe(room);
 window.visualViewport?.addEventListener('resize', layout);
 motion.addEventListener('change', () => { $('motion-note').hidden = !motion.matches; layout(); });
@@ -985,12 +1001,14 @@ if(formal) {
     root.style.setProperty('--formal-shop-height',`${Math.max(44,v.visibleHeight-16)}px`);
   };
   window.addEventListener('formal-layout',viewport);viewport();
-  const resize=()=>{const style=getComputedStyle(document.body);bridge?.resize(document.querySelector('main').getBoundingClientRect().height+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom));};
+  // Include a trailing paragraph's collapsed margin when recovery is hidden.
+  const resize=()=>bridge?.resize(document.body.getBoundingClientRect().height);
   new ResizeObserver(resize).observe(document.querySelector('main'));
   resize();
 }
 
-if (giftTrial) {
-  const { mount } = await import('./gift-ui.js?v=1.7.84');
-  mount({ refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
+if (giftTrial || formal && bridge) {
+  const { mount } = await import('./gift-ui.js?v=1.7.85');
+  const store=giftTrial?giftStorage:{load:()=>bridge.gift('load'),heartbeat:v=>bridge.gift(v?'heartbeat':'release'),inbox:()=>bridge.gift('inbox'),snapshot:()=>bridge.gift('snapshot'),pending:()=>bridge.gift('pending'),openGifts:ids=>bridge.gift('open',ids),acknowledge:id=>bridge.gift('ack',id),claimCelebration:()=>bridge.gift('celebrate'),readOfflineNotice:()=>bridge.gift('notice')};
+  mount({ store, refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }

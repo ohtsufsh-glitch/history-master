@@ -1,0 +1,44 @@
+[
+  {
+    "years": 1,
+    "finds": 5110,
+    "bytes": 899321,
+    "backupMs": 246.0999999998603,
+    "validateMs": 387,
+    "restoreMs": 2590.6999999999534,
+    "discoveryMs": 13.800000000046566,
+    "bookMs": 5.600000000093132,
+    "bookDisplayMs": 520.5999999998603,
+    "inboxMs": 14.099999999860302,
+    "openMs": 1189.5999999998603,
+    "dbUsage": 3620864
+  },
+  {
+    "years": 5,
+    "finds": 25550,
+    "bytes": 4191636,
+    "backupMs": 1260,
+    "validateMs": 373.89999999990687,
+    "restoreMs": 5703.90000000014,
+    "discoveryMs": 137.9000000001397,
+    "bookMs": 60.5,
+    "bookDisplayMs": 482.10000000009313,
+    "inboxMs": 28.0999999998603,
+    "openMs": 6236.5,
+    "dbUsage": 17543168
+  },
+  {
+    "years": 10,
+    "finds": 51100,
+    "bytes": 8307011,
+    "backupMs": 1977.8999999999069,
+    "validateMs": 1501,
+    "restoreMs": 23079.600000000093,
+    "discoveryMs": 25.100000000093132,
+    "bookMs": 10,
+    "bookDisplayMs": 510.19999999995343,
+    "inboxMs": 6.5,
+    "openMs": 17676,
+    "dbUsage": 34553856
+  }
+]

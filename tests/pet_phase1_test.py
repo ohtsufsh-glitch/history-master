@@ -655,6 +655,6 @@ class PetBrowserTest(unittest.TestCase):
         context=self.browser.new_context();page=context.new_page();page.goto(self.url+'/')
         page.wait_for_function("document.querySelectorAll('#era-list button').length===10")
         self.assertTrue(page.locator('#home').is_visible())
-        self.assertEqual(page.evaluate('[DB_VERSION,BACKUP_VERSION]'),[11,11])
+        self.assertEqual(page.evaluate('[DB_VERSION,BACKUP_VERSION]'),[12,12])
         self.assertEqual(page.evaluate('APP_VERSION'),APP_VERSION)
         context.close()

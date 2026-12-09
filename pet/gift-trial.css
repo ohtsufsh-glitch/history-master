@@ -9,3 +9,15 @@
 @media(prefers-reduced-motion:reduce){.gift-shake{animation:none}}
 .gift-celebrate{text-align:center;color:#825c00;background:#fff0a8;border-radius:12px;padding:1rem;animation:gift-celebrate .7s ease-in-out 2}@keyframes gift-celebrate{50%{transform:scale(1.04)}}@media(prefers-reduced-motion:reduce){.gift-celebrate{animation:none}}
 .gift-dialog-feedback{position:sticky;top:0;z-index:2;background:#fffaf0}.gift-dialog-feedback p:empty{display:none}.gift-dialog-feedback p{color:#9b2737;white-space:pre-wrap}
+
+/* DOM and keyboard order match the approved formal layout. */
+.care-layout{grid-template-areas:"room" "actions" "gifts" "stats";grid-template-columns:minmax(0,1fr)}
+#gift-entry{grid-area:gifts;margin-block:.25rem}
+@media(min-width:760px) and (orientation:landscape){.care-layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);grid-template-areas:"room actions" "room gifts" "room stats";grid-template-rows:auto auto 1fr}}
+@media(min-width:760px){html[data-formal-landscape] .care-layout{grid-template-areas:"room actions" "room gifts" "room stats";grid-template-rows:auto auto 1fr}}
+html[style*="--formal-vh"]:not([data-formal-landscape]) .care-layout{grid-template-areas:"room" "actions" "gifts" "stats";grid-template-columns:minmax(0,1fr)}
+#gift-chest{position:absolute;right:8px;bottom:8px;width:72px;height:72px;padding:0;border:0;background:#fff5d9c9;border-radius:16px;z-index:10000;touch-action:manipulation}
+#gift-chest img{width:64px;height:64px;pointer-events:none}
+#gift-chest-count{position:absolute;right:0;top:0;min-width:24px;border-radius:14px;background:#923f25;color:white;font-weight:bold;padding:2px 5px;pointer-events:none}
+.gift-exclamation{display:block;margin:auto;width:38px;height:42px;line-height:40px;background:#ffe6ad;border:2px solid #ce9663;border-radius:50% 50% 45% 45%;font-weight:900;color:#8c4527;box-shadow:0 2px 4px #65432130}
+html[data-formal-landscape] #gift-dialog,html[style*="--formal-vh"] #gift-dialog{top:var(--formal-shop-top,8px);bottom:auto;margin:0 auto;max-height:var(--formal-shop-height,80vh)}
