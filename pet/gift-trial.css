@@ -1,5 +1,5 @@
 #gift-entry{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:1rem}#gift-entry p{flex-basis:100%;margin:0}
-#gift-entry p:empty{display:none}
+#gift-entry p:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #gift-entry .gift-entry-card{flex:1 1 8.5rem;display:flex;align-items:center;justify-content:center;gap:.4rem;min-width:0;min-height:64px;padding:6px 8px;border:1px solid #c99572;border-radius:16px;background:linear-gradient(135deg,#fff3d6,#fbe0d6);color:#63351f;box-shadow:0 2px 3px #714b2417;text-align:left;touch-action:manipulation}
 #gift-entry #gift-book{border-color:#8fae90;background:linear-gradient(135deg,#f0f6df,#dceee0);color:#28523b}
 #gift-entry .gift-entry-card:hover{background:#ffebcb}#gift-entry #gift-book:hover{background:#d6e9d5}

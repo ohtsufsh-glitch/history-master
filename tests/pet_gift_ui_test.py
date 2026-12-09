@@ -175,6 +175,7 @@ class GiftAcquisitionUITest(unittest.TestCase):
         self.doc = self.page.frames[1] if mode == 'formal' else self.page
         expect(self.ui.locator('#gift-inbox')).to_have_accessible_name('プレゼント（0）')
         expect(self.ui.locator('#gift-book')).to_have_accessible_name('プレゼントずかん（0／25）')
+        expect(self.ui.get_by_role('status').and_(self.ui.locator('#gift-notice'))).to_have_count(1)
         if mode != 'formal':
             self.page.evaluate("async v=>window.giftStore=await import('/pet/gift-storage.js?v='+v)", APP_VERSION[1:])
 
