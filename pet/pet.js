@@ -271,6 +271,7 @@ async function refreshCare() {
     if (!result.record.pets[selectedId]) { clearProp(); clearPointer(); purchaseBusy = false; }
     const target = shopTargetId ?? (purchaseBusy ? selectedId : null);
     const next = target !== null && result.record.pets[target] ? { ...result.record, selectedPetId: target } : result.record;
+    ownershipKnown = true;
     acceptRecord(next); storageSuccess();
     if (shopTargetGone) $('save-status').textContent = SHOP_TARGET_GONE;
   } catch (error) { if (ticket === generation) storageFailure(error); }
@@ -977,8 +978,10 @@ export async function adoptPet(id) {
     `${CHARACTERS[id].name}のお迎えを保存できませんでした。${$('save-status').textContent}` :
     result.error ? `${CHARACTERS[id].name}：${result.error}` : `${CHARACTERS[id].name}をお迎えしました。`;
 }
-let adoptionKey;
+let adoptionKey, ownershipKnown = false;
 function renderAdoptions() {
+  // Do not start owned idle thumbnails before the persisted ownership is known.
+  if (!ownershipKnown) return;
   // Ownership determines the available characters and the first-pet price.
   // Balance and lock state are updated in place by renderCare.
   const key = JSON.stringify(Object.keys(record.pets).sort());
