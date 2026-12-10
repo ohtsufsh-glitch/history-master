@@ -18,6 +18,7 @@ on:
       - 'tests/pet_safari_purchase_test.py'
       - 'scripts/check_pet_image_delivery.py'
       - 'scripts/pet_image_hashes.py'
+      - 'scripts/measure_pet_loading.py'
       - 'tests/pet_image_hashes_test.py'
       - 'tests/pet_care_model_test.mjs'
       - 'tests/pet_gift_trial_test.py'
@@ -156,6 +157,8 @@ jobs:
           python -m unittest discover -s tests -p 'pet_phase4b_test.py' -v
           python -m unittest discover -s tests -p 'pet_care_test.py' -v
           python -m unittest discover -s tests -p 'pet_storage_test.py' -v
+      - name: WebKit real HTTP cache and content-change smoke matrix
+        run: python scripts/measure_pet_loading.py . "$RUNNER_TEMP/pet-loading-webkit.json" --browser webkit --repeats 1
       - name: Read public Pages image bytes and delivery identifiers
         if: always()
         run: python scripts/check_pet_image_delivery.py "$RUNNER_TEMP/pet-image-delivery.json"
@@ -165,6 +168,7 @@ jobs:
           name: pet-image-delivery
           path: |
             ${{ runner.temp }}/pet-image-delivery.json
+            ${{ runner.temp }}/pet-loading-webkit.json*
             /tmp/pet187-captures/*.png
             /tmp/pet-legacy-webkit.json
             /tmp/pet-gift-captures/*.png
