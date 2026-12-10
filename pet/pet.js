@@ -981,18 +981,18 @@ export async function adoptPet(id) {
 let adoptionKey, ownershipKnown = false;
 function renderAdoptions() {
   // Do not start owned idle thumbnails before the persisted ownership is known.
-  if (!ownershipKnown) return;
   // Ownership determines the available characters and the first-pet price.
   // Balance and lock state are updated in place by renderCare.
   const key = JSON.stringify(Object.keys(record.pets).sort());
   if (formal && adoptionKey === key) return;
-  adoptionKey = key;
+  adoptionKey = ownershipKnown ? key : null;
   $('adoptions').replaceChildren();
   const free = !Object.keys(record.pets).length;
   for (const [id, character] of Object.entries(CHARACTERS)) {
     if (record.pets[id]) continue;
     const button = document.createElement('button'), img = document.createElement('img'), label = document.createElement('span');
-    button.dataset.adopt = id; img.src = characterImageURL(character, 'idle');
+    button.dataset.adopt = id;
+    if (ownershipKnown) img.src = characterImageURL(character, 'idle');
     img.alt = ''; img.width = img.height = 96;
     label.textContent = `${character.name}をお迎え（${free ? '初回無料' : `${PET_PRICE}枚`}）`;
     const card = document.createElement('section'), reason = document.createElement('p');
