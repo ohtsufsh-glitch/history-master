@@ -773,7 +773,7 @@ for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventLis
 });
 $('reset').addEventListener('click', () => { if(formal)return; Object.assign(settings, DEFAULTS, CHARACTERS[selectedId]?.settings); clearProp(); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
 $('replay').addEventListener('click', () => { if(formal)return;
-  if (residents.size && ready && pageActive && !document.hidden) { model.preview(); render(); }
+  if (residents.get(selectedId)?.images && pageActive && !document.hidden) { model.preview(); render(); }
 });
 $('copy').addEventListener('click', async () => { if(formal)return;
   sync();
