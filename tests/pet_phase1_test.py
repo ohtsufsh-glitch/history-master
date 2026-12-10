@@ -210,7 +210,8 @@ class PetBrowserTest(unittest.TestCase):
         urls = self.page.evaluate("performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('/assets/pet/shiba/'))")
         self.assertEqual(len(urls), 21)
         for url in urls:
-            self.assertTrue(url.endswith('?v=' + APP_VERSION[1:]), url)
+            key = hashlib.sha256((ROOT / 'assets' / url.split('/assets/')[1].split('?')[0]).read_bytes()).hexdigest()
+            self.assertTrue(url.endswith('?asset=' + key), url)
 
     def test_stage2_sit_blink_sleep_eat_and_happy(self):
         self.mode('sit')

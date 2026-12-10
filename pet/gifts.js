@@ -1,6 +1,6 @@
 // Pure P1 model. Caller supplies time, ownership, discovered IDs (including unopened), and RNG.
-import { GIFTS, CATEGORIES, AFFINITIES, DAILY_CAPS, DISCOVERY, RARITY_RATE_COEFFICIENTS, RARITY_RATE_SCALE, UNSEEN_MULTIPLIERS, SEEN_MULTIPLIER } from './gift-config.js?v=1.7.86';
-import { LEVELS, progress } from './care.js?v=1.7.86';
+import { GIFTS, CATEGORIES, AFFINITIES, DAILY_CAPS, DISCOVERY, RARITY_RATE_COEFFICIENTS, RARITY_RATE_SCALE, UNSEEN_MULTIPLIERS, SEEN_MULTIPLIER } from './gift-config.js?v=1.7.87';
+import { LEVELS, progress } from './care.js?v=1.7.87';
 function number(value, min, max = Infinity) {
   if (!Number.isFinite(value) || value < min || value > max) throw new RangeError('Invalid number');
   return value;

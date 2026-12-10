@@ -25,11 +25,19 @@ def main():
             refs=re.findall(rb'\?v=(\d+\.\d+\.\d+)',body)
             results.append(dict(path=path,status=status,type=kind,versions=sorted(set(v.decode() for v in refs))))
             if not refs or any(v.decode()!=version[1:] for v in refs):errors.append('identifier mismatch: '+path)
+        # The deployed main may still use the previous loader until this PR is merged.
+        _,_,config=fetch('pet/config.js?v='+version[1:])
+        match=re.search(rb'export const PET_IMAGE_HASHES = Object.freeze\((\{.*?\})\);',config,re.S)
+        hashes=json.loads(match[1]) if match else None
+        if hashes is not None and len(hashes)!=63:errors.append('deployed character hash registration mismatch')
         def image(path):
-            url=BASE+path+'?v='+version[1:]
+            key=path.removeprefix('assets/pet/')
+            query='?asset='+hashes[key] if hashes is not None else '?v='+version[1:]
+            url=BASE+path+query
             try:
-                status,kind,body=fetch(path+'?v='+version[1:])
+                status,kind,body=fetch(path+query)
                 expected=(ROOT/path).read_bytes()
+                if hashes is not None and hashlib.sha256(body).hexdigest()!=hashes[key]:raise ValueError('deployed content hash mismatch')
                 return dict(path=path,url=url,status=status,type=kind,bytes=len(body),sha256=hashlib.sha256(body).hexdigest(),matches=body==expected)
             except Exception as error:return dict(path=path,url=url,error=str(error))
         paths=[str(path.relative_to(ROOT)) for id in ['shiba','sloth','bear'] for path in sorted((ROOT/'assets/pet'/id).glob('*.webp'))]
