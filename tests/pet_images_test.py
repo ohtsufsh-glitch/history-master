@@ -200,6 +200,27 @@ class PetImagesTest(unittest.TestCase):
         self.assertEqual(self.record(),before)
         self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
 
+    def test_interruption_resume_keeps_urls_and_partial_sleep(self):
+        self.expose();self.call('grant');self.call('adopt','sloth')
+        pending=[];seen=[]
+        self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:pending.append(r))
+        self.page.on('request',lambda r:seen.append(r.url))
+        self.page.reload(wait_until='domcontentloaded')
+        self.page.wait_for_function("window.__residents?.get('sloth')?.partialImages.idle",polling=10)
+        self.page.wait_for_timeout(100)
+        self.assertTrue(pending)
+        url=pending[0].request.url
+        self.page.evaluate("window.__sleepBefore=__residents.get('sloth').partialImages.sleep;window.dispatchEvent(new Event('pagehide'))")
+        self.page.unroute('**/assets/pet/sloth/blink.webp*')
+        for r in pending:r.abort()
+        seen.clear()
+        self.page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+        self.settle();self.wait_images();self.step(.01)
+        self.assertTrue(self.page.evaluate("__sleepBefore===__residents.get('sloth').images.sleep"))
+        self.assertIn(url,seen)
+        self.assertFalse(any('imageRetry=' in u for u in seen))
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+
     def test_reset_and_pagehide_ignore_old_loads(self):
         self.expose();self.reset_live()
         pending=[];self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:pending.append(r))

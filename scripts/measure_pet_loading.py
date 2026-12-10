@@ -1,6 +1,6 @@
 """Real HTTP-cache benchmark. No Playwright routing; synthetic data only."""
 import shutil
-import argparse, functools, hashlib, http.server, json, statistics, threading, time
+import argparse, functools, hashlib, http.server, json, platform, sys, threading, time
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -45,13 +45,14 @@ def run(root,out,parallel=2,repeats=5):
     rows=[]
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'))
+        Path(out+'.environment.json').write_text(json.dumps(dict(browser=browser.version,python=sys.version,platform=platform.platform(),viewport='1280x720',cache_control='public, max-age=3600',etag='SHA-256',bandwidth_bytes_per_second_per_connection=500000,latency_seconds_per_request=.08),indent=2))
         for count in [1,3]:
           for net,delay,rate in [('normal',0,0),('bandwidth',0,500000),('latency',.08,0)]:
            server.delay=delay;server.rate=rate
            for repeat in range(repeats):
             context=browser.new_context();page=context.new_page();page.goto(url+'/seed')
             page.evaluate('''async count=>{const s=await import('/pet/storage.js');await s.transact('adopt-free','shiba');if(count===3){await s.transact('grant');await s.transact('grant');await s.transact('adopt','sloth');await s.transact('adopt','bear')}}''',count)
-            # Initial setup has thumbnails only; owned frame URLs have not been requested.
+            # Seed synthetic trial records without requesting any character image.
             for cache in ['cold','revisit','app-update','content-change']:
                 server.mutate=cache=='content-change'
                 # Simulate app-only update through module query (old loader inherits it).
