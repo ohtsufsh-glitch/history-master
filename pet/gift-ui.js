@@ -1,8 +1,8 @@
-import { GIFTS, CATEGORIES } from './gift-config.js?v=1.7.87';
-import { CHARACTERS } from './config.js?v=1.7.87';
+import { GIFTS, CATEGORIES } from './gift-config.js?v=1.7.88';
+import { CHARACTERS } from './config.js?v=1.7.88';
 const $=id=>document.getElementById(id);
 const names=id=>CHARACTERS[id]?.name||id;
-const box=open=>`../assets/pet/gifts/gift_box_${open?'open':'closed'}.webp?v=1.7.87`;
+const box=open=>`../assets/pet/gifts/gift_box_${open?'open':'closed'}.webp?v=1.7.88`;
 const date=at=>new Date(at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
 function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
 function button(text,fn){const b=node('button',text);b.type='button';b.onclick=fn;return b;}

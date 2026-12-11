@@ -1,11 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.87';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.87';
-import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.87';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.88';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.88';
+import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.88';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
 const giftTrial = location.pathname.endsWith('/gift-trial.html');
-const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.87') : null;
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.88') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -474,7 +474,7 @@ function renderEntity(entity) {
     play: 'あそんでいるよ', happy: 'やった！', jump: 'ジャンプ', pet: 'うれしい！', afterglow: 'ほっこり'
   };
   if (entity.id !== selectedId) return;
-  if (provisional) { $('status').textContent = 'すやすや（画像を読み込み中）'; room.dataset.state = 'loading-sleep'; return; }
+  if (provisional) { $('status').textContent = 'すやすや'; room.dataset.state = 'loading-sleep'; return; }
   const label = settings.mode === 'still' ? `静止：${frame}` : labels[model.state];
   if ($('status').textContent !== label) $('status').textContent = label;
   updateCare('replay', 'disabled', !model.canPreview());
@@ -916,8 +916,11 @@ function updateImageStatus() {
   ready = !entities.length || entities.some(entity => entity.images || entity.partialImages.sleep);
   const loading = entities.filter(entity => entity.imageStatus === 'loading');
   const failed = entities.filter(entity => entity.imageError);
-  $('loading').hidden = !loading.length;
+  // Keep loading state and accessible care reasons; hide the overlay once a pet can render.
+  $('loading').hidden = !loading.length || ready;
   if (loading.length) $('loading').textContent = `${loading.map(e => e.character.name).join('・')}を呼んでいます…`;
+  const imageNotice = loading.length && ready ? `${loading.map(e => e.character.name).join('・')}の画像を準備しています。` : '';
+  if ($('image-loading-status').textContent !== imageNotice) $('image-loading-status').textContent = imageNotice;
   $('error').hidden = !failed.length;
   $('error').textContent = failed.length ? `${failed.map(e => e.character.name).join('・')}の画像を読み込めませんでした。所有・育成データ・残高は保存されています。「画像を再読み込み」を試してください。` : '';
   $('image-retry').hidden = !failed.length;
@@ -1029,7 +1032,7 @@ if(formal) {
 }
 
 if (giftTrial || formal && bridge) {
-  const { mount } = await import('./gift-ui.js?v=1.7.87');
+  const { mount } = await import('./gift-ui.js?v=1.7.88');
   const store=giftTrial?giftStorage:{load:()=>bridge.gift('load'),heartbeat:v=>bridge.gift(v?'heartbeat':'release'),inbox:()=>bridge.gift('inbox'),snapshot:()=>bridge.gift('snapshot'),pending:()=>bridge.gift('pending'),openGifts:ids=>bridge.gift('open',ids),acknowledge:id=>bridge.gift('ack',id),claimCelebration:()=>bridge.gift('celebrate'),readOfflineNotice:()=>bridge.gift('notice')};
   mount({ store, refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }
