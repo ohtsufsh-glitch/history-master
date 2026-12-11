@@ -33,7 +33,65 @@ index.html、runnerおよびpet各エントリーの差分は通常版番号の�
 
 ## 測定・選定・試験結果
 
-実測値と最終結果は作業完了時に以下へ追記する。再現コード: `scripts/measure_pet_loading.py`。
+全480測定（基準版/2/3/4並列×24条件×5回）を完了し、失敗0件。採用値は3並列。再現コード: `scripts/measure_pet_loading.py` と `scripts/summarize_pet_loading.py`。
+
+測定対象は共通ローダーを使う旧ペット試用画面（`/pet/`）のナビゲーション開始から。親の学習ホームを起動する時間は含まない。正式/独立ギフト試作は既存Chromium/WebKitの機能回帰で確認する。測定専用HTTPサーバーがpet.jsに読み取り用フックを追記するが、Playwright routeやキャッシュ無効化は使わない。5msの監視でDOMの可視状態・選択個体の全画像ready・全個体readyを記録する（実際の画面描画完了との差は残る）。
+
+Debian x86_64、システムChromium 154、既定1280×720のheadless。新しい独立コンテキストに合成の1匹/3匹所有レコードを入れ、cold→revisit→app-update→content-changeの順で計測する。各所有数×通信条件の独立コンテキストを5回作る。画像応答はContent-Type image/webp、Cache-Control public, max-age=3600、内容SHA-256のETag。HTTP/1.0のローカルThreadingHTTPServerを使用する。normalは追加制限なし、bandwidthは**接続ごと**500,000 bytes/s、latencyは各画像応答の前に80ms追加。物理回線全体の帯域制限や実際のiPhone回線の再現ではない。
+
+app-updateはモジュールの配信版queryを合成の9.0.0へ更新する。content-changeはsleep画像に有効なRIFF JUNKチャンクを付加し（本物の素材は変更しない）、生成ハッシュもその合成内容へ同期する。改善前は古い版付きURLのままで変更画像を再取得しないことも記録する。改善後は全通常URLが版更新前後で同一、素材変更では所有個体のsleepだけが変わることを生データからも照合する。
+
+body_bytesはサーバーが送信した画像payload、resource_transfer_bytesはResource TimingのtransferSize（ブラウザーが報告するヘッダー込み推定値）。HTTP件数はサーバーに到達したGET、cache_hitsは画像Resource TimingのtransferSize=0を別集計する。freshキャッシュが効く条件では304は0でよく、304の発生を必須にしない。すべての範囲と失敗数はresults.jsonに記録する。
+
+ローカルの予備測定は並行実行/実装途中の影響があったため最終結果から除外した。最終データは基準版→2→3→4の逐次実行で、同じ測定ホスト上の他のブラウザー試験を停止して採取する。CIは別のGitHubホストで動作する。単一ホスト・固定実行順の比較であり、端末・回線一般への外挿はしない。
+
+再現例:
+
+```sh
+mkdir -p /tmp/pet187-base
+git archive 2b7f6abd0b15cc7f82bb127de4f4d3a076d87a32 | tar -x -C /tmp/pet187-base
+python scripts/measure_pet_loading.py /tmp/pet187-base /tmp/pet187-final-before.json --parallel 2
+python scripts/measure_pet_loading.py . /tmp/pet187-final-2.json --parallel 2
+python scripts/measure_pet_loading.py . /tmp/pet187-final-3.json --parallel 3
+python scripts/measure_pet_loading.py . /tmp/pet187-final-4.json --parallel 4
+python scripts/summarize_pet_loading.py /tmp docs/pet-loading
+```
+
+WebKitの実HTTPキャッシュmatrixは既存CIジョブ内で各条件1回のsmoke確認（5回の性能比較とは別）。機能障害試験のroute使用はネットワーク失敗や未取得フレームの注入だけに使い、キャッシュ高速化の根拠にはしない。
+
+画面証跡: [暫定睡眠](pet-loading/sleep.png)、[通常移行後](pet-loading/normal.png)、[取得失敗](pet-loading/failure.png)。試験用合成データのみ。
+
+## 実測結果と並列数の選定
+
+[全条件の中央値・測定範囲](pet-loading/RESULTS.md)、[全統計JSON](pet-loading/results.json)、[環境](pet-loading/environment.json)。生データ: [基準版](pet-loading/before.json.gz)、[2並列](pet-loading/2.json.gz)、[採用3並列](pet-loading/3.json.gz)、[4並列](pet-loading/4.json.gz)。すべて公開可能な合成データ。
+
+3匹・冷キャッシュ（単位ms、中央値）:
+
+|通信|改善前 全匹表示|採用3並列 全匹表示|短縮率|選択個体操作可 前→後|全画像完了 前→後|
+|---|---:|---:|---:|---:|---:|
+|通常|890|366|58.8%|876→728|890→739|
+|接続ごと500kB/s|9908|657|93.4%|9622→7102|9908→7102|
+|画像ごと80ms遅延|3008|416|86.2%|2917→2206|3008→2206|
+
+暫定目標の全匹初期表示50%以上短縮を3条件とも達成した。最初の表示・1匹条件・温キャッシュなどの全24条件はリンク先に最小/最大も記載する。通常通信の測定範囲はホスト負荷やブラウザー起動の変動を含み、実機性能の断定には使わない。
+
+3並列を選定した。2並列でも初期表示は改善するが、遅延条件では選択個体操作可が2917→3158msへ約8.2%遅くなった。3並列なら3匹のsleepを同じ取得波で開始でき、後続も個体別順次取得を並行して操作可能時間を短縮できた。4並列の全画像完了中央値は通常734/帯域7089/遅延2184msで3並列739/7102/2206msと近く、個体ごと1枚ずつの構造では所有3匹で4枠を使い切らない。上限は3にとどめ、無制限取得は導入しない。
+
+冷キャッシュの総画像payloadは前後とも9,289,024 bytes/63件。初期睡眠表示対象410,628 bytesは総量の削減を意味しない。3匹の同版再訪は前後ともHTTP 0件/0 bytes。画像不変アプリ更新は63件/9,289,024 bytesから0件/0 bytesへ変わり、Resource Timingで63画像のキャッシュ利用を確認した。合成sleep変更では改善後は3件/410,652 bytes（JUNKチャンク各8 bytes込み）のみ取得し、残り60枚を再利用。改善前は変更を識別できずHTTP 0件のまま古い画像を使用した。freshキャッシュのため全測定のHTTP304は0件。
+
+SafariのCPU/GPU負荷・実メモリ使用量・実際の帯域共有・OSによるキャッシュ追い出し・実BFCacheは未測定。3並列が実機でも最適とは断定しない。各15秒/試行45秒のままで全480試行の画像失敗は0件、障害時の有限失敗/部分保持/再試行は別の機能試験で確認する。
+
+## 試験と残る確認
+
+63枚整合・追加/削除/変更の検出・アプリ版のみ更新時のキー維持、優先順、呼吸、動き軽減、通常移行時の座標/向き/奥行き/モデル時計不変、後続/sleep失敗、寸法不正、タイムアウト、再試行、旧非同期拒否、中断復帰時の同一URLとsleepオブジェクト保持を検査する。sleep維持を要求する新仕様に合わせて、旧「失敗後は非表示/rAF停止」の期待値を変更し、全画像未完了・操作禁止・エラー・単一rAFの検査を追加した。既存画像検査や確率試行数の削除・短縮はない。
+
+WebKitでは動き軽減メディア変更の通知が非同期なので、scaleY(1)の反映を待ってから時計を進めても静止することを検査する。正式画面の所有未確定時ボタンは従来どおり無効表示し、画像srcだけを所有確定まで待つ。これらはCIで見つかった回帰を修正したもの。
+
+ローカルChromiumで画像/睡眠/既存動作の33試験と版管理11試験が成功。生成ハッシュ63枚の一致と、全480測定のURL不変/変更対象の生データ照合も成功した。
+
+最終HEADの4ワークフロー/7ジョブの結果・実行リンクは[PR #188](https://github.com/ohtsufsh-glitch/history-master/pull/188)の本文に記載する。全既存ペット回帰、学習/DB/バックアップ/コイン検査、ギフト確率・シミュレーション、Runner/問題画像検査を維持する。ローカルWebKitは配布先への通信制限で未実施のためCIを使う。公開Pagesの読取監査は配信済みmainの整合だけを示し、このドラフトのデプロイを意味しない。
+
+未確認はSafari実機性能、実端末メモリ、実BFCache、実際の共有回線、および学習ホーム起動を含む入口全体の性能。これらを推測で補完しない。
 
 ## Safari実機の引継ぎ
 

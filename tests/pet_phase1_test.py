@@ -650,7 +650,12 @@ class PetBrowserTest(unittest.TestCase):
         self.page.route('**/assets/pet/shiba/blink.webp*',lambda r:r.abort())
         self.page.reload();self.page.wait_for_function("!document.querySelector('#error').hidden",polling=50)
         self.assertTrue(self.page.locator('#stroke').is_disabled())
-        self.assertEqual(self.page.evaluate('__loops()'),0)
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+        self.step(.01)
+        self.assertEqual(self.frame(),'sleep')
+        self.assertTrue(self.page.locator('#pet').is_visible())
+        still=self.page.locator('#pet').evaluate('e=>e.style.transform');self.step(1)
+        self.assertEqual(still,self.page.locator('#pet').evaluate('e=>e.style.transform'))
 
     def test_main_boot_smoke(self):
         context=self.browser.new_context();page=context.new_page();page.goto(self.url+'/')

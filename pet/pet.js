@@ -854,7 +854,7 @@ $('care-reset').addEventListener('click', async () => { if(formal)return;
   $('growth').textContent = ''; growthUntil = 0; renderCare();
 });
 // A shared queue caps load/decode work across all residents, not just each pet.
-const IMAGE_CONCURRENCY = 2, IMAGE_TIMEOUT_MS = 15000, IMAGE_ATTEMPT_MS = 45000;
+const IMAGE_CONCURRENCY = 3, IMAGE_TIMEOUT_MS = 15000, IMAGE_ATTEMPT_MS = 45000;
 let imageActive = 0;
 const imageQueue = [];
 function imageSlot(task, priority = false) {

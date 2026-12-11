@@ -85,7 +85,9 @@ class PetImagesTest(unittest.TestCase):
         transform=self.page.locator('#pet').evaluate('e=>e.style.transform')
         self.step(1)
         self.assertNotEqual(transform,self.page.locator('#pet').evaluate('e=>e.style.transform'))
-        self.page.emulate_media(reduced_motion='reduce');self.step(.01)
+        self.page.emulate_media(reduced_motion='reduce')
+        self.page.wait_for_function("document.querySelector('#pet').style.transform.endsWith('scaleY(1)')",polling=10)
+        self.step(.01)
         still=self.page.locator('#pet').evaluate('e=>e.style.transform');self.step(1)
         self.assertEqual(still,self.page.locator('#pet').evaluate('e=>e.style.transform'))
         self.assertEqual(before,self.page.evaluate("[...__residents.values()].map(e=>[e.model.x,e.model.depth,e.model.direction,e.model.clock])"))
@@ -112,6 +114,7 @@ class PetImagesTest(unittest.TestCase):
         self.assertTrue(self.page.locator('#image-retry').is_enabled())
         from pathlib import Path
         Path('/tmp/pet187-captures').mkdir(exist_ok=True)
+        self.page.locator('#image-retry').scroll_into_view_if_needed()
         self.page.screenshot(path='/tmp/pet187-captures/failure.png')
         self.page.unroute('**/assets/pet/bear/sleep.webp*');self.page.unroute('**/assets/pet/sloth/blink.webp*')
         urls=[];self.page.on('request',lambda r:urls.append(r.url))
@@ -132,7 +135,7 @@ class PetImagesTest(unittest.TestCase):
         self.assertEqual(len(self.record()['pets']),3)
         self.reload();self.wait_images();self.step(.01)
         self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
-        self.assertLessEqual(self.page.evaluate('__maxImageActive'),2)
+        self.assertLessEqual(self.page.evaluate('__maxImageActive'),3)
         self.assertEqual(self.page.evaluate('__loops()'),1)
 
     def test_partial_failure_retry_preserves_record_and_loaded_pet(self):

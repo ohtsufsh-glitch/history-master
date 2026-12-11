@@ -1,0 +1,4994 @@
+[
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 517,
+      "minimum": 478,
+      "maximum": 614.8999999999069
+    },
+    "all": {
+      "median": 517,
+      "minimum": 478,
+      "maximum": 614.8999999999069
+    },
+    "operation": {
+      "median": 517,
+      "minimum": 478,
+      "maximum": 614.8999999999069
+    },
+    "complete": {
+      "median": 517,
+      "minimum": 478,
+      "maximum": 614.8999999999069
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 174.79999999981374,
+      "minimum": 117.19999999995343,
+      "maximum": 207.19999999995343
+    },
+    "all": {
+      "median": 174.79999999981374,
+      "minimum": 117.19999999995343,
+      "maximum": 207.19999999995343
+    },
+    "operation": {
+      "median": 174.79999999981374,
+      "minimum": 117.19999999995343,
+      "maximum": 207.19999999995343
+    },
+    "complete": {
+      "median": 174.79999999981374,
+      "minimum": 117.19999999995343,
+      "maximum": 207.19999999995343
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 216.20000000018626,
+      "minimum": 181.19999999995343,
+      "maximum": 249.29999999981374
+    },
+    "all": {
+      "median": 216.20000000018626,
+      "minimum": 181.19999999995343,
+      "maximum": 249.29999999981374
+    },
+    "operation": {
+      "median": 216.20000000018626,
+      "minimum": 181.19999999995343,
+      "maximum": 249.29999999981374
+    },
+    "complete": {
+      "median": 216.20000000018626,
+      "minimum": 181.19999999995343,
+      "maximum": 249.29999999981374
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 132.80000000004657,
+      "minimum": 111.30000000004657,
+      "maximum": 147.20000000018626
+    },
+    "all": {
+      "median": 132.80000000004657,
+      "minimum": 111.30000000004657,
+      "maximum": 147.20000000018626
+    },
+    "operation": {
+      "median": 132.80000000004657,
+      "minimum": 111.30000000004657,
+      "maximum": 147.20000000018626
+    },
+    "complete": {
+      "median": 132.80000000004657,
+      "minimum": 111.30000000004657,
+      "maximum": 147.20000000018626
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 6888.699999999953,
+      "minimum": 6879.800000000047,
+      "maximum": 6943.199999999953
+    },
+    "all": {
+      "median": 6888.699999999953,
+      "minimum": 6879.800000000047,
+      "maximum": 6943.199999999953
+    },
+    "operation": {
+      "median": 6888.699999999953,
+      "minimum": 6879.800000000047,
+      "maximum": 6943.199999999953
+    },
+    "complete": {
+      "median": 6888.699999999953,
+      "minimum": 6879.800000000047,
+      "maximum": 6943.199999999953
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 116.80000000004657,
+      "minimum": 90.20000000018626,
+      "maximum": 149
+    },
+    "all": {
+      "median": 116.80000000004657,
+      "minimum": 90.20000000018626,
+      "maximum": 149
+    },
+    "operation": {
+      "median": 116.80000000004657,
+      "minimum": 90.20000000018626,
+      "maximum": 149
+    },
+    "complete": {
+      "median": 116.80000000004657,
+      "minimum": 90.20000000018626,
+      "maximum": 149
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 6772.59999999986,
+      "minimum": 6734.300000000047,
+      "maximum": 6827.899999999907
+    },
+    "all": {
+      "median": 6772.59999999986,
+      "minimum": 6734.300000000047,
+      "maximum": 6827.899999999907
+    },
+    "operation": {
+      "median": 6772.59999999986,
+      "minimum": 6734.300000000047,
+      "maximum": 6827.899999999907
+    },
+    "complete": {
+      "median": 6772.59999999986,
+      "minimum": 6734.300000000047,
+      "maximum": 6827.899999999907
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 149.39999999990687,
+      "minimum": 122,
+      "maximum": 159.30000000004657
+    },
+    "all": {
+      "median": 149.39999999990687,
+      "minimum": 122,
+      "maximum": 159.30000000004657
+    },
+    "operation": {
+      "median": 149.39999999990687,
+      "minimum": 122,
+      "maximum": 159.30000000004657
+    },
+    "complete": {
+      "median": 149.39999999990687,
+      "minimum": 122,
+      "maximum": 159.30000000004657
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 2081.4000000001397,
+      "minimum": 2017.3000000000466,
+      "maximum": 2142.9000000001397
+    },
+    "all": {
+      "median": 2081.4000000001397,
+      "minimum": 2017.3000000000466,
+      "maximum": 2142.9000000001397
+    },
+    "operation": {
+      "median": 2081.4000000001397,
+      "minimum": 2017.3000000000466,
+      "maximum": 2142.9000000001397
+    },
+    "complete": {
+      "median": 2081.4000000001397,
+      "minimum": 2017.3000000000466,
+      "maximum": 2142.9000000001397
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 115.5,
+      "minimum": 96.80000000004657,
+      "maximum": 180.80000000004657
+    },
+    "all": {
+      "median": 115.5,
+      "minimum": 96.80000000004657,
+      "maximum": 180.80000000004657
+    },
+    "operation": {
+      "median": 115.5,
+      "minimum": 96.80000000004657,
+      "maximum": 180.80000000004657
+    },
+    "complete": {
+      "median": 115.5,
+      "minimum": 96.80000000004657,
+      "maximum": 180.80000000004657
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 1889.5999999998603,
+      "minimum": 1867.6999999999534,
+      "maximum": 2118.3000000000466
+    },
+    "all": {
+      "median": 1889.5999999998603,
+      "minimum": 1867.6999999999534,
+      "maximum": 2118.3000000000466
+    },
+    "operation": {
+      "median": 1889.5999999998603,
+      "minimum": 1867.6999999999534,
+      "maximum": 2118.3000000000466
+    },
+    "complete": {
+      "median": 1889.5999999998603,
+      "minimum": 1867.6999999999534,
+      "maximum": 2118.3000000000466
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 1,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 131.80000000004657,
+      "minimum": 110.30000000004657,
+      "maximum": 144
+    },
+    "all": {
+      "median": 131.80000000004657,
+      "minimum": 110.30000000004657,
+      "maximum": 144
+    },
+    "operation": {
+      "median": 131.80000000004657,
+      "minimum": 110.30000000004657,
+      "maximum": 144
+    },
+    "complete": {
+      "median": 131.80000000004657,
+      "minimum": 110.30000000004657,
+      "maximum": 144
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 872.3000000000466,
+      "minimum": 654.6999999999534,
+      "maximum": 1475.1000000000931
+    },
+    "all": {
+      "median": 889.6999999999534,
+      "minimum": 685.1999999999534,
+      "maximum": 1517.6000000000931
+    },
+    "operation": {
+      "median": 876.3999999999069,
+      "minimum": 654.6999999999534,
+      "maximum": 1475.1000000000931
+    },
+    "complete": {
+      "median": 889.6999999999534,
+      "minimum": 685.1999999999534,
+      "maximum": 1517.6000000000931
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 271.39999999990687,
+      "minimum": 122.89999999990687,
+      "maximum": 388
+    },
+    "all": {
+      "median": 271.39999999990687,
+      "minimum": 131.39999999990687,
+      "maximum": 388
+    },
+    "operation": {
+      "median": 271.39999999990687,
+      "minimum": 122.89999999990687,
+      "maximum": 388
+    },
+    "complete": {
+      "median": 271.39999999990687,
+      "minimum": 131.39999999990687,
+      "maximum": 388
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 627.1999999999534,
+      "minimum": 342.5,
+      "maximum": 841.4000000001397
+    },
+    "all": {
+      "median": 636.8999999999069,
+      "minimum": 399.69999999995343,
+      "maximum": 844.6000000000931
+    },
+    "operation": {
+      "median": 627.1999999999534,
+      "minimum": 399.69999999995343,
+      "maximum": 841.4000000001397
+    },
+    "complete": {
+      "median": 636.8999999999069,
+      "minimum": 399.69999999995343,
+      "maximum": 844.6000000000931
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 178.60000000009313,
+      "minimum": 157.60000000009313,
+      "maximum": 290.5
+    },
+    "all": {
+      "median": 178.60000000009313,
+      "minimum": 165.20000000018626,
+      "maximum": 290.5
+    },
+    "operation": {
+      "median": 178.60000000009313,
+      "minimum": 157.60000000009313,
+      "maximum": 290.5
+    },
+    "complete": {
+      "median": 178.60000000009313,
+      "minimum": 165.20000000018626,
+      "maximum": 290.5
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 9181.09999999986,
+      "minimum": 8953.199999999953,
+      "maximum": 9710.300000000047
+    },
+    "all": {
+      "median": 9907.59999999986,
+      "minimum": 9622.300000000047,
+      "maximum": 10043.5
+    },
+    "operation": {
+      "median": 9622.300000000047,
+      "minimum": 9181.09999999986,
+      "maximum": 9838.199999999953
+    },
+    "complete": {
+      "median": 9907.59999999986,
+      "minimum": 9622.300000000047,
+      "maximum": 10043.5
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 183.60000000009313,
+      "minimum": 139.0999999998603,
+      "maximum": 231
+    },
+    "all": {
+      "median": 183.60000000009313,
+      "minimum": 142.5999999998603,
+      "maximum": 231
+    },
+    "operation": {
+      "median": 183.60000000009313,
+      "minimum": 139.0999999998603,
+      "maximum": 231
+    },
+    "complete": {
+      "median": 183.60000000009313,
+      "minimum": 142.5999999998603,
+      "maximum": 231
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 9099.799999999814,
+      "minimum": 8503.300000000047,
+      "maximum": 9439
+    },
+    "all": {
+      "median": 9547.5,
+      "minimum": 9443.59999999986,
+      "maximum": 10089.600000000093
+    },
+    "operation": {
+      "median": 9547.5,
+      "minimum": 9433.299999999814,
+      "maximum": 10089.600000000093
+    },
+    "complete": {
+      "median": 9547.5,
+      "minimum": 9443.59999999986,
+      "maximum": 10089.600000000093
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 177.19999999995343,
+      "minimum": 156.10000000009313,
+      "maximum": 196.69999999995343
+    },
+    "all": {
+      "median": 186.5999999998603,
+      "minimum": 157.19999999995343,
+      "maximum": 196.69999999995343
+    },
+    "operation": {
+      "median": 177.19999999995343,
+      "minimum": 156.10000000009313,
+      "maximum": 196.69999999995343
+    },
+    "complete": {
+      "median": 186.5999999998603,
+      "minimum": 157.19999999995343,
+      "maximum": 196.69999999995343
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 2917.1999999999534,
+      "minimum": 2746,
+      "maximum": 2944.0999999998603
+    },
+    "all": {
+      "median": 3007.5,
+      "minimum": 2926.100000000093,
+      "maximum": 3174.5999999998603
+    },
+    "operation": {
+      "median": 2917.1999999999534,
+      "minimum": 2746,
+      "maximum": 3039.899999999907
+    },
+    "complete": {
+      "median": 3007.5,
+      "minimum": 2926.100000000093,
+      "maximum": 3174.5999999998603
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 142.0999999998603,
+      "minimum": 135.30000000004657,
+      "maximum": 162
+    },
+    "all": {
+      "median": 142.0999999998603,
+      "minimum": 135.30000000004657,
+      "maximum": 171.10000000009313
+    },
+    "operation": {
+      "median": 142.0999999998603,
+      "minimum": 135.30000000004657,
+      "maximum": 162
+    },
+    "complete": {
+      "median": 142.0999999998603,
+      "minimum": 135.30000000004657,
+      "maximum": 171.10000000009313
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 2700.6999999999534,
+      "minimum": 2439.100000000093,
+      "maximum": 2766.3000000000466
+    },
+    "all": {
+      "median": 2795.4000000001397,
+      "minimum": 2775.1999999999534,
+      "maximum": 2875.1999999999534
+    },
+    "operation": {
+      "median": 2794.4000000001397,
+      "minimum": 2690.1999999999534,
+      "maximum": 2865.899999999907
+    },
+    "complete": {
+      "median": 2795.4000000001397,
+      "minimum": 2775.1999999999534,
+      "maximum": 2875.1999999999534
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "before",
+    "count": 3,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 165.10000000009313,
+      "minimum": 127,
+      "maximum": 199.60000000009313
+    },
+    "all": {
+      "median": 165.10000000009313,
+      "minimum": 138.10000000009313,
+      "maximum": 204.9000000001397
+    },
+    "operation": {
+      "median": 165.10000000009313,
+      "minimum": 127,
+      "maximum": 199.60000000009313
+    },
+    "complete": {
+      "median": 165.10000000009313,
+      "minimum": 138.10000000009313,
+      "maximum": 204.9000000001397
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 348.10000000009313,
+      "minimum": 328.20000000018626,
+      "maximum": 420
+    },
+    "all": {
+      "median": 348.10000000009313,
+      "minimum": 328.20000000018626,
+      "maximum": 420
+    },
+    "operation": {
+      "median": 563.3000000000466,
+      "minimum": 533.5,
+      "maximum": 691.2999999998137
+    },
+    "complete": {
+      "median": 563.3000000000466,
+      "minimum": 533.5,
+      "maximum": 691.2999999998137
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 120.5,
+      "minimum": 109.10000000009313,
+      "maximum": 163.60000000009313
+    },
+    "all": {
+      "median": 120.5,
+      "minimum": 109.10000000009313,
+      "maximum": 163.60000000009313
+    },
+    "operation": {
+      "median": 157.10000000009313,
+      "minimum": 135.80000000004657,
+      "maximum": 220
+    },
+    "complete": {
+      "median": 157.10000000009313,
+      "minimum": 135.80000000004657,
+      "maximum": 220
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 142.69999999995343,
+      "minimum": 110.10000000009313,
+      "maximum": 320.89999999990687
+    },
+    "all": {
+      "median": 142.69999999995343,
+      "minimum": 110.10000000009313,
+      "maximum": 320.89999999990687
+    },
+    "operation": {
+      "median": 172.60000000009313,
+      "minimum": 126.20000000018626,
+      "maximum": 374.5999999998603
+    },
+    "complete": {
+      "median": 172.60000000009313,
+      "minimum": 126.20000000018626,
+      "maximum": 374.5999999998603
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 144.39999999990687,
+      "minimum": 99.80000000004657,
+      "maximum": 254
+    },
+    "all": {
+      "median": 144.39999999990687,
+      "minimum": 99.80000000004657,
+      "maximum": 254
+    },
+    "operation": {
+      "median": 156.80000000004657,
+      "minimum": 114.30000000004657,
+      "maximum": 357.60000000009313
+    },
+    "complete": {
+      "median": 156.80000000004657,
+      "minimum": 114.30000000004657,
+      "maximum": 357.60000000009313
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 686.0999999998603,
+      "minimum": 650.3000000000466,
+      "maximum": 896.8000000000466
+    },
+    "all": {
+      "median": 686.0999999998603,
+      "minimum": 650.3000000000466,
+      "maximum": 896.8000000000466
+    },
+    "operation": {
+      "median": 7205,
+      "minimum": 7019.299999999814,
+      "maximum": 7348.300000000047
+    },
+    "complete": {
+      "median": 7205,
+      "minimum": 7019.299999999814,
+      "maximum": 7348.300000000047
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 148.19999999995343,
+      "minimum": 113.4000000001397,
+      "maximum": 192.4000000001397
+    },
+    "all": {
+      "median": 148.19999999995343,
+      "minimum": 113.4000000001397,
+      "maximum": 192.4000000001397
+    },
+    "operation": {
+      "median": 155.69999999995343,
+      "minimum": 129.4000000001397,
+      "maximum": 223.10000000009313
+    },
+    "complete": {
+      "median": 155.69999999995343,
+      "minimum": 129.4000000001397,
+      "maximum": 223.10000000009313
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 199.5999999998603,
+      "minimum": 105.30000000004657,
+      "maximum": 234.19999999995343
+    },
+    "all": {
+      "median": 199.5999999998603,
+      "minimum": 105.30000000004657,
+      "maximum": 234.19999999995343
+    },
+    "operation": {
+      "median": 218.5,
+      "minimum": 123.4000000001397,
+      "maximum": 273.19999999995343
+    },
+    "complete": {
+      "median": 218.5,
+      "minimum": 123.4000000001397,
+      "maximum": 273.19999999995343
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 481.0999999998603,
+      "minimum": 426.60000000009313,
+      "maximum": 538.2000000001863
+    },
+    "all": {
+      "median": 481.0999999998603,
+      "minimum": 426.60000000009313,
+      "maximum": 538.2000000001863
+    },
+    "operation": {
+      "median": 489.89999999990687,
+      "minimum": 441.30000000004657,
+      "maximum": 561.2000000001863
+    },
+    "complete": {
+      "median": 489.89999999990687,
+      "minimum": 441.30000000004657,
+      "maximum": 561.2000000001863
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 446.9000000001397,
+      "minimum": 379.80000000004657,
+      "maximum": 459.20000000018626
+    },
+    "all": {
+      "median": 446.9000000001397,
+      "minimum": 379.80000000004657,
+      "maximum": 459.20000000018626
+    },
+    "operation": {
+      "median": 2180.6999999999534,
+      "minimum": 2108.899999999907,
+      "maximum": 2238.600000000093
+    },
+    "complete": {
+      "median": 2180.6999999999534,
+      "minimum": 2108.899999999907,
+      "maximum": 2238.600000000093
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 113.39999999990687,
+      "minimum": 97.5,
+      "maximum": 117.69999999995343
+    },
+    "all": {
+      "median": 113.39999999990687,
+      "minimum": 97.5,
+      "maximum": 117.69999999995343
+    },
+    "operation": {
+      "median": 134.5,
+      "minimum": 122.60000000009313,
+      "maximum": 140.80000000004657
+    },
+    "complete": {
+      "median": 134.5,
+      "minimum": 122.60000000009313,
+      "maximum": 140.80000000004657
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 123,
+      "minimum": 103.70000000018626,
+      "maximum": 139.0999999998603
+    },
+    "all": {
+      "median": 123,
+      "minimum": 103.70000000018626,
+      "maximum": 139.0999999998603
+    },
+    "operation": {
+      "median": 148.5,
+      "minimum": 121.70000000018626,
+      "maximum": 161.69999999995343
+    },
+    "complete": {
+      "median": 148.5,
+      "minimum": 121.70000000018626,
+      "maximum": 161.69999999995343
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 1,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 201.79999999981374,
+      "minimum": 171.80000000004657,
+      "maximum": 233
+    },
+    "all": {
+      "median": 201.79999999981374,
+      "minimum": 171.80000000004657,
+      "maximum": 233
+    },
+    "operation": {
+      "median": 231.5,
+      "minimum": 181.19999999995343,
+      "maximum": 254.30000000004657
+    },
+    "complete": {
+      "median": 231.5,
+      "minimum": 181.19999999995343,
+      "maximum": 254.30000000004657
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 357.80000000004657,
+      "minimum": 314.5,
+      "maximum": 714.1999999999534
+    },
+    "all": {
+      "median": 381.80000000004657,
+      "minimum": 326.19999999995343,
+      "maximum": 756.6999999999534
+    },
+    "operation": {
+      "median": 715.4000000001397,
+      "minimum": 661.5,
+      "maximum": 1307.3000000000466
+    },
+    "complete": {
+      "median": 741.5999999998603,
+      "minimum": 671,
+      "maximum": 1318.3999999999069
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 132.30000000004657,
+      "minimum": 97.79999999981374,
+      "maximum": 185.19999999995343
+    },
+    "all": {
+      "median": 143.4000000001397,
+      "minimum": 107.0999999998603,
+      "maximum": 196.39999999990687
+    },
+    "operation": {
+      "median": 218.89999999990687,
+      "minimum": 152.5999999998603,
+      "maximum": 316.5
+    },
+    "complete": {
+      "median": 218.89999999990687,
+      "minimum": 152.5999999998603,
+      "maximum": 316.5
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 143.19999999995343,
+      "minimum": 119.5,
+      "maximum": 210.4000000001397
+    },
+    "all": {
+      "median": 151.89999999990687,
+      "minimum": 119.5,
+      "maximum": 214.20000000018626
+    },
+    "operation": {
+      "median": 193.69999999995343,
+      "minimum": 156.10000000009313,
+      "maximum": 318.80000000004657
+    },
+    "complete": {
+      "median": 193.69999999995343,
+      "minimum": 156.10000000009313,
+      "maximum": 318.80000000004657
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 133.5,
+      "minimum": 120.69999999995343,
+      "maximum": 227.39999999990687
+    },
+    "all": {
+      "median": 142.39999999990687,
+      "minimum": 124.5,
+      "maximum": 239.19999999995343
+    },
+    "operation": {
+      "median": 172.79999999981374,
+      "minimum": 158.4000000001397,
+      "maximum": 296.89999999990687
+    },
+    "complete": {
+      "median": 172.79999999981374,
+      "minimum": 158.4000000001397,
+      "maximum": 296.89999999990687
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 556.3999999999069,
+      "minimum": 502.89999999990687,
+      "maximum": 858.1999999999534
+    },
+    "all": {
+      "median": 802.8000000000466,
+      "minimum": 747.3000000000466,
+      "maximum": 1123.5
+    },
+    "operation": {
+      "median": 9868.300000000047,
+      "minimum": 9780.5,
+      "maximum": 10346.5
+    },
+    "complete": {
+      "median": 9922,
+      "minimum": 9885.09999999986,
+      "maximum": 10346.5
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 114.5,
+      "minimum": 91,
+      "maximum": 134.20000000018626
+    },
+    "all": {
+      "median": 118,
+      "minimum": 96.5,
+      "maximum": 139.10000000009313
+    },
+    "operation": {
+      "median": 137.80000000004657,
+      "minimum": 132.60000000009313,
+      "maximum": 155.30000000004657
+    },
+    "complete": {
+      "median": 149.29999999981374,
+      "minimum": 132.60000000009313,
+      "maximum": 159.70000000018626
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 121.5999999998603,
+      "minimum": 116.19999999995343,
+      "maximum": 136.69999999995343
+    },
+    "all": {
+      "median": 127.39999999990687,
+      "minimum": 124.69999999995343,
+      "maximum": 143.5
+    },
+    "operation": {
+      "median": 180.19999999995343,
+      "minimum": 174.30000000004657,
+      "maximum": 202.69999999995343
+    },
+    "complete": {
+      "median": 180.89999999990687,
+      "minimum": 174.30000000004657,
+      "maximum": 202.69999999995343
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 377.5,
+      "minimum": 373.29999999981374,
+      "maximum": 417.80000000004657
+    },
+    "all": {
+      "median": 626,
+      "minimum": 617.5999999998603,
+      "maximum": 673
+    },
+    "operation": {
+      "median": 659.6999999999534,
+      "minimum": 638.6999999999534,
+      "maximum": 724
+    },
+    "complete": {
+      "median": 659.6999999999534,
+      "minimum": 638.6999999999534,
+      "maximum": 725.6000000000931
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 428.29999999981374,
+      "minimum": 361.60000000009313,
+      "maximum": 470.10000000009313
+    },
+    "all": {
+      "median": 520.7999999998137,
+      "minimum": 449.4000000001397,
+      "maximum": 556.1000000000931
+    },
+    "operation": {
+      "median": 3157.7000000001863,
+      "minimum": 2809.600000000093,
+      "maximum": 3236.899999999907
+    },
+    "complete": {
+      "median": 3175.1999999999534,
+      "minimum": 3071.100000000093,
+      "maximum": 3236.899999999907
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 93.30000000004657,
+      "minimum": 81,
+      "maximum": 111.30000000004657
+    },
+    "all": {
+      "median": 102.5,
+      "minimum": 90,
+      "maximum": 118.0999999998603
+    },
+    "operation": {
+      "median": 147.69999999995343,
+      "minimum": 105.5,
+      "maximum": 154.5
+    },
+    "complete": {
+      "median": 147.69999999995343,
+      "minimum": 105.5,
+      "maximum": 162.4000000001397
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 122.5,
+      "minimum": 103.60000000009313,
+      "maximum": 156
+    },
+    "all": {
+      "median": 133.30000000004657,
+      "minimum": 108.80000000004657,
+      "maximum": 166.60000000009313
+    },
+    "operation": {
+      "median": 173.20000000018626,
+      "minimum": 143.30000000004657,
+      "maximum": 209.4000000001397
+    },
+    "complete": {
+      "median": 173.20000000018626,
+      "minimum": 143.30000000004657,
+      "maximum": 209.4000000001397
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "2",
+    "count": 3,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 194.30000000004657,
+      "minimum": 179.5,
+      "maximum": 224.5
+    },
+    "all": {
+      "median": 283.30000000004657,
+      "minimum": 264.89999999990687,
+      "maximum": 308.79999999981374
+    },
+    "operation": {
+      "median": 318.4000000001397,
+      "minimum": 293.39999999990687,
+      "maximum": 343.79999999981374
+    },
+    "complete": {
+      "median": 318.4000000001397,
+      "minimum": 293.39999999990687,
+      "maximum": 343.79999999981374
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 352.20000000018626,
+      "minimum": 298.5,
+      "maximum": 395.30000000004657
+    },
+    "all": {
+      "median": 352.20000000018626,
+      "minimum": 298.5,
+      "maximum": 395.30000000004657
+    },
+    "operation": {
+      "median": 534.9000000001397,
+      "minimum": 439.10000000009313,
+      "maximum": 604.5
+    },
+    "complete": {
+      "median": 534.9000000001397,
+      "minimum": 439.10000000009313,
+      "maximum": 604.5
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 110.80000000004657,
+      "minimum": 103.89999999990687,
+      "maximum": 171.30000000004657
+    },
+    "all": {
+      "median": 110.80000000004657,
+      "minimum": 103.89999999990687,
+      "maximum": 171.30000000004657
+    },
+    "operation": {
+      "median": 127.60000000009313,
+      "minimum": 121.79999999981374,
+      "maximum": 239.69999999995343
+    },
+    "complete": {
+      "median": 127.60000000009313,
+      "minimum": 121.79999999981374,
+      "maximum": 239.69999999995343
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 115.79999999981374,
+      "minimum": 102.60000000009313,
+      "maximum": 119.9000000001397
+    },
+    "all": {
+      "median": 115.79999999981374,
+      "minimum": 102.60000000009313,
+      "maximum": 119.9000000001397
+    },
+    "operation": {
+      "median": 131.89999999990687,
+      "minimum": 123.10000000009313,
+      "maximum": 137
+    },
+    "complete": {
+      "median": 131.89999999990687,
+      "minimum": 123.10000000009313,
+      "maximum": 137
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 118.29999999981374,
+      "minimum": 103,
+      "maximum": 127.89999999990687
+    },
+    "all": {
+      "median": 118.29999999981374,
+      "minimum": 103,
+      "maximum": 127.89999999990687
+    },
+    "operation": {
+      "median": 127,
+      "minimum": 119.30000000004657,
+      "maximum": 144.89999999990687
+    },
+    "complete": {
+      "median": 127,
+      "minimum": 119.30000000004657,
+      "maximum": 144.89999999990687
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 662.3000000000466,
+      "minimum": 596.7000000001863,
+      "maximum": 732.1000000000931
+    },
+    "all": {
+      "median": 662.3000000000466,
+      "minimum": 596.7000000001863,
+      "maximum": 732.1000000000931
+    },
+    "operation": {
+      "median": 7041.500000000233,
+      "minimum": 6968.300000000279,
+      "maximum": 7103.699999999721
+    },
+    "complete": {
+      "median": 7041.500000000233,
+      "minimum": 6968.300000000279,
+      "maximum": 7103.699999999721
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 102.39999999990687,
+      "minimum": 77.1999999997206,
+      "maximum": 178.09999999962747
+    },
+    "all": {
+      "median": 102.39999999990687,
+      "minimum": 77.1999999997206,
+      "maximum": 178.09999999962747
+    },
+    "operation": {
+      "median": 124,
+      "minimum": 117.10000000009313,
+      "maximum": 200.1999999997206
+    },
+    "complete": {
+      "median": 124,
+      "minimum": 117.10000000009313,
+      "maximum": 200.1999999997206
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 123.70000000018626,
+      "minimum": 110,
+      "maximum": 130.79999999981374
+    },
+    "all": {
+      "median": 123.70000000018626,
+      "minimum": 110,
+      "maximum": 130.79999999981374
+    },
+    "operation": {
+      "median": 140.89999999990687,
+      "minimum": 132.8000000002794,
+      "maximum": 168.79999999981374
+    },
+    "complete": {
+      "median": 140.89999999990687,
+      "minimum": 132.8000000002794,
+      "maximum": 168.79999999981374
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 452.39999999990687,
+      "minimum": 443.89999999990687,
+      "maximum": 460.39999999990687
+    },
+    "all": {
+      "median": 452.39999999990687,
+      "minimum": 443.89999999990687,
+      "maximum": 460.39999999990687
+    },
+    "operation": {
+      "median": 467.10000000009313,
+      "minimum": 460.1999999997206,
+      "maximum": 479.3000000002794
+    },
+    "complete": {
+      "median": 467.10000000009313,
+      "minimum": 460.1999999997206,
+      "maximum": 479.3000000002794
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 433.6999999997206,
+      "minimum": 351.6999999997206,
+      "maximum": 451
+    },
+    "all": {
+      "median": 433.6999999997206,
+      "minimum": 351.6999999997206,
+      "maximum": 451
+    },
+    "operation": {
+      "median": 2177.2999999998137,
+      "minimum": 2071.7999999998137,
+      "maximum": 2248.5999999996275
+    },
+    "complete": {
+      "median": 2177.2999999998137,
+      "minimum": 2071.7999999998137,
+      "maximum": 2248.5999999996275
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 103.5,
+      "minimum": 86.20000000018626,
+      "maximum": 130.39999999990687
+    },
+    "all": {
+      "median": 103.5,
+      "minimum": 86.20000000018626,
+      "maximum": 130.39999999990687
+    },
+    "operation": {
+      "median": 132.89999999990687,
+      "minimum": 99.70000000018626,
+      "maximum": 157.79999999981374
+    },
+    "complete": {
+      "median": 132.89999999990687,
+      "minimum": 99.70000000018626,
+      "maximum": 157.79999999981374
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 128.10000000009313,
+      "minimum": 116,
+      "maximum": 152.89999999990687
+    },
+    "all": {
+      "median": 128.10000000009313,
+      "minimum": 116,
+      "maximum": 152.89999999990687
+    },
+    "operation": {
+      "median": 149.89999999990687,
+      "minimum": 138.29999999981374,
+      "maximum": 171.89999999990687
+    },
+    "complete": {
+      "median": 149.89999999990687,
+      "minimum": 138.29999999981374,
+      "maximum": 171.89999999990687
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 1,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 201.3000000002794,
+      "minimum": 198.09999999962747,
+      "maximum": 221.1999999997206
+    },
+    "all": {
+      "median": 201.3000000002794,
+      "minimum": 198.09999999962747,
+      "maximum": 221.1999999997206
+    },
+    "operation": {
+      "median": 229.39999999990687,
+      "minimum": 211.70000000018626,
+      "maximum": 232.79999999981374
+    },
+    "complete": {
+      "median": 229.39999999990687,
+      "minimum": 211.70000000018626,
+      "maximum": 232.79999999981374
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 366.39999999990687,
+      "minimum": 337.70000000018626,
+      "maximum": 384.39999999990687
+    },
+    "all": {
+      "median": 366.39999999990687,
+      "minimum": 337.70000000018626,
+      "maximum": 392.1999999997206
+    },
+    "operation": {
+      "median": 727.6000000000931,
+      "minimum": 690.2000000001863,
+      "maximum": 799.3999999999069
+    },
+    "complete": {
+      "median": 739.3000000002794,
+      "minimum": 710,
+      "maximum": 808.2000000001863
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 98.89999999990687,
+      "minimum": 88.3000000002794,
+      "maximum": 146.5
+    },
+    "all": {
+      "median": 98.89999999990687,
+      "minimum": 88.3000000002794,
+      "maximum": 146.5
+    },
+    "operation": {
+      "median": 133.79999999981374,
+      "minimum": 111.3000000002794,
+      "maximum": 182.79999999981374
+    },
+    "complete": {
+      "median": 133.79999999981374,
+      "minimum": 111.3000000002794,
+      "maximum": 182.79999999981374
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 136.70000000018626,
+      "minimum": 115.10000000009313,
+      "maximum": 149.39999999990687
+    },
+    "all": {
+      "median": 136.70000000018626,
+      "minimum": 115.10000000009313,
+      "maximum": 149.39999999990687
+    },
+    "operation": {
+      "median": 169,
+      "minimum": 150,
+      "maximum": 193.10000000009313
+    },
+    "complete": {
+      "median": 169,
+      "minimum": 150,
+      "maximum": 193.10000000009313
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 135.5,
+      "minimum": 104.89999999990687,
+      "maximum": 198.60000000009313
+    },
+    "all": {
+      "median": 146.5,
+      "minimum": 104.89999999990687,
+      "maximum": 198.60000000009313
+    },
+    "operation": {
+      "median": 167.09999999962747,
+      "minimum": 148.5,
+      "maximum": 243.8000000002794
+    },
+    "complete": {
+      "median": 167.09999999962747,
+      "minimum": 148.5,
+      "maximum": 243.8000000002794
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 556.1000000000931,
+      "minimum": 544.1999999997206,
+      "maximum": 644.8999999999069
+    },
+    "all": {
+      "median": 656.8999999999069,
+      "minimum": 637.8999999999069,
+      "maximum": 727.8999999999069
+    },
+    "operation": {
+      "median": 7102,
+      "minimum": 7004,
+      "maximum": 7151.0999999996275
+    },
+    "complete": {
+      "median": 7102,
+      "minimum": 7004,
+      "maximum": 7151.0999999996275
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 109.60000000009313,
+      "minimum": 103.10000000009313,
+      "maximum": 123.90000000037253
+    },
+    "all": {
+      "median": 109.60000000009313,
+      "minimum": 103.10000000009313,
+      "maximum": 123.90000000037253
+    },
+    "operation": {
+      "median": 155.89999999990687,
+      "minimum": 125.60000000009313,
+      "maximum": 167.40000000037253
+    },
+    "complete": {
+      "median": 163.29999999981374,
+      "minimum": 125.60000000009313,
+      "maximum": 167.40000000037253
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 130.3000000002794,
+      "minimum": 114.20000000018626,
+      "maximum": 154.39999999990687
+    },
+    "all": {
+      "median": 130.3000000002794,
+      "minimum": 114.20000000018626,
+      "maximum": 154.39999999990687
+    },
+    "operation": {
+      "median": 153.20000000018626,
+      "minimum": 147.10000000009313,
+      "maximum": 188
+    },
+    "complete": {
+      "median": 155.60000000009313,
+      "minimum": 147.10000000009313,
+      "maximum": 189.89999999990687
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 372.79999999981374,
+      "minimum": 337.8000000002794,
+      "maximum": 408.70000000018626
+    },
+    "all": {
+      "median": 461.6999999997206,
+      "minimum": 422.89999999990687,
+      "maximum": 493.70000000018626
+    },
+    "operation": {
+      "median": 502.29999999981374,
+      "minimum": 453.8000000002794,
+      "maximum": 530.5
+    },
+    "complete": {
+      "median": 502.29999999981374,
+      "minimum": 453.8000000002794,
+      "maximum": 530.5
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 401.60000000009313,
+      "minimum": 381.5,
+      "maximum": 470
+    },
+    "all": {
+      "median": 415.5,
+      "minimum": 401.60000000009313,
+      "maximum": 480
+    },
+    "operation": {
+      "median": 2206.5,
+      "minimum": 2124.2999999998137,
+      "maximum": 2315.7000000001863
+    },
+    "complete": {
+      "median": 2206.5,
+      "minimum": 2150.1999999997206,
+      "maximum": 2338.2000000001863
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 100.60000000009313,
+      "minimum": 86.29999999981374,
+      "maximum": 139.40000000037253
+    },
+    "all": {
+      "median": 100.60000000009313,
+      "minimum": 86.29999999981374,
+      "maximum": 139.40000000037253
+    },
+    "operation": {
+      "median": 123.89999999990687,
+      "minimum": 112.89999999990687,
+      "maximum": 168.20000000018626
+    },
+    "complete": {
+      "median": 123.89999999990687,
+      "minimum": 112.89999999990687,
+      "maximum": 168.20000000018626
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 119,
+      "minimum": 107,
+      "maximum": 127.1999999997206
+    },
+    "all": {
+      "median": 119,
+      "minimum": 107,
+      "maximum": 127.1999999997206
+    },
+    "operation": {
+      "median": 147.5,
+      "minimum": 134.5,
+      "maximum": 166.39999999990687
+    },
+    "complete": {
+      "median": 149.89999999990687,
+      "minimum": 134.5,
+      "maximum": 171.29999999981374
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "3",
+    "count": 3,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 185.8000000002794,
+      "minimum": 176.10000000009313,
+      "maximum": 215
+    },
+    "all": {
+      "median": 189.5,
+      "minimum": 176.10000000009313,
+      "maximum": 215
+    },
+    "operation": {
+      "median": 214.09999999962747,
+      "minimum": 204.10000000009313,
+      "maximum": 262.39999999990687
+    },
+    "complete": {
+      "median": 214.09999999962747,
+      "minimum": 204.10000000009313,
+      "maximum": 262.39999999990687
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 388.39999999990687,
+      "minimum": 373.79999999981374,
+      "maximum": 436.79999999981374
+    },
+    "all": {
+      "median": 388.39999999990687,
+      "minimum": 373.79999999981374,
+      "maximum": 436.79999999981374
+    },
+    "operation": {
+      "median": 655.2999999998137,
+      "minimum": 544.5999999996275,
+      "maximum": 686.7000000001863
+    },
+    "complete": {
+      "median": 655.2999999998137,
+      "minimum": 544.5999999996275,
+      "maximum": 686.7000000001863
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 131.3000000002794,
+      "minimum": 122.39999999990687,
+      "maximum": 231.5
+    },
+    "all": {
+      "median": 131.3000000002794,
+      "minimum": 122.39999999990687,
+      "maximum": 231.5
+    },
+    "operation": {
+      "median": 177.3000000002794,
+      "minimum": 140,
+      "maximum": 260
+    },
+    "complete": {
+      "median": 177.3000000002794,
+      "minimum": 140,
+      "maximum": 260
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 150.70000000018626,
+      "minimum": 123.1999999997206,
+      "maximum": 183.70000000018626
+    },
+    "all": {
+      "median": 150.70000000018626,
+      "minimum": 123.1999999997206,
+      "maximum": 183.70000000018626
+    },
+    "operation": {
+      "median": 180.10000000009313,
+      "minimum": 140.60000000009313,
+      "maximum": 205.10000000009313
+    },
+    "complete": {
+      "median": 180.10000000009313,
+      "minimum": 140.60000000009313,
+      "maximum": 205.10000000009313
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 148.6999999997206,
+      "minimum": 120.79999999981374,
+      "maximum": 173.1999999997206
+    },
+    "all": {
+      "median": 148.6999999997206,
+      "minimum": 120.79999999981374,
+      "maximum": 173.1999999997206
+    },
+    "operation": {
+      "median": 162.89999999990687,
+      "minimum": 140.29999999981374,
+      "maximum": 256.6999999997206
+    },
+    "complete": {
+      "median": 162.89999999990687,
+      "minimum": 140.29999999981374,
+      "maximum": 256.6999999997206
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 666,
+      "minimum": 583.6999999997206,
+      "maximum": 737.3999999999069
+    },
+    "all": {
+      "median": 666,
+      "minimum": 583.6999999997206,
+      "maximum": 737.3999999999069
+    },
+    "operation": {
+      "median": 7028.399999999907,
+      "minimum": 6947.199999999721,
+      "maximum": 7095
+    },
+    "complete": {
+      "median": 7028.399999999907,
+      "minimum": 6947.199999999721,
+      "maximum": 7095
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 113.5,
+      "minimum": 66.20000000018626,
+      "maximum": 121.6999999997206
+    },
+    "all": {
+      "median": 113.5,
+      "minimum": 66.20000000018626,
+      "maximum": 121.6999999997206
+    },
+    "operation": {
+      "median": 127.79999999981374,
+      "minimum": 91.8000000002794,
+      "maximum": 142.60000000009313
+    },
+    "complete": {
+      "median": 127.79999999981374,
+      "minimum": 91.8000000002794,
+      "maximum": 142.60000000009313
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 139.39999999990687,
+      "minimum": 112.20000000018626,
+      "maximum": 159.29999999981374
+    },
+    "all": {
+      "median": 139.39999999990687,
+      "minimum": 112.20000000018626,
+      "maximum": 159.29999999981374
+    },
+    "operation": {
+      "median": 169.29999999981374,
+      "minimum": 135,
+      "maximum": 178.39999999990687
+    },
+    "complete": {
+      "median": 169.29999999981374,
+      "minimum": 135,
+      "maximum": 178.39999999990687
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 444.60000000009313,
+      "minimum": 414.29999999981374,
+      "maximum": 467.6999999997206
+    },
+    "all": {
+      "median": 444.60000000009313,
+      "minimum": 414.29999999981374,
+      "maximum": 467.6999999997206
+    },
+    "operation": {
+      "median": 471.3000000002794,
+      "minimum": 426.39999999990687,
+      "maximum": 478.6999999997206
+    },
+    "complete": {
+      "median": 471.3000000002794,
+      "minimum": 426.39999999990687,
+      "maximum": 478.6999999997206
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 453.10000000009313,
+      "minimum": 385.39999999990687,
+      "maximum": 475
+    },
+    "all": {
+      "median": 453.10000000009313,
+      "minimum": 385.39999999990687,
+      "maximum": 475
+    },
+    "operation": {
+      "median": 2184.100000000093,
+      "minimum": 2109,
+      "maximum": 2193.399999999907
+    },
+    "complete": {
+      "median": 2184.100000000093,
+      "minimum": 2109,
+      "maximum": 2193.399999999907
+    },
+    "http_requests": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "body_bytes": {
+      "median": 3591770,
+      "minimum": 3591770,
+      "maximum": 3591770
+    },
+    "resource_transfer_bytes": {
+      "median": 3598670,
+      "minimum": 3598670,
+      "maximum": 3598670
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 114.60000000009313,
+      "minimum": 96.89999999990687,
+      "maximum": 151.39999999990687
+    },
+    "all": {
+      "median": 114.60000000009313,
+      "minimum": 96.89999999990687,
+      "maximum": 151.39999999990687
+    },
+    "operation": {
+      "median": 138,
+      "minimum": 127.39999999990687,
+      "maximum": 179
+    },
+    "complete": {
+      "median": 138,
+      "minimum": 127.39999999990687,
+      "maximum": 179
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 129.09999999962747,
+      "minimum": 100.79999999981374,
+      "maximum": 135.5
+    },
+    "all": {
+      "median": 129.09999999962747,
+      "minimum": 100.79999999981374,
+      "maximum": 135.5
+    },
+    "operation": {
+      "median": 153.39999999990687,
+      "minimum": 110.09999999962747,
+      "maximum": 160.39999999990687
+    },
+    "complete": {
+      "median": 153.39999999990687,
+      "minimum": 110.09999999962747,
+      "maximum": 160.39999999990687
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 23,
+      "minimum": 23,
+      "maximum": 23
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 1,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 219.89999999990687,
+      "minimum": 183.10000000009313,
+      "maximum": 279.6999999997206
+    },
+    "all": {
+      "median": 219.89999999990687,
+      "minimum": 183.10000000009313,
+      "maximum": 279.6999999997206
+    },
+    "operation": {
+      "median": 237.1999999997206,
+      "minimum": 192.39999999990687,
+      "maximum": 303.79999999981374
+    },
+    "complete": {
+      "median": 237.1999999997206,
+      "minimum": 192.39999999990687,
+      "maximum": 303.79999999981374
+    },
+    "http_requests": {
+      "median": 1,
+      "minimum": 1,
+      "maximum": 1
+    },
+    "body_bytes": {
+      "median": 162688,
+      "minimum": 162688,
+      "maximum": 162688
+    },
+    "resource_transfer_bytes": {
+      "median": 162988,
+      "minimum": 162988,
+      "maximum": 162988
+    },
+    "cache_hits": {
+      "median": 22,
+      "minimum": 22,
+      "maximum": 22
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "normal",
+    "cache": "cold",
+    "first": {
+      "median": 334,
+      "minimum": 261.8000000002794,
+      "maximum": 403.10000000009313
+    },
+    "all": {
+      "median": 334,
+      "minimum": 261.8000000002794,
+      "maximum": 403.10000000009313
+    },
+    "operation": {
+      "median": 733.7000000001863,
+      "minimum": 691.3999999999069,
+      "maximum": 842.3000000002794
+    },
+    "complete": {
+      "median": 733.7000000001863,
+      "minimum": 698.1000000000931,
+      "maximum": 842.3000000002794
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "normal",
+    "cache": "revisit",
+    "first": {
+      "median": 124.29999999981374,
+      "minimum": 72.5,
+      "maximum": 169.89999999990687
+    },
+    "all": {
+      "median": 124.29999999981374,
+      "minimum": 72.5,
+      "maximum": 169.89999999990687
+    },
+    "operation": {
+      "median": 158.39999999990687,
+      "minimum": 109,
+      "maximum": 203.60000000009313
+    },
+    "complete": {
+      "median": 158.39999999990687,
+      "minimum": 109,
+      "maximum": 203.60000000009313
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "normal",
+    "cache": "app-update",
+    "first": {
+      "median": 134.89999999990687,
+      "minimum": 123,
+      "maximum": 144.20000000018626
+    },
+    "all": {
+      "median": 134.89999999990687,
+      "minimum": 123,
+      "maximum": 144.20000000018626
+    },
+    "operation": {
+      "median": 169,
+      "minimum": 141.90000000037253,
+      "maximum": 183.29999999981374
+    },
+    "complete": {
+      "median": 169,
+      "minimum": 141.90000000037253,
+      "maximum": 186.89999999990687
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "normal",
+    "cache": "content-change",
+    "first": {
+      "median": 128.5,
+      "minimum": 105.20000000018626,
+      "maximum": 140.29999999981374
+    },
+    "all": {
+      "median": 128.5,
+      "minimum": 110.60000000009313,
+      "maximum": 140.29999999981374
+    },
+    "operation": {
+      "median": 167.89999999990687,
+      "minimum": 136,
+      "maximum": 179.40000000037253
+    },
+    "complete": {
+      "median": 167.89999999990687,
+      "minimum": 136,
+      "maximum": 179.40000000037253
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "cold",
+    "first": {
+      "median": 589.3999999999069,
+      "minimum": 502.40000000037253,
+      "maximum": 781.8999999999069
+    },
+    "all": {
+      "median": 668.8999999999069,
+      "minimum": 576.9000000003725,
+      "maximum": 840.6000000000931
+    },
+    "operation": {
+      "median": 7088.899999999907,
+      "minimum": 6949.200000000186,
+      "maximum": 7178.100000000093
+    },
+    "complete": {
+      "median": 7088.899999999907,
+      "minimum": 6949.200000000186,
+      "maximum": 7178.100000000093
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "revisit",
+    "first": {
+      "median": 104.70000000018626,
+      "minimum": 76.89999999990687,
+      "maximum": 127.79999999981374
+    },
+    "all": {
+      "median": 104.70000000018626,
+      "minimum": 76.89999999990687,
+      "maximum": 127.79999999981374
+    },
+    "operation": {
+      "median": 144.5,
+      "minimum": 107.70000000018626,
+      "maximum": 152.09999999962747
+    },
+    "complete": {
+      "median": 147.5,
+      "minimum": 107.70000000018626,
+      "maximum": 152.09999999962747
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "app-update",
+    "first": {
+      "median": 126.8000000002794,
+      "minimum": 116.10000000009313,
+      "maximum": 163
+    },
+    "all": {
+      "median": 126.8000000002794,
+      "minimum": 116.10000000009313,
+      "maximum": 163
+    },
+    "operation": {
+      "median": 171.20000000018626,
+      "minimum": 151.60000000009313,
+      "maximum": 201.09999999962747
+    },
+    "complete": {
+      "median": 171.20000000018626,
+      "minimum": 155.29999999981374,
+      "maximum": 201.09999999962747
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "bandwidth",
+    "cache": "content-change",
+    "first": {
+      "median": 363.59999999962747,
+      "minimum": 358.79999999981374,
+      "maximum": 377.6999999997206
+    },
+    "all": {
+      "median": 452.5,
+      "minimum": 445.89999999990687,
+      "maximum": 471.5
+    },
+    "operation": {
+      "median": 498,
+      "minimum": 462.89999999990687,
+      "maximum": 526.1999999997206
+    },
+    "complete": {
+      "median": 498,
+      "minimum": 462.89999999990687,
+      "maximum": 526.1999999997206
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "latency",
+    "cache": "cold",
+    "first": {
+      "median": 392.10000000009313,
+      "minimum": 384.20000000018626,
+      "maximum": 447.79999999981374
+    },
+    "all": {
+      "median": 406.8000000002794,
+      "minimum": 384.20000000018626,
+      "maximum": 447.79999999981374
+    },
+    "operation": {
+      "median": 2184.1999999997206,
+      "minimum": 2133.2999999998137,
+      "maximum": 2258.9000000003725
+    },
+    "complete": {
+      "median": 2184.1999999997206,
+      "minimum": 2143.600000000093,
+      "maximum": 2258.9000000003725
+    },
+    "http_requests": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "body_bytes": {
+      "median": 9289024,
+      "minimum": 9289024,
+      "maximum": 9289024
+    },
+    "resource_transfer_bytes": {
+      "median": 9307924,
+      "minimum": 9307924,
+      "maximum": 9307924
+    },
+    "cache_hits": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "latency",
+    "cache": "revisit",
+    "first": {
+      "median": 108.1999999997206,
+      "minimum": 100,
+      "maximum": 130.70000000018626
+    },
+    "all": {
+      "median": 108.1999999997206,
+      "minimum": 100,
+      "maximum": 130.70000000018626
+    },
+    "operation": {
+      "median": 150.39999999990687,
+      "minimum": 140.40000000037253,
+      "maximum": 174.3000000002794
+    },
+    "complete": {
+      "median": 150.39999999990687,
+      "minimum": 144.5,
+      "maximum": 174.3000000002794
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "latency",
+    "cache": "app-update",
+    "first": {
+      "median": 135.70000000018626,
+      "minimum": 101.5,
+      "maximum": 156.39999999990687
+    },
+    "all": {
+      "median": 135.70000000018626,
+      "minimum": 101.5,
+      "maximum": 156.39999999990687
+    },
+    "operation": {
+      "median": 175.8000000002794,
+      "minimum": 140.40000000037253,
+      "maximum": 196.20000000018626
+    },
+    "complete": {
+      "median": 175.8000000002794,
+      "minimum": 140.40000000037253,
+      "maximum": 198.89999999990687
+    },
+    "http_requests": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "body_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "resource_transfer_bytes": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "cache_hits": {
+      "median": 63,
+      "minimum": 63,
+      "maximum": 63
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  },
+  {
+    "variant": "4",
+    "count": 3,
+    "network": "latency",
+    "cache": "content-change",
+    "first": {
+      "median": 197.29999999981374,
+      "minimum": 191.79999999981374,
+      "maximum": 213
+    },
+    "all": {
+      "median": 213,
+      "minimum": 197.29999999981374,
+      "maximum": 227.29999999981374
+    },
+    "operation": {
+      "median": 260.39999999990687,
+      "minimum": 232.89999999990687,
+      "maximum": 279.89999999990687
+    },
+    "complete": {
+      "median": 260.39999999990687,
+      "minimum": 232.89999999990687,
+      "maximum": 281.10000000009313
+    },
+    "http_requests": {
+      "median": 3,
+      "minimum": 3,
+      "maximum": 3
+    },
+    "body_bytes": {
+      "median": 410652,
+      "minimum": 410652,
+      "maximum": 410652
+    },
+    "resource_transfer_bytes": {
+      "median": 411552,
+      "minimum": 411552,
+      "maximum": 411552
+    },
+    "cache_hits": {
+      "median": 60,
+      "minimum": 60,
+      "maximum": 60
+    },
+    "http_304": {
+      "median": 0,
+      "minimum": 0,
+      "maximum": 0
+    },
+    "failures": 0
+  }
+]

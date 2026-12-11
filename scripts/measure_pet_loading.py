@@ -1,4 +1,5 @@
 """Real HTTP-cache benchmark. No Playwright routing; synthetic data only."""
+import re
 import shutil
 import argparse, functools, hashlib, http.server, json, platform, sys, threading, time
 from pathlib import Path
@@ -17,7 +18,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.server.mutate and path.endswith('/config.js'):
                 for pet in ['shiba','sloth','bear']:
                     b=(Path(self.directory)/'assets/pet'/pet/'sleep.webp').read_bytes();old=hashlib.sha256(b).hexdigest();b=b[:4]+(len(b)).to_bytes(4,'little')+b[8:]+b'JUNK\0\0\0\0';data=data.replace(old,hashlib.sha256(b).hexdigest())
-            data=data.replace('IMAGE_CONCURRENCY = 2',f'IMAGE_CONCURRENCY = {self.server.parallel}')
+            data=re.sub(r'IMAGE_CONCURRENCY = [234]',f'IMAGE_CONCURRENCY = {self.server.parallel}',data)
             if path.endswith('/pet.js'): data+='\nwindow.__residents=residents;window.__idle=()=>!saving&&!refreshing;'
             b=data.encode();self.send_response(200);self.send_header('Content-Type','text/html' if path in ['/pet/','/pet/index.html'] else 'text/javascript');self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b);return
         if '/assets/pet/' not in path or not path.endswith('.webp'): return super().do_GET()
@@ -38,7 +39,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.server.logs.append([self.path,200,len(b)])
         except (BrokenPipeError,ConnectionResetError): pass
 
-def run(root,out,parallel=2,repeats=5,browser_kind="chromium"):
+def run(root,out,parallel=3,repeats=5,browser_kind="chromium"):
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=str(root)))
     server.parallel=parallel;server.logs=[];server.delay=0;server.rate=0;server.mutate=False;server.update=False
     threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'
@@ -75,4 +76,4 @@ def run(root,out,parallel=2,repeats=5,browser_kind="chromium"):
         browser.close()
     server.shutdown()
 if __name__=='__main__':
-    a=argparse.ArgumentParser();a.add_argument('root',type=Path);a.add_argument('out');a.add_argument('--parallel',type=int,default=2);a.add_argument('--repeats',type=int,default=5);a.add_argument('--browser',choices=['chromium','webkit'],default='chromium');args=a.parse_args();run(args.root,args.out,args.parallel,args.repeats,args.browser)
+    a=argparse.ArgumentParser();a.add_argument('root',type=Path);a.add_argument('out');a.add_argument('--parallel',type=int,default=3);a.add_argument('--repeats',type=int,default=5);a.add_argument('--browser',choices=['chromium','webkit'],default='chromium');args=a.parse_args();run(args.root,args.out,args.parallel,args.repeats,args.browser)
