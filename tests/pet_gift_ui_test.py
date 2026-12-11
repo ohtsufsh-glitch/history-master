@@ -349,6 +349,8 @@ class GiftAcquisitionUITest(unittest.TestCase):
                     self.ui.locator('#gift-book').press('Space' if size=='100%' else 'Enter');expect(self.ui.locator('.gift-card')).to_have_count(25)
                     self.ui.locator('#gift-close').scroll_into_view_if_needed()
                     try:
+                        if mode=='formal':
+                            self.doc.wait_for_function("document.querySelector('#gift-dialog').getBoundingClientRect().bottom<=innerHeight+1")
                         self.close()
                     except Exception:
                         # Preserve the real click and all assertions; expose iframe hit-test geometry.

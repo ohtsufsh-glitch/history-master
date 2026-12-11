@@ -3853,7 +3853,17 @@ window.connectFormalPet = source => {
       const contentTop=Math.max(top,document.querySelector('main > header').getBoundingClientRect().bottom);
       return {height,width,top:Math.max(0,contentTop-r.top),visibleHeight:Math.max(0,Math.min(r.bottom,top+height)-Math.max(r.top,contentTop))};
     },
-    resize(height) {if(current()&&Number.isFinite(height)&&height>0&&height<20000)session.frame.style.height=Math.ceil(height)+'px';},
+    resize(height) {
+      if(current()&&Number.isFinite(height)&&height>0&&height<20000) {
+        const value=Math.ceil(height)+'px';
+        if(session.frame.style.height!==value) {
+          session.frame.style.height=value;
+          // Font/layout changes can shrink the iframe without an outer resize/scroll.
+          // Recompute the existing dialog bounds from the new visible frame area.
+          session.frame.contentWindow?.dispatchEvent(new Event('formal-layout'));
+        }
+      }
+    },
     async transact(action,id,now,observedAt,target,transactionId) {
       if(!current()||document.hidden)throw new Error('画面が切り替わりました。');
       const parentTime=Date.now();
