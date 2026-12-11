@@ -1,11 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.86';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.86';
-import { AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.86';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.87';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.87';
+import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.87';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
 const giftTrial = location.pathname.endsWith('/gift-trial.html');
-const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.86') : null;
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.87') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -271,6 +271,7 @@ async function refreshCare() {
     if (!result.record.pets[selectedId]) { clearProp(); clearPointer(); purchaseBusy = false; }
     const target = shopTargetId ?? (purchaseBusy ? selectedId : null);
     const next = target !== null && result.record.pets[target] ? { ...result.record, selectedPetId: target } : result.record;
+    ownershipKnown = true;
     acceptRecord(next); storageSuccess();
     if (shopTargetGone) $('save-status').textContent = SHOP_TARGET_GONE;
   } catch (error) { if (ticket === generation) storageFailure(error); }
@@ -425,20 +426,22 @@ function render() {
 }
 function renderEntity(entity) {
   const { model, settings, pet, sprite, shadow, heart, geometry, images, prop } = entity;
-  if (!images) return;
+  const provisional = !images;
+  const displayImages = images ?? entity.partialImages;
+  if (!displayImages.sleep && provisional) return;
   const ratio = entity.character.feetRatio;
   const size = geometry.size * model.scale();
   const x = model.x * geometry.width, floor = geometry.floor - model.depth * geometry.depthRange;
-  const walking = model.state === 'walk' || model.state === 'depth';
-  const idle = model.state === 'idle' || model.state === 'blink';
-  const sleeping = model.state === 'sleep';
+  const walking = !provisional && (model.state === 'walk' || model.state === 'depth');
+  const idle = !provisional && (model.state === 'idle' || model.state === 'blink');
+  const sleeping = provisional || model.state === 'sleep';
   const breathing = !motion.matches && (sleeping || (idle && !['still', 'pet'].includes(settings.mode)));
   const breathPeriod = sleeping ? settings.sleepBreathPeriod : settings.breathPeriod;
   const breathStrength = sleeping ? settings.sleepBreathStrength : settings.breathStrength;
-  const breath = breathing ? breathStrength * (.5 + .5 * Math.sin(model.clock * 2 * Math.PI / breathPeriod)) : 0;
+  const breath = breathing ? breathStrength * (.5 + .5 * Math.sin((provisional ? entity.loadingClock ?? 0 : model.clock) * 2 * Math.PI / breathPeriod)) : 0;
   // Upward only; feet never deliberately sink below the common floor.
   const bob = !motion.matches && walking ? size * settings.bob * Math.abs(Math.sin(model.walkPhase * Math.PI / 2)) : 0;
-  const air = model.airHeight();
+  const air = provisional ? 0 : model.airHeight();
   const lift = size * air + bob;
   const flipped = walking ? model.direction < 0 : settings.flip !== (model.direction < 0);
   pet.style.width = pet.style.height = `${size}px`;
@@ -449,15 +452,16 @@ function renderEntity(entity) {
   shadow.style.width = `${size * (.52 - air * .6)}px`;
   shadow.style.height = `${size * .07}px`;
   shadow.style.opacity = .22 - air * .35;
-  const frame = model.frame();
-  if (sprite.dataset.frame !== frame) { sprite.src = images[frame].src; sprite.dataset.frame = frame; }
+  const frame = provisional ? 'sleep' : model.frame();
+  if (sprite.dataset.frame !== frame) { sprite.src = displayImages[frame].src; sprite.dataset.frame = frame; }
   const order = 10 + Math.round(floor * 10);
   shadow.style.zIndex = order; pet.style.zIndex = order + 1;
   prop.style.zIndex = order + 2; heart.style.zIndex = order + 3;
   pet.dataset.selected = String(entity.id === selectedId);
   pet.hidden = shadow.hidden = false;
-  renderProp(entity, size, x, floor, flipped, frame);
-  heart.hidden = !(model.state === 'pet' || model.state === 'afterglow');
+  if (provisional) { prop.hidden = heart.hidden = true; }
+  else renderProp(entity, size, x, floor, flipped, frame);
+  heart.hidden = provisional || !(model.state === 'pet' || model.state === 'afterglow');
   // Reuse one heart, with a fresh pulse at each accepted reaction.
   const pulse = model.state === 'pet' ? Math.min(1, model.elapsed / .2) : 1;
   heart.style.transform = `translate(-50%, ${-8 * pulse}px) scale(${.7 + .3 * pulse})`;
@@ -470,6 +474,7 @@ function renderEntity(entity) {
     play: 'あそんでいるよ', happy: 'やった！', jump: 'ジャンプ', pet: 'うれしい！', afterglow: 'ほっこり'
   };
   if (entity.id !== selectedId) return;
+  if (provisional) { $('status').textContent = 'すやすや（画像を読み込み中）'; room.dataset.state = 'loading-sleep'; return; }
   const label = settings.mode === 'still' ? `静止：${frame}` : labels[model.state];
   if ($('status').textContent !== label) $('status').textContent = label;
   updateCare('replay', 'disabled', !model.canPreview());
@@ -615,6 +620,7 @@ function tick(now) {
   const wasJump = model.state === 'jump';
   for (const entity of residents.values()) {
     if (entity.images) entity.model.update(dt, entity.geometry.width, entity.geometry.size, motion.matches);
+    else if (entity.partialImages.sleep) entity.loadingClock = (entity.loadingClock ?? 0) + dt;
     if (record) record.pets[entity.id] = elapse(record.pets[entity.id], Date.now());
   }
   if (wasJump && model.state === 'pet' && pendingCare && settings.mode === 'auto') {
@@ -767,7 +773,7 @@ for (const key of ['mode', 'frame', 'flip', 'returnViaPet1']) $(key).addEventLis
 });
 $('reset').addEventListener('click', () => { if(formal)return; Object.assign(settings, DEFAULTS, CHARACTERS[selectedId]?.settings); clearProp(); clearPointer(); model.setMode(); model.nextBlink = model.range('blink'); sync(); layout(); });
 $('replay').addEventListener('click', () => { if(formal)return;
-  if (residents.size && ready && pageActive && !document.hidden) { model.preview(); render(); }
+  if (residents.get(selectedId)?.images && pageActive && !document.hidden) { model.preview(); render(); }
 });
 $('copy').addEventListener('click', async () => { if(formal)return;
   sync();
@@ -848,25 +854,34 @@ $('care-reset').addEventListener('click', async () => { if(formal)return;
   $('growth').textContent = ''; growthUntil = 0; renderCare();
 });
 // A shared queue caps load/decode work across all residents, not just each pet.
-const IMAGE_CONCURRENCY = 2, IMAGE_TIMEOUT_MS = 15000, IMAGE_ATTEMPT_MS = 45000;
+const IMAGE_CONCURRENCY = 3, IMAGE_TIMEOUT_MS = 15000, IMAGE_ATTEMPT_MS = 45000;
 let imageActive = 0;
 const imageQueue = [];
-function imageSlot(task) {
+function imageSlot(task, priority = false) {
   return new Promise((resolve, reject) => {
-    imageQueue.push(async () => {
+    const run = async () => {
       try { resolve(await task()); } catch (error) { reject(error); }
       finally { --imageActive; pumpImages(); }
-    });
+    };
+    imageQueue.push({ run, priority });
     pumpImages();
   });
 }
 function pumpImages() {
   while (imageActive < IMAGE_CONCURRENCY && imageQueue.length) {
-    ++imageActive; void imageQueue.shift()();
+    // All owned sleep requests settle (including failures) before background work.
+    const priority = imageQueue.findIndex(job => job.priority);
+    if (priority < 0 && [...residents.values()].some(e => e.imageStatus === 'loading' && !e.partialImages.sleep && !e.sleepSettled)) return;
+    ++imageActive; void imageQueue.splice(priority < 0 ? 0 : priority, 1)[0].run();
   }
 }
+function characterImageURL(character, frame, retry = 0) {
+  const key = PET_IMAGE_HASHES[`${character.id}/${frame}.webp`];
+  if (!key) throw new Error('Unregistered character frame');
+  return new URL(character.base + frame + '.webp?asset=' + key + (retry ? '&imageRetry=' + retry : ''), location.href).href;
+}
 function frameImage(character, frame, signal, attempt) {
-  const url = new URL(character.base + frame + '.webp' + new URL(import.meta.url).search + (attempt > 1 ? '&imageRetry=' + attempt : ''), location.href).href;
+  const url = characterImageURL(character, frame, attempt);
   return new Promise((resolve, reject) => {
     const img = new Image();
     let finished = false;
@@ -898,7 +913,7 @@ function frameImage(character, frame, signal, attempt) {
 }
 function updateImageStatus() {
   const entities = [...residents.values()];
-  ready = !entities.length || entities.some(entity => entity.images);
+  ready = !entities.length || entities.some(entity => entity.images || entity.partialImages.sleep);
   const loading = entities.filter(entity => entity.imageStatus === 'loading');
   const failed = entities.filter(entity => entity.imageError);
   $('loading').hidden = !loading.length;
@@ -914,19 +929,21 @@ async function loadImages(entity) {
   if (entity.images || entity.imageStatus === 'loading') return;
   if (!pageActive || document.hidden) { entity.imageStatus = 'paused'; return; }
   const controller = new AbortController();
-  const attempt = entity.imageAttempt = (entity.imageAttempt ?? 0) + 1;
+  const attempt = entity.imageRetry ?? 0;
+  entity.sleepSettled = !!entity.partialImages.sleep;
   entity.imageController = controller; entity.imageStatus = 'loading'; entity.imageError = null;
-  let timedOut = false, currentFrame = 'idle';
+  let timedOut = false, currentFrame = 'sleep';
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, IMAGE_ATTEMPT_MS);
   const current = () => residents.get(entity.id) === entity && entity.imageController === controller;
   updateImageStatus();
   try {
-    for (const frame of entity.character.frames) {
+    for (const frame of ['sleep', ...entity.character.frames.filter(frame => frame !== 'sleep')]) {
       currentFrame = frame;
       if (!entity.partialImages[frame]) {
-        const img = await imageSlot(() => frameImage(entity.character, frame, controller.signal, attempt));
+        const img = await imageSlot(() => frameImage(entity.character, frame, controller.signal, attempt), frame === 'sleep');
         if (!current() || controller.signal.aborted) return;
         entity.partialImages[frame] = img;
+        if (frame === 'sleep') { entity.sleepSettled = true; updateImageStatus(); layout(); renderCare(); schedule(); pumpImages(); }
       }
     }
     if (!current() || controller.signal.aborted) return;
@@ -940,12 +957,14 @@ async function loadImages(entity) {
     console.warn('Pet image load failed', entity.imageError);
   } finally {
     clearTimeout(timer);
+    if (current()) entity.sleepSettled = true;
+    pumpImages();
     if (current()) { updateImageStatus(); layout(); renderCare(); schedule(); }
   }
 }
 $('image-retry').addEventListener('click', () => {
   if (saving || refreshing) return;
-  for (const entity of residents.values()) if (entity.imageStatus === 'failed') void loadImages(entity);
+  for (const entity of residents.values()) if (entity.imageStatus === 'failed') { entity.imageRetry = crypto.randomUUID(); void loadImages(entity); }
 });
 // Future approved characters use the same atomic purchase path; no fixture is
 // registered here and unavailable characters never reach a confirmation dialog.
@@ -959,19 +978,21 @@ export async function adoptPet(id) {
     `${CHARACTERS[id].name}のお迎えを保存できませんでした。${$('save-status').textContent}` :
     result.error ? `${CHARACTERS[id].name}：${result.error}` : `${CHARACTERS[id].name}をお迎えしました。`;
 }
-let adoptionKey;
+let adoptionKey, ownershipKnown = false;
 function renderAdoptions() {
+  // Do not start owned idle thumbnails before the persisted ownership is known.
   // Ownership determines the available characters and the first-pet price.
   // Balance and lock state are updated in place by renderCare.
   const key = JSON.stringify(Object.keys(record.pets).sort());
   if (formal && adoptionKey === key) return;
-  adoptionKey = key;
+  adoptionKey = ownershipKnown ? key : null;
   $('adoptions').replaceChildren();
   const free = !Object.keys(record.pets).length;
   for (const [id, character] of Object.entries(CHARACTERS)) {
     if (record.pets[id]) continue;
     const button = document.createElement('button'), img = document.createElement('img'), label = document.createElement('span');
-    button.dataset.adopt = id; img.src = character.base + 'idle.webp' + new URL(import.meta.url).search;
+    button.dataset.adopt = id;
+    if (ownershipKnown) img.src = characterImageURL(character, 'idle');
     img.alt = ''; img.width = img.height = 96;
     label.textContent = `${character.name}をお迎え（${free ? '初回無料' : `${PET_PRICE}枚`}）`;
     const card = document.createElement('section'), reason = document.createElement('p');
@@ -1008,7 +1029,7 @@ if(formal) {
 }
 
 if (giftTrial || formal && bridge) {
-  const { mount } = await import('./gift-ui.js?v=1.7.86');
+  const { mount } = await import('./gift-ui.js?v=1.7.87');
   const store=giftTrial?giftStorage:{load:()=>bridge.gift('load'),heartbeat:v=>bridge.gift(v?'heartbeat':'release'),inbox:()=>bridge.gift('inbox'),snapshot:()=>bridge.gift('snapshot'),pending:()=>bridge.gift('pending'),openGifts:ids=>bridge.gift('open',ids),acknowledge:id=>bridge.gift('ack',id),claimCelebration:()=>bridge.gift('celebrate'),readOfflineNotice:()=>bridge.gift('notice')};
   mount({ store, refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }

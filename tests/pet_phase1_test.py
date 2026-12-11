@@ -210,7 +210,8 @@ class PetBrowserTest(unittest.TestCase):
         urls = self.page.evaluate("performance.getEntriesByType('resource').map(r => r.name).filter(n => n.includes('/assets/pet/shiba/'))")
         self.assertEqual(len(urls), 21)
         for url in urls:
-            self.assertTrue(url.endswith('?v=' + APP_VERSION[1:]), url)
+            key = hashlib.sha256((ROOT / 'assets' / url.split('/assets/')[1].split('?')[0]).read_bytes()).hexdigest()
+            self.assertTrue(url.endswith('?asset=' + key), url)
 
     def test_stage2_sit_blink_sleep_eat_and_happy(self):
         self.mode('sit')
@@ -649,7 +650,12 @@ class PetBrowserTest(unittest.TestCase):
         self.page.route('**/assets/pet/shiba/blink.webp*',lambda r:r.abort())
         self.page.reload();self.page.wait_for_function("!document.querySelector('#error').hidden",polling=50)
         self.assertTrue(self.page.locator('#stroke').is_disabled())
-        self.assertEqual(self.page.evaluate('__loops()'),0)
+        self.assertEqual(self.page.evaluate('__loops()'),1)
+        self.step(.01)
+        self.assertEqual(self.frame(),'sleep')
+        self.assertTrue(self.page.locator('#pet').is_visible())
+        still=self.page.locator('#pet').evaluate('e=>e.style.transform');self.step(1)
+        self.assertEqual(still,self.page.locator('#pet').evaluate('e=>e.style.transform'))
 
     def test_main_boot_smoke(self):
         context=self.browser.new_context();page=context.new_page();page.goto(self.url+'/')

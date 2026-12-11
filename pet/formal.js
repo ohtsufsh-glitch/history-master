@@ -1,5 +1,5 @@
-import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.86';
-import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.86';
+import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.87';
+import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.87';
 export const emptyState = (profile, epoch = crypto.randomUUID()) => ({schemaVersion:1, profile, epoch, selectedPetId:null, pets:{}});
 const profiles = ['student','test'], ids = ['shiba','sloth','bear'];
 const fields = (v, keys) => v && typeof v==='object' && !Array.isArray(v) && Object.keys(v).sort().join()===keys.sort().join();
