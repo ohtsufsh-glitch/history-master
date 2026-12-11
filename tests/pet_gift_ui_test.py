@@ -347,7 +347,18 @@ class GiftAcquisitionUITest(unittest.TestCase):
                     self.assertTrue(self.doc.evaluate("""()=>['gift-inbox','gift-book'].every(id=>{
                       const e=document.getElementById(id),r=e.getBoundingClientRect();return r.height>=44&&e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1;})"""))
                     self.ui.locator('#gift-book').press('Space' if size=='100%' else 'Enter');expect(self.ui.locator('.gift-card')).to_have_count(25)
-                    self.ui.locator('#gift-close').scroll_into_view_if_needed();self.close()
+                    self.ui.locator('#gift-close').scroll_into_view_if_needed()
+                    try:
+                        self.close()
+                    except Exception:
+                        # Preserve the real click and all assertions; expose iframe hit-test geometry.
+                        import json
+                        print('gift-close geometry',json.dumps({
+                            'width':w,'height':h,'font':size,
+                            'outer':self.page.evaluate("({scrollY,innerHeight,frame:document.querySelector('iframe')?.getBoundingClientRect().toJSON()})"),
+                            'inner':self.doc.evaluate("({scrollY,innerHeight,body:document.body.getBoundingClientRect().toJSON(),button:document.querySelector('#gift-close').getBoundingClientRect().toJSON(),dialog:document.querySelector('#gift-dialog').getBoundingClientRect().toJSON()})")
+                        }))
+                        raise
                     expect(self.ui.locator('#gift-book')).to_be_focused()
                 self.doc.evaluate("document.documentElement.style.fontSize='100%'")
                 if w>=390 and w!=500:
