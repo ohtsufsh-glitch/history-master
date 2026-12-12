@@ -347,7 +347,7 @@ class PetImagesTest(unittest.TestCase):
 
     def test_attempt_timeout_drains_queue_and_simultaneous_failure_retries_missing_only(self):
         self.three()
-        source=(pet.ROOT/'pet/pet.js').read_text().replace('IMAGE_ATTEMPT_MS = 45000','IMAGE_ATTEMPT_MS = 2000')
+        source=(pet.ROOT/'pet/pet.js').read_text().replace('}, IMAGE_ATTEMPT_MS);',"}, entity.id === 'shiba' ? 400 : IMAGE_ATTEMPT_MS);")
         source+='\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__queue=()=>({active:imageActive,queued:imageQueue.length});'
         self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
         pending=[]
@@ -369,7 +369,10 @@ class PetImagesTest(unittest.TestCase):
         self.page.route('**/assets/pet/shiba/**',hold)
         self.page.reload(wait_until='domcontentloaded')
         self.page.wait_for_timeout(150)
-        for r in list(pending):r.abort()
+        failing=list(pending);pending.clear()
+        for r in failing:r.abort()
         self.wait_images()
         self.assertEqual(self.page.evaluate('__queue()'),{'active':0,'queued':0})
         self.assertEqual(self.page.evaluate("[...__residents.values()].filter(e=>e.imageError).length"),1)
+        self.page.unroute('**/assets/pet/shiba/**')
+        for r in pending:r.abort()
