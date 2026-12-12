@@ -2852,7 +2852,7 @@ async function applyQuestionUpdate() {
     await refreshDashboardStay();
     if(!$("manage-panel").classList.contains("hidden"))renderManager();
     if(!$("feedback-panel").classList.contains("hidden"))await renderFeedback().catch(err);
-    notice("問題"+plan.changes.length+"問を更新しました。指摘は保持されます。問題の指摘・改善管理で報告時との差分を確認してください。");
+    notice(`追加${plan.additions.length}問・更新${plan.changes.length}問を保存しました。指摘は保持されます。問題の指摘・改善管理で報告時との差分を確認してください。`);
   } catch(e) {
     console.error(e);
     invalidateQuestionUpdatePreview();

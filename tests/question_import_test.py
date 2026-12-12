@@ -23,7 +23,7 @@ class QuestionImportTest(unittest.TestCase):
             import shutil
             args['executable_path']=os.environ.get('HISTORY_MASTER_BROWSER') or shutil.which('chromium')
         cls.browser=getattr(cls.playwright,name).launch(**args)
-        cls.url=f'http://127.0.0.1:{cls.server.server_port}/index.html' 
+        cls.url=f'http://127.0.0.1:{cls.server.server_port}/index.html'
     tearDownClass = classmethod(editor.QuestionEditorTest.tearDownClass.__func__)
 
     def setUp(self):
