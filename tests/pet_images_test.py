@@ -55,6 +55,26 @@ class PetImagesTest(unittest.TestCase):
                 self.assertTrue(self.page.locator('#loading').is_hidden())
                 self.assertEqual(self.page.evaluate('__loops()'),1)
 
+    def test_first_sleep_hides_overlay_while_other_pet_is_still_unseen(self):
+        self.three(); self.expose()
+        pending=[]
+        def hold(route):
+            if '/shiba/sleep.webp' in route.request.url: route.continue_()
+            else: pending.append(route)
+        self.page.route('**/assets/pet/**',hold)
+        self.page.reload(wait_until='domcontentloaded')
+        self.page.wait_for_function("window.__residents?.get('shiba')?.partialImages.sleep",polling=10)
+        self.step(.01)
+        self.assertEqual(self.page.locator('.pet:not([hidden])').count(),1)
+        self.assertTrue(self.page.locator('#loading').is_hidden())
+        self.assertTrue(self.page.locator('#stroke').is_disabled())
+        self.assertNotIn('読み込み',self.page.locator('#status').text_content())
+        self.assertIn('画像を準備しています',self.page.locator('#image-loading-status').text_content())
+        self.page.unroute('**/assets/pet/**')
+        for r in pending:r.continue_()
+        self.wait_images();self.step(.01)
+        self.assertTrue(self.page.locator('#loading').is_hidden())
+
     def test_each_species_first_adoption_and_decode_rejection(self):
         self.expose()
         self.page.evaluate('''()=>{window.__decodeCalls=0;HTMLImageElement.prototype.decode=function(){__decodeCalls++;return Promise.reject(new DOMException('injected decode failure','EncodingError'))}}''')
@@ -79,6 +99,8 @@ class PetImagesTest(unittest.TestCase):
         self.step(.01)
         self.assertTrue(all('/sleep.webp' in u for u in requests[:3]),requests)
         self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
+        self.assertTrue(self.page.locator('#loading').is_hidden())
+        self.assertNotIn('読み込み', self.page.locator('#status').text_content())
         self.assertTrue(self.page.locator('#stroke').is_disabled())
         self.assertEqual(self.page.evaluate('[...__residents.values()].map(e=>e.sprite.dataset.frame)'),['sleep']*3)
         before=self.page.evaluate("[...__residents.values()].map(e=>[e.model.x,e.model.depth,e.model.direction,e.model.clock])")
@@ -158,7 +180,8 @@ class PetImagesTest(unittest.TestCase):
         pending=[]
         self.page.route('**/assets/pet/sloth/blink.webp*',lambda r:pending.append(r))
         self.page.locator('#image-retry').evaluate('e=>{e.click();e.click()}')
-        self.assertEqual(self.page.locator('#loading').inner_text(),'なまけものを呼んでいます…')
+        self.assertEqual(self.page.locator('#loading').text_content(),'なまけものを呼んでいます…')
+        self.assertTrue(self.page.locator('#loading').is_hidden())
         self.assertTrue(self.page.locator('#image-retry').is_disabled())
         self.page.unroute('**/assets/pet/sloth/blink.webp*')
         for route in pending:route.continue_()

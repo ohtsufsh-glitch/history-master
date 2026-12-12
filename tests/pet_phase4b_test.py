@@ -46,7 +46,7 @@ class Phase4BTest(unittest.TestCase):
         self.page.wait_for_function('document.querySelectorAll(".pet:not([hidden])").length===3')
 
     def expose(self):
-        source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;"
+        source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__noImagesLoading=()=>![...residents.values()].some(e=>e.imageStatus===\'loading\');window.__residents=residents;"
         self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source));self.reload()
 
     def test_unowned_thumbnails_and_each_free_choice(self):

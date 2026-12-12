@@ -21,7 +21,7 @@ class MultiPetTest(unittest.TestCase):
         }''',dict(module=MODULE,action=action,item=item,target=target,now=now))
 
     def fixture(self, coins=2120):
-        source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__adopt=adoptPet;window.__shopTarget=()=>shopTargetId;"
+        source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__noImagesLoading=()=>![...residents.values()].some(e=>e.imageStatus===\'loading\');window.__residents=residents;window.__adopt=adoptPet;window.__shopTarget=()=>shopTargetId;"
         self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
         self.call('adopt-free','shiba');r=self.record();r['coins']=coins;self.put(r);self.reload()
 

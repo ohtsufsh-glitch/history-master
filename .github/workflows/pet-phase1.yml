@@ -58,6 +58,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Formal gift iframe geometry preflight
+        env:
+          PYTHONPATH: tests
+        run: python -m unittest -v pet_gift_ui_test.GiftAcquisitionUITest.test_formal_geometry_icons_keyboard_and_heartbeat
       - name: Gift P1 asset verification, pure model and 20000-trial scenarios
         run: |
           python scripts/check_gift_assets.py

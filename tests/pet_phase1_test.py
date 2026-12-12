@@ -153,7 +153,7 @@ class PetBrowserTest(unittest.TestCase):
           window.__loops=()=>callbacks.size; Math.random=()=>.5;
         """)
         source = (ROOT / 'pet/pet.js').read_text()
-        self.page.route('**/pet/pet.js?*', lambda route: route.fulfill(content_type='text/javascript', body=source+'\nwindow.__careIdle=()=>!saving&&!refreshing;'))
+        self.page.route('**/pet/pet.js?*', lambda route: route.fulfill(content_type='text/javascript', body=source+'\nwindow.__careIdle=()=>!saving&&!refreshing;window.__noImagesLoading=()=>![...residents.values()].some(e=>e.imageStatus===\'loading\');'))
         self.page.goto(self.url + '/pet/')
         self.page.wait_for_function('window.__careIdle?.()', polling=50)
         self.page.evaluate("async ()=>{const s=await import('/pet/storage.js?v=1.7.75');await s.transact('adopt-free','shiba')}")

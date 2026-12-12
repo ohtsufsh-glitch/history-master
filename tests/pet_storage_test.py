@@ -31,7 +31,7 @@ class TrialStorageTest(unittest.TestCase):
 
     def reload(self):
         self.page.reload()
-        self.page.wait_for_function('document.querySelector("#loading").hidden && window.__careIdle?.()', polling=10)
+        self.page.wait_for_function('document.querySelector("#loading").hidden && window.__careIdle?.() && window.__noImagesLoading?.()', polling=10)
         self.page.evaluate('__step(.01)')
 
     def buy(self):

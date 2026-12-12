@@ -14,6 +14,26 @@ class GiftTrialTest(unittest.TestCase):
     def js(self,code,args=None,page=None):
         return (page or self.page).evaluate("async arg=>{const s=await import('/pet/gift-storage.js?v="+pet.APP_VERSION[1:]+"');"+code+"}",args)
     def seed(self): self.js("await s.careTransact('adopt-free','shiba');")
+    def test_gift_trial_loading_overlay_sleep_and_zero_owned(self):
+        self.page.locator('[data-adopt="shiba"]').wait_for()
+        self.assertTrue(self.page.locator('#loading').is_hidden())
+        pending=[]
+        phase={'sleep':False,'all':False}
+        self.page.route('**/assets/pet/shiba/**',lambda r:r.continue_() if phase['all'] or phase['sleep'] and '/sleep.webp' in r.request.url else pending.append(r))
+        self.page.once('dialog',lambda d:d.accept())
+        self.page.locator('[data-adopt="shiba"]').click()
+        self.page.locator('#loading').wait_for(state='visible')
+        phase['sleep']=True
+        for r in pending[:]:
+            if '/sleep.webp' in r.request.url:r.continue_();pending.remove(r)
+        self.page.locator('.pet:not([hidden])').wait_for()
+        self.assertTrue(self.page.locator('#loading').is_hidden())
+        self.assertTrue(self.page.locator('#stroke').is_disabled())
+        phase['all']=True
+        for r in pending[:]:r.continue_();pending.remove(r)
+        self.page.wait_for_function("!document.querySelector('#stroke').disabled")
+        self.assertTrue(self.page.locator('#loading').is_hidden())
+
     def test_atomic_open_races_receipt_reload_snapshot(self):
         self.seed()
         r=self.js("return s.force('shiba',['gift_macaron','gift_macaron','gift_crown']);")

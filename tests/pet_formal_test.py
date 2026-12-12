@@ -35,6 +35,31 @@ class FormalPetTest(unittest.TestCase):
         self.page.evaluate(base.FIXTURE_HELPERS)
         self.page.evaluate("async()=>{await plushInstall(plushFixture([]));window.petSession={profile:'student',epoch:null};window.petOp=async(action,id=null,target=null,transactionId=crypto.randomUUID(),s=petSession)=>{const r=await runnerTransaction(['petStates','petTransactions','coinEvents','reviewEvents','coinSpends','arcadePlays','runnerPlays','petGiftStates'],(tx,d)=>{const r=petContract.apply(tx,d,s,{action,id,target,transactionId},availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,s.profile));const m=d.petGiftStates.find(m=>m.profile===s.profile);if(!m||m.epoch!==r.record.epoch)tx.objectStore('petGiftStates').put(giftContract.initial(s.profile,r.record.epoch,Date.now()));return r;});s.epoch=r.record.epoch;return r;};await petOp('load');}")
 
+    def test_formal_loading_overlay_first_sleep_and_zero_owned(self):
+        self.install()
+        self.page.click('#open-pet')
+        f=self.page.frame_locator('#pet iframe')
+        f.locator('[data-adopt="shiba"]').wait_for()
+        self.assertTrue(f.locator('#loading').is_hidden())
+        self.page.click('#pet-home')
+        self.page.evaluate("petOp('adopt-free','shiba')")
+        pending=[]
+        phase={'sleep':False,'all':False}
+        self.page.route('**/assets/pet/shiba/**',lambda r:r.continue_() if phase['all'] or phase['sleep'] and '/sleep.webp' in r.request.url else pending.append(r))
+        self.page.click('#open-pet')
+        f.locator('#loading').wait_for(state='visible')
+        phase['sleep']=True
+        for r in pending[:]:
+            if '/sleep.webp' in r.request.url:r.continue_();pending.remove(r)
+        f.locator('.pet:not([hidden])').wait_for()
+        self.assertTrue(f.locator('#loading').is_hidden())
+        self.assertTrue(f.locator('#stroke').is_disabled())
+        phase['all']=True
+        for r in pending[:]:r.continue_();pending.remove(r)
+        f.locator('#stroke').wait_for()
+        self.page.frames[1].wait_for_function("!document.querySelector('#stroke').disabled")
+        self.assertTrue(f.locator('#loading').is_hidden())
+
     def test_atomic_prices_idempotence_profiles_and_all_items(self):
         self.install()
         self.assertEqual(self.page.evaluate("async()=>{await petOp('adopt-free','sloth',null,'first');return (await petOp('adopt-free','sloth',null,'first')).replayed}"), True)
