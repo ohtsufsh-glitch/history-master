@@ -156,22 +156,28 @@ class QuestionImportReviewTest(unittest.TestCase):
 
     def test_mixed_real_synthetic_history_mastery_sessions_awards_coins_and_rollback(self):
         result=self.page.evaluate('''async()=>{
-          const original=importedQuestions[0],preserve={...original,id:'SYN-PRESERVE',q:'合成の維持対象'},other={...original,id:'SYN-OTHER',q:'合成の対象外'};
+          const original=importedQuestions[0],preserve={...original,id:'SYN-PRESERVE',era:'E02',q:'合成の維持対象'},other={...original,id:'SYN-OTHER',era:'E03',q:'合成の対象外'};
           await saveNewQuestions([preserve,other]);
           const reportHash=await sha256Text(questionFingerprintSource(original));
           const tx=db.transaction([...db.objectStoreNames],'readwrite');
           for(const profile of ['student','test']) {
-            tx.objectStore('questionFeedback').put({reportId:profile==='student'?'19600000-0000-4000-8000-000000000001':'19600000-0000-4000-8000-000000000002',questionId:original.id,questionRevision:1,questionHash:reportHash,questionSnapshot:{...exportableQuestion(original),deleted:false},reporterRole:'parent',sourceProfile:profile,category:'other',comment:'公開可能な合成の指摘',createdAt:'2020-01-01T00:00:00.000Z'});
+            tx.objectStore('questionFeedback').put({reportId:profile==='student'?'19600000-0000-4000-8000-000000000001':'19600000-0000-4000-8000-000000000002',questionId:original.id,questionRevision:1,questionHash:reportHash,questionSnapshot:{...exportableQuestion(original),deleted:false},reporterRole:'admin',sourceProfile:profile,category:'other',comment:'公開可能な合成の指摘',createdAt:'2020-01-01T00:00:00.000Z',status:'unreviewed',statusUpdatedAt:'2020-01-01T00:00:00.000Z'});
             for(const q of [original,preserve,other]) {
-              tx.objectStore('progress').put({key:`${profile}:${q.id}`,profile,questionId:q.id,revision:1,attempts:2,streak:2,mastered:true});
-              tx.objectStore('answers').add({profile,questionId:q.id,revision:1,selected:[0],correct:true,at:'2020-01-01T00:00:00.000Z'});
-              tx.objectStore('sessions').put({key:`${profile}:${q.id}`,profile,era:'E01',questionId:q.id,revision:1,phase:'question',selected:[0],optionOrder:[0,1]});
+              tx.objectStore('progress').put({key:`${profile}:${q.id}`,profile,questionId:q.id,revision:1,attempts:2,streak:2,mastered:true,everWrong:false,lastAnsweredAt:'2020-01-01T00:00:00.000Z'});
+              for(let attempt=0;attempt<2;attempt++)tx.objectStore('answers').add({profile,questionId:q.id,revision:1,selected:[0],correct:true,at:'2020-01-01T00:00:00.000Z'});
+              tx.objectStore('sessions').put({key:`${profile}:${q.era}`,profile,era:q.era,questionId:q.id,revision:1,phase:'question',selected:[0],optionOrder:[0,1]});
             }
-            tx.objectStore('awards').put({key:`${profile}:E01`,profile,era:'E01',earnedAt:'2020-01-01T00:00:00.000Z'});
-            tx.objectStore('coinEvents').put({key:`${profile}:coin`,profile,amount:20,reason:'firstCorrect',at:'2020-01-01T00:00:00.000Z'});
+            tx.objectStore('awards').put({key:`${profile}:E01`,profile,era:'E01',earnedAt:'2020-01-01T00:00:00.000Z',questionCountAtEarn:CARD_MIN_QUESTIONS});
+            for(const q of [original,preserve,other])for(const stage of COIN_STAGES){
+              const key=coinClaimKey(profile,q.id,stage),at='2020-01-01T00:00:00.000Z';
+              tx.objectStore('coinClaims').put({key,profile,questionId:q.id,stage,source:'reward',claimedAt:at});
+              tx.objectStore('coinEvents').put({key,profile,questionId:q.id,stage,amount:COIN_REWARDS.basic[stage],difficulty:'basic',at});
+            }
           }
           await new Promise((r,j)=>{tx.oncomplete=r;tx.onabort=j;});
           const before=await snapshotAllStores();
+          validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data:structuredClone(before)});
+          await verifyFeedbackHashes(before.questionFeedback);
           const rows=[await reviewRow(original,{question:'合成の改訂設問'}),await reviewRow(preserve,{explanation:'合成の解説変更'}),{...exportableQuestion(other),id:'SYN-ADDITION',question:'合成の追加'}];
           let p=await reviewPlan(rows,before.questions,before.sampleSettings);
           const faulty=structuredClone(p);faulty.additions.push(faulty.additions[0]);
@@ -179,6 +185,8 @@ class QuestionImportReviewTest(unittest.TestCase):
           const rolledBack=JSON.stringify(before)===JSON.stringify(await snapshotAllStores());
           await writeQuestionUpdatePlan(p);await loadImportedQuestions();
           const after=await snapshotAllStores();
+          validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data:structuredClone(after)});
+          await verifyFeedbackHashes(after.questionFeedback);
           const both=['student','test'].map(profile=>{
             const progress=new Map(after.progress.filter(x=>x.profile===profile).map(x=>[x.questionId,x]));
             return [!!activeProgress(importedQuestions.find(q=>q.id===original.id),progress.get(original.id))?.mastered,
@@ -186,8 +194,9 @@ class QuestionImportReviewTest(unittest.TestCase):
               !progress.has('SYN-ADDITION'),after.sessions.filter(s=>s.profile===profile).map(s=>s.questionId).sort()];
           });
           const protectedStores=Object.keys(before).filter(k=>!['questions','sessions'].includes(k)).every(k=>JSON.stringify(before[k])===JSON.stringify(after[k]));
-          return {failed,rolledBack,both,protectedStores,resets:p.resetCount,preserves:p.preserveCount};
+          return {balances:await Promise.all(['student','test'].map(p=>getAvailableCoins(p))),failed,rolledBack,both,protectedStores,resets:p.resetCount,preserves:p.preserveCount};
         }''')
+        self.assertEqual(result['balances'],[15,15])
         self.assertTrue(result['failed']);self.assertTrue(result['rolledBack']);self.assertTrue(result['protectedStores'])
         self.assertEqual([result['resets'],result['preserves']],[1,1])
         for profile in result['both']:
