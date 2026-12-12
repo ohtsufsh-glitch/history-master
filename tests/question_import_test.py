@@ -9,10 +9,21 @@ import question_editor_test as editor
 class QuestionImportTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        editor.QuestionEditorTest.setUpClass.__func__(cls)
-        if os.environ.get('IMPORT_BROWSER')=='webkit':
-            cls.browser.close()
-            cls.browser=cls.playwright.webkit.launch()
+        import functools
+        import http.server
+        import threading
+        from playwright.sync_api import sync_playwright
+        cls.server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(editor.QuietHandler,directory=str(editor.ROOT)))
+        cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True)
+        cls.thread.start()
+        cls.playwright=sync_playwright().start()
+        name=os.environ.get('IMPORT_BROWSER','chromium')
+        args={}
+        if name=='chromium':
+            import shutil
+            args['executable_path']=os.environ.get('HISTORY_MASTER_BROWSER') or shutil.which('chromium')
+        cls.browser=getattr(cls.playwright,name).launch(**args)
+        cls.url=f'http://127.0.0.1:{cls.server.server_port}/index.html' 
     tearDownClass = classmethod(editor.QuestionEditorTest.tearDownClass.__func__)
 
     def setUp(self):
