@@ -7,20 +7,35 @@ from pathlib import Path
 import re
 import sys
 import urllib.request
+from pet_originals import approved
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE='https://ohtsufsh-glitch.github.io/history-master/'
 
 def fetch(path):
     with urllib.request.urlopen(BASE+path,timeout=25) as response:
+        if response.status != 200:raise ValueError('unexpected HTTP status: '+str(response.status))
         return response.status,response.headers.get('Content-Type'),response.read()
+
+def manifest(version):
+    # Explicit reviewed release mapping. Unknown releases fail closed.
+    releases = {'v1.7.88': 'original'}
+    releases['v1.7.89'] = 'q90'
+    if version not in releases:
+        raise ValueError('unapproved deployed version: '+version)
+    return approved(releases[version])
+
+def validate_image(body, kind, row):
+    if kind != 'image/webp' or len(body) != row['bytes'] or hashlib.sha256(body).hexdigest() != row['sha256']:
+        raise ValueError('deployed MIME/size/content mismatch')
 
 def main():
     results=[];errors=[]
     try:
         _,_,page=fetch('')
         version=re.search(rb'const APP_VERSION = "(v\d+\.\d+\.\d+)";',page)[1].decode()
-        for path in ['pet/','pet/pet.js','pet/storage.js']:
+        expected_assets=manifest(version)
+        for path in ['pet/','pet/formal.html','pet/gift-trial.html','pet/pet.js','pet/storage.js']:
             status,kind,body=fetch(path+('' if path.endswith('/') else '?v='+version[1:]))
             refs=re.findall(rb'\?v=(\d+\.\d+\.\d+)',body)
             results.append(dict(path=path,status=status,type=kind,versions=sorted(set(v.decode() for v in refs))))
@@ -29,18 +44,21 @@ def main():
         _,_,config=fetch('pet/config.js?v='+version[1:])
         match=re.search(rb'export const PET_IMAGE_HASHES = Object.freeze\((\{.*?\})\);',config,re.S)
         hashes=json.loads(match[1]) if match else None
-        if hashes is not None and len(hashes)!=63:errors.append('deployed character hash registration mismatch')
+        expected_hashes={key:row['sha256'] for key,row in expected_assets.items()}
+        if hashes != expected_hashes:raise ValueError('deployed character hash registration/content mismatch')
+        refs=re.findall(rb'\?v=(\d+\.\d+\.\d+)',config)
+        if any(v.decode()!=version[1:] for v in refs):raise ValueError('identifier mismatch: config')
         def image(path):
             key=path.removeprefix('assets/pet/')
             query='?asset='+hashes[key] if hashes is not None else '?v='+version[1:]
             url=BASE+path+query
             try:
                 status,kind,body=fetch(path+query)
-                expected=(ROOT/path).read_bytes()
+                validate_image(body,kind,expected_assets[key])
                 if hashes is not None and hashlib.sha256(body).hexdigest()!=hashes[key]:raise ValueError('deployed content hash mismatch')
-                return dict(path=path,url=url,status=status,type=kind,bytes=len(body),sha256=hashlib.sha256(body).hexdigest(),matches=body==expected)
+                return dict(path=path,url=url,status=status,type=kind,bytes=len(body),sha256=hashlib.sha256(body).hexdigest(),matches=True)
             except Exception as error:return dict(path=path,url=url,error=str(error))
-        paths=[str(path.relative_to(ROOT)) for id in ['shiba','sloth','bear'] for path in sorted((ROOT/'assets/pet'/id).glob('*.webp'))]
+        paths=['assets/pet/'+key for key in sorted(expected_assets)]
         assert len(paths)==63
         with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:images=list(pool.map(image,paths))
         results.extend(images)

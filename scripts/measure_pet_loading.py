@@ -14,7 +14,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path in ['/pet/', '/pet/index.html', '/pet/config.js'] or path.endswith('/pet.js'):
             if path == '/pet/': f=f/'index.html'
             data=f.read_text()
-            if self.server.update: data=data.replace('?v=1.7.86','?v=9.0.0').replace('?v=1.7.87','?v=9.0.0')
+            if self.server.update: data=re.sub(r'\?v=1\.7\.\d+', '?v=9.0.0', data)
             if self.server.mutate and path.endswith('/config.js'):
                 for pet in ['shiba','sloth','bear']:
                     b=(Path(self.directory)/'assets/pet'/pet/'sleep.webp').read_bytes();old=hashlib.sha256(b).hexdigest();b=b[:4]+(len(b)).to_bytes(4,'little')+b[8:]+b'JUNK\0\0\0\0';data=data.replace(old,hashlib.sha256(b).hexdigest())

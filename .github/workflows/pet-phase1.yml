@@ -17,6 +17,10 @@ on:
       - 'tests/pet_images_test.py'
       - 'tests/pet_safari_purchase_test.py'
       - 'scripts/check_pet_image_delivery.py'
+      - 'scripts/pet_originals.py'
+      - 'tests/pet_q90_test.py'
+      - 'tests/pet_delivery_test.py'
+      - 'docs/pet-loading-189/capacity.json'
       - 'scripts/pet_image_hashes.py'
       - 'scripts/measure_pet_loading.py'
       - 'tests/pet_image_hashes_test.py'
@@ -90,6 +94,8 @@ jobs:
           python -m unittest discover -s tests -p 'pet_storage_test.py' -v
           python -m unittest discover -s tests -p 'pet_multi_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase4b_test.py' -v
+          python -m unittest discover -s tests -p 'pet_q90_test.py' -v
+          python -m unittest discover -s tests -p 'pet_delivery_test.py' -v
           python scripts/pet_image_hashes.py
           python -m unittest discover -s tests -p 'pet_image_hashes_test.py' -v
           python -m unittest discover -s tests -p 'pet_images_test.py' -v
@@ -153,6 +159,8 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_ui_test.py' -v
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
+          python -m unittest discover -s tests -p 'pet_q90_test.py' -v
+          python -m unittest discover -s tests -p 'pet_delivery_test.py' -v
           python scripts/pet_image_hashes.py
           python -m unittest discover -s tests -p 'pet_image_hashes_test.py' -v
           python -m unittest discover -s tests -p 'pet_images_test.py' -v

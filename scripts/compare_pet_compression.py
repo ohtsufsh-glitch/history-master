@@ -3,21 +3,24 @@ Usage: python scripts/compare_pet_compression.py /tmp/pet189-private
 Pillow/libwebp: lossy RGB, quality 90/85/80/75, method 6, exact=True.
 libwebp lossless alpha (alpha_quality default 100); decoded alpha verified exactly.
 """
-import argparse, json, hashlib, shutil, io
+import argparse, json, hashlib, shutil, io, tempfile
+from pet_originals import extract
 import numpy as np
 from pathlib import Path
 from PIL import Image, ImageChops, features, __version__
 ROOT=Path(__file__).resolve().parents[1]
-def run(out):
+def run(out, qualities=(90,85,80,75)):
     out=out.resolve()
     if out==ROOT or ROOT in out.parents: raise ValueError('Output must be outside public checkout')
     out.mkdir(parents=True,exist_ok=True)
-    files=sorted(p for p in (ROOT/'assets/pet').glob('*/*.webp') if p.parent.name != 'gifts');assert len(files)==63
+    temporary_source=tempfile.TemporaryDirectory()
+    source=extract(Path(temporary_source.name))
+    files=sorted(p for p in (source/'assets/pet').glob('*/*.webp') if p.parent.name != 'gifts');assert len(files)==63
     rows=[]
-    for q in [None,90,85,80,75]:
+    for q in [None,*qualities]:
         label='original' if q is None else f'q{q}'
         for src in files:
-            rel=src.relative_to(ROOT/'assets/pet');dst=out/label/rel;dst.parent.mkdir(parents=True,exist_ok=True)
+            rel=src.relative_to(source/'assets/pet');dst=out/label/rel;dst.parent.mkdir(parents=True,exist_ok=True)
             a=Image.open(src).convert('RGBA')
             if q is None: shutil.copyfile(src,dst)
             else:
@@ -32,7 +35,7 @@ def run(out):
             rows.append(dict(candidate=label,pet=rel.parts[0],frame=src.stem,bytes=dst.stat().st_size,alpha_equal=True,alpha_weighted_rgb_mae=error/total,sha256=hashlib.sha256(dst.read_bytes()).hexdigest()))
     summary={}
     baseline=sum(r['bytes'] for r in rows if r['candidate']=='original')
-    for label in ['original','q90','q85','q80','q75']:
+    for label in ['original',*[f'q{q}' for q in qualities]]:
         rs=[r for r in rows if r['candidate']==label];sizes=[r['bytes'] for r in rs]
         summary[label]=dict(total=sum(sizes),mean=sum(sizes)/63,min=min(sizes),max=max(sizes),sleep=sum(r['bytes'] for r in rs if r['frame']=='sleep'),reduction=1-sum(sizes)/baseline,characters={p:sum(r['bytes'] for r in rs if r['pet']==p) for p in ['shiba','sloth','bear']})
     report=dict(numpy=np.__version__,pillow=__version__,libwebp=features.version('webp'),settings=dict(method=6,exact=True,lossless=False,alpha_quality=100,resolution=[512,512]),summary=summary,frames=rows)
@@ -58,4 +61,4 @@ def run(out):
     (out/'index.html').write_text(''.join(html))
     print(json.dumps(summary,indent=2))
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('out',type=Path);run(p.parse_args().out)
+    p=argparse.ArgumentParser();p.add_argument('out',type=Path);p.add_argument('--qualities',nargs='+',type=int,choices=[90,85,80,75],default=[90,85,80,75]);a=p.parse_args();run(a.out,a.qualities)
