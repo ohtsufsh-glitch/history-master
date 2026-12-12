@@ -7,10 +7,12 @@ import pet_phase1_test as pet
 import pet_multi_test as multi
 
 class ApprovedAssetsTest(unittest.TestCase):
+    setUpClass=classmethod(pet.AssetTest.setUpClass.__func__)
+    tearDownClass=classmethod(pet.AssetTest.tearDownClass.__func__)
     def test_all_42_original_images(self):
-        names={p.name for p in (pet.ROOT/'assets/pet/shiba').glob('*.webp')}
+        names={p.name for p in (self.original_root/'assets/pet/shiba').glob('*.webp')}
         for id in ['sloth','bear']:
-            base=pet.ROOT/'assets/pet'/id
+            base=self.original_root/'assets/pet'/id
             m=json.loads((base/'metadata.json').read_text())
             self.assertEqual(set(m['frames']),names)
             self.assertEqual(m['feetY'],438);self.assertEqual(m['feetRatio'],438/512)
