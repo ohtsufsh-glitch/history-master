@@ -28,8 +28,11 @@ def main():
     parser.add_argument('--sizes',default='1024,5000')
     parser.add_argument('--repeats',type=int,default=1)
     parser.add_argument('--revisions',default='before,after')
+    parser.add_argument('--modes',default='new,existing,mixed')
+    parser.add_argument('--images',default='plain,image')
+    parser.add_argument('--baseline-large-modes',default='new',help='Bound the slow old planner; all after cases always run')
     args=parser.parse_args()
-    report={'baseline':BASELINE,'after':'working tree / CI head','browser':args.browser,'repeats':args.repeats,'conditions':'fresh browser context per case, synthetic data, preview includes JSON parse/validation/plan/DOM; save includes replan/confirmation/IDB commit/UI refresh; wall times in ms','results':[]}
+    report={'baseline':BASELINE,'after':'working tree / CI head','browser':args.browser,'repeats':args.repeats,'baselineLargeModes':args.baseline_large_modes,'conditions':'fresh browser context per case, synthetic data, preview includes JSON parse/validation/plan/DOM; save includes replan/confirmation/IDB commit/UI refresh; wall times in ms','results':[]}
     # Valid public 1x1 PNG. Repeated image coverage stays below the 8MiB JSON budget.
     png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='
     with tempfile.TemporaryDirectory(prefix='history-import-perf-') as temp:
@@ -48,9 +51,11 @@ def main():
                 if args.browser=='chromium':launch['executable_path']=os.environ.get('HISTORY_MASTER_BROWSER') or shutil.which('chromium')
                 browser=getattr(pw,args.browser).launch(**launch)
                 for count in map(int,args.sizes.split(',')):
-                    for image in [False,True]:
-                        for mode in ['new','existing','mixed']:
+                    for image in [value=='image' for value in args.images.split(',')]:
+                        for mode in args.modes.split(','):
                             for revision in args.revisions.split(','):
+                                if revision=='before' and count>1024 and mode not in args.baseline_large_modes.split(','):
+                                    continue
                                 for repeat in range(args.repeats):
                                     context=browser.new_context(viewport={'width':820,'height':1180})
                                     page=context.new_page()
