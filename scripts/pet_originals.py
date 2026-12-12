@@ -14,7 +14,9 @@ def approved(candidate):
     return result
 
 def extract(out):
-    out = Path(out)
+    out = Path(out).resolve()
+    if out == ROOT or ROOT in out.parents:
+        raise ValueError('Extract immutable originals outside public checkout')
     paths = subprocess.check_output(['git','ls-tree','-r','--name-only',COMMIT,'assets/pet'],cwd=ROOT,text=True).splitlines()
     for path in paths:
         target = out/path

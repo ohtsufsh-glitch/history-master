@@ -18,7 +18,7 @@ class DeliveryTest(unittest.TestCase):
             for key,row in rows.items():
                 body=(subprocess.check_output(['git','show',f'{COMMIT}:assets/pet/{key}'],cwd=ROOT) if candidate=='original' else (ROOT/'assets/pet'/key).read_bytes())
                 audit.validate_image(body,'image/webp',row)
-                for bad,kind in [(body+b'x','image/webp'),(body,'text/html')]:
+                for bad,kind in [(body+b'x','image/webp'),(bytes([body[0]^1])+body[1:],'image/webp'),(body,'text/html')]:
                     with self.assertRaises(ValueError):audit.validate_image(bad,kind,row)
         with self.assertRaises(ValueError):audit.manifest('v1.7.999')
 

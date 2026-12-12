@@ -4,12 +4,13 @@ import json
 from pathlib import Path
 import re
 import sys
+import subprocess
 import tempfile
 import unittest
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-from pet_originals import extract, approved
+from pet_originals import extract, approved, COMMIT
 import pet_image_hashes
 
 class ShippingTest(unittest.TestCase):
@@ -19,6 +20,10 @@ class ShippingTest(unittest.TestCase):
         self.assertTrue(all(rows[k]['sha256']!=original_rows[k]['sha256'] for k in rows))
         self.assertEqual(set(rows),set(pet_image_hashes.expected()))
         pet_image_hashes.check()
+        original_config=subprocess.check_output(['git','show',f'{COMMIT}:pet/config.js'],cwd=ROOT,text=True)
+        # Includes pose ordering, feet ratio, mouth anchors, and character settings.
+        self.assertEqual((ROOT/'pet/config.js').read_text().split(pet_image_hashes.START)[0],
+                         original_config.split(pet_image_hashes.START)[0])
         with tempfile.TemporaryDirectory() as tmp:
             original=extract(Path(tmp))
             for key,row in rows.items():

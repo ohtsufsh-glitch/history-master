@@ -30,7 +30,7 @@ def validate_image(body, kind, row):
         raise ValueError('deployed MIME/size/content mismatch')
 
 def main():
-    results=[];errors=[]
+    results=[];errors=[];version=None
     try:
         _,_,page=fetch('')
         version=re.search(rb'const APP_VERSION = "(v\d+\.\d+\.\d+)";',page)[1].decode()
@@ -64,7 +64,7 @@ def main():
         results.extend(images)
         errors.extend(item for item in images if not item.get('matches') or item.get('type')!='image/webp')
     except Exception as error:
-        version=None;errors.append(str(error))
+        errors.append(str(error))
     report=dict(base=BASE,deployed_version=version,results=results,errors=errors)
     if len(sys.argv)>1:Path(sys.argv[1]).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
     print(json.dumps(dict(deployed_version=version,checked=len(results),errors=errors),ensure_ascii=False))

@@ -22,6 +22,7 @@ def capture(gallery,out):
                 if not heading.inner_text().startswith(pet+'/'):continue
                 name=heading.inner_text().replace('/','-')
                 section=heading.locator('xpath=following-sibling::section[1]')
+                if (out/f'{name}-512.png').exists():continue
                 section.screenshot(path=out/f'{name}-normal.png')
                 section.locator('details').evaluate_all('(es)=>es.forEach(e=>e.open=true)')
                 section.screenshot(path=out/f'{name}-512.png')
@@ -30,7 +31,12 @@ def capture(gallery,out):
             page.evaluate('''pet=>{document.querySelectorAll('h1,h2,p,body>section,body>h3').forEach(e=>e.hidden=true);const sheet=document.createElement('div');sheet.id='sheet';sheet.style='display:grid;grid-template-columns:repeat(3,360px)';for(const h of document.querySelectorAll('h3')){if(!h.textContent.startsWith(pet+'/'))continue;const cell=document.createElement('div');cell.innerHTML=h.textContent+'<br>';for(const label of ['original','q90']){const i=document.createElement('img');i.src=label+'/'+h.textContent+'.webp';i.style='width:180px;background:#333';cell.append(i)}sheet.append(cell)}document.body.append(sheet)}''',pet)
             page.locator('#sheet').screenshot(path=out/f'{pet}-all.png')
             page.evaluate("document.querySelector('#sheet').remove();document.querySelectorAll('[hidden]').forEach(e=>e.hidden=false)")
-        page.locator('h2').first.locator('xpath=following-sibling::section[1]').screenshot(path=out/'motion.png')
+        for heading in page.locator('h2').all():
+            section=heading.locator('xpath=following-sibling::section[1]')
+            name=heading.inner_text().replace(' ','-')
+            for index in range(4):
+                page.wait_for_timeout(220)
+                section.screenshot(path=out/f'motion-{name}-{index}.png')
         browser.close()
     server.shutdown()
 if __name__=='__main__':
