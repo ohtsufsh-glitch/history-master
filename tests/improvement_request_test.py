@@ -289,13 +289,13 @@ class ImprovementRequestTest(unittest.TestCase):
         update = self.update_file(self.pack())
         update['questions'][0]['explanation'] = '画面から反映する架空解説'
         before = self.snapshot()
-        self.page.locator('#toggle-question-update').click()
-        self.page.locator('#question-update-file').set_input_files({
+        self.page.locator('#toggle-import').click()
+        self.page.locator('#import-file').set_input_files({
             'name': 'synthetic-update.json', 'mimeType': 'application/json',
             'buffer': json.dumps(update).encode()})
         self.page.wait_for_function('pendingQuestionUpdate!==null&&!updatingQuestions')
-        self.page.locator('#question-update-apply').click()
-        self.page.wait_for_function('!updatingQuestions&&document.querySelector("#question-update-preview").textContent.startsWith("更新完了")')
+        self.page.locator('#import-apply').click()
+        self.page.wait_for_function('!updatingQuestions&&document.querySelector("#import-preview").textContent.startsWith("保存完了")')
         self.assertIn('要確認', self.page.locator('#feedback-list').inner_text())
         self.page.get_by_text('報告時と現在の問題を比較').click()
         self.assertIn('画面から反映する架空解説', self.page.locator('#feedback-list').inner_text())

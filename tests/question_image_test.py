@@ -125,10 +125,10 @@ class QuestionImageTest(unittest.TestCase):
         self.page.locator("#toggle-import").click()
         self.page.locator("#import-file").set_input_files({
             "name":"synthetic-image.json","mimeType":"application/json","buffer":raw})
-        self.page.wait_for_function("pendingImport!==null")
-        self.assertEqual(len(self.page.evaluate("pendingImport")),1)
+        self.page.wait_for_function("pendingQuestionUpdate!==null")
+        self.assertEqual(len(self.page.evaluate("pendingQuestionUpdate.plan.additions")),1)
         self.page.locator("#import-apply").click()
-        self.page.wait_for_function("pendingImport===null")
+        self.page.wait_for_function("pendingQuestionUpdate===null")
         got=self.page.evaluate("id=>readOne('questions',id)",entry["id"])
         self.assertEqual(got["image"]["src"],SRC)
         status=self.page.evaluate("""async id=>{
@@ -212,6 +212,6 @@ class QuestionImageTest(unittest.TestCase):
         self.page.evaluate("""async entry=>{await saveNewQuestions(validateImportObject({schemaVersion:1,questions:[entry]}));await loadImportedQuestions();}""",entry)
         entry['image']['alt']='変更した説明'
         self.page.locator('#import-file').set_input_files({'name':'synthetic.json','mimeType':'application/json','buffer':json.dumps({'schemaVersion':1,'questions':[entry]}).encode()})
-        self.page.wait_for_function("document.querySelector('#import-preview').textContent.includes('内容違い 1問')")
-        self.assertEqual(self.page.evaluate('pendingImport.length'),0)
+        self.page.wait_for_function("document.querySelector('#import-preview').textContent.includes('エラー・競合 1問')")
+        self.assertEqual(self.page.evaluate('pendingQuestionUpdate.plan.errors.length'),1)
         self.assertEqual(self.page.evaluate("async()=> (await readOne('questions','TEST-IMAGE-001')).image.alt"),'淡い黄色のダミー画像')
