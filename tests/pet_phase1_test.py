@@ -11,6 +11,10 @@ from pathlib import Path
 import shutil
 import threading
 import unittest
+import tempfile
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
+from pet_originals import extract
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -23,8 +27,17 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 class AssetTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.originals = tempfile.TemporaryDirectory()
+        cls.original_root = extract(Path(cls.originals.name))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.originals.cleanup()
+
     def test_original_assets(self):
-        base = ROOT / 'assets/pet/shiba'
+        base = self.original_root / 'assets/pet/shiba'
         data = json.loads((base / 'feet_positions.json').read_text())
         self.assertEqual(len(data['order']), 8)
         for name in data['order']:
@@ -44,7 +57,7 @@ class AssetTest(unittest.TestCase):
             self.assertAlmostEqual(f['feetRatio'], 438 / 512, places=6)
 
     def test_v2_revision_and_unchanged_bytes(self):
-        base = ROOT / 'assets/pet/shiba'
+        base = self.original_root / 'assets/pet/shiba'
         fixture = json.loads((ROOT / 'tests/fixtures/pet-stage2-v2.json').read_text())
         self.assertEqual(len(list(base.glob('*.webp'))), 21)
         self.assertEqual(len(fixture['unchanged_sha256']), 14)  # 13 images + feet JSON
@@ -78,7 +91,7 @@ class AssetTest(unittest.TestCase):
                     self.assertEqual(a.crop(box).tobytes(), b.crop(box).tobytes())
 
     def test_stage2_assets_and_metadata(self):
-        base = ROOT / 'assets/pet/shiba'
+        base = self.original_root / 'assets/pet/shiba'
         expected = {
             'a': ['sit', 'sit_blink', 'sleep', 'eat_1', 'eat_2', 'happy'],
             'b': ['walk_back_1', 'walk_back_2', 'walk_back_3', 'walk_back_4', 'jump_ready', 'jump_air', 'jump_land'],
