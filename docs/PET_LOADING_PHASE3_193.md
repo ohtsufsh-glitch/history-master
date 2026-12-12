@@ -20,7 +20,7 @@ sleep後に未取得frameだけを一度ずつ登録する。成功ごとにpart
 
 ## 比較と測定
 
-`scripts/measure_pet_formal_loading.py`を拡張。実際の学習ホーム#open-petクリック起点、合成テストDBのみ。所有数1/2/3で期待リソース数は23/43/63（未所有サムネイル2/1/0を含む）。選択IDと個体別readyを実行時に記録してfixtureを検証する。
+`scripts/measure_pet_formal_loading.py`を拡張。実際の学習ホーム#open-petクリック起点、合成テストDBのみ。所有数1/2/3で期待リソース数は23/43/63（未所有サムネイル2/1/0を含む）。選択IDと個体別readyを実行時に記録してfixtureを検証する。選択対象はお迎え順により1匹=shiba、2匹=sloth、3匹=bear。
 
 現行逐次、上限2/3、均等round robin/選択優先を比較する。予備比較は遅延・共有帯域近似を各2回、採用候補と基準は全36条件を各5回。候補切替は測定サーバーの配信レスポンスだけで行い、基準の逐次構造は変えない。
 
@@ -56,3 +56,20 @@ sleep後に未取得frameだけを一度ずつ登録する。成功ごとにpart
 選択優先3を採用する。遅延条件の1匹・2匹で空き枠を活用し、3匹でも均等3より選択個体のお世話開始を約42%短縮する。3匹の全画像完了は同程度。共有帯域近似では全体転送量が支配的で並列数による総時間短縮は期待しないが、選択個体への配分により先に準備できる。上限2は3匹遅延の総時間が約2.8–2.9秒となり上限3の約2秒より長い。予備比較は少数・固定順であり小差を一般化しない。最終採用の評価は基準版との5回再測定による。
 
 予備測定中、ナビゲーション終了時の対象外リソース送信にBrokenPipeが1回出たが、対象画像の観測・assert・失敗数は正常。予備段階のhttp_maxは未計測とし、最終測定にHTTPハンドラー同時数を追加した。計測フック参照不備による初回未完了試行は集計しない。
+
+再現例（性能採取中は同じホストの他のブラウザー試験を停止する）:
+
+```sh
+mkdir -p /tmp/pet193-base
+git archive f7c4de0171fe4e8dd2b95b6e651abe765b93cc35 | tar -x -C /tmp/pet193-base
+python scripts/measure_pet_formal_loading.py . /tmp/pet193-pre-fair3.json --repeats 2 --networks latency shared --policy fair
+python scripts/measure_pet_formal_loading.py . /tmp/pet193-pre-selected2.json --repeats 2 --networks latency shared --parallel 2
+# --policy fair / selected と --parallel 2 / 3 の4組を比較する。
+python scripts/measure_pet_formal_loading.py /tmp/pet193-base /tmp/pet193-before.json
+python scripts/measure_pet_formal_loading.py . /tmp/pet193-after.json
+python scripts/summarize_pet_formal_loading.py docs/pet-loading-193 /tmp/pet193-before.json /tmp/pet193-after.json
+PYTHONPATH=tests python -m unittest -v pet_images_test
+PET_BROWSER=webkit PYTHONPATH=tests python -m unittest -v pet_images_test
+```
+
+測定サーバーの通信制限は既存どおり `/assets/pet/` 配下WebPに適用する。表とpayload集計はキャラクターのみでギフトは除外し、アプリ全通信量ではない。HTTPハンドラー数もキャラクターだけを観測する。

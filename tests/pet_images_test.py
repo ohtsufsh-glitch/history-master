@@ -307,7 +307,7 @@ class PetImagesTest(unittest.TestCase):
                     else:route.continue_()
                 self.page.route('**/assets/pet/**',hold)
                 self.page.reload(wait_until='domcontentloaded')
-                
+
                 try:self.page.wait_for_function('count=>window.__residents?.size===count',arg=count,polling=10)
                 except Exception:
                     print('scheduler diagnostic',self.page.evaluate("({states:window.__residents?[...__residents.values()].map(e=>({id:e.id,status:e.imageStatus,error:e.imageError})):null,status:document.querySelector('#save-status').textContent})"),flush=True);raise
@@ -316,7 +316,7 @@ class PetImagesTest(unittest.TestCase):
                 self.assertTrue(all('/sleep.webp' in r.request.url for r in pending))
                 for r in list(pending):r.continue_()
                 pending.clear()
-                
+
                 try:self.page.wait_for_function('__queue().active===3',polling=10)
                 except Exception:
                     print('queue diagnostic',self.page.evaluate("({queue:__queue(),states:[...__residents.values()].map(e=>({id:e.id,status:e.imageStatus,keys:Object.keys(e.partialImages),settled:e.sleepSettled}))})"),[r.request.url for r in pending],flush=True);raise
