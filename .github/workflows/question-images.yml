@@ -4,6 +4,7 @@ on:
     paths:
       - 'index.html'
       - 'question-images.js'
+      - 'tests/question_import_test.py'
       - 'tests/question_image_test.py'
       - 'tests/question_image_capacity_test.py'
       - 'docs/QUESTION_IMAGE_SPEC_PROPOSAL.md'
@@ -27,7 +28,7 @@ jobs:
       - name: Image and editor regression
         env:
           PYTHONPATH: tests
-        run: python -m unittest -v question_image_test question_image_capacity_test question_editor_test
+        run: python -m unittest -v question_import_test question_image_test question_image_capacity_test question_editor_test admin_menu_hierarchy_test improvement_request_test
       - name: Static and version checks
         run: |
           node --check question-images.js

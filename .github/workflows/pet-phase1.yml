@@ -169,6 +169,19 @@ jobs:
           python -m unittest discover -s tests -p 'pet_phase4b_test.py' -v
           python -m unittest discover -s tests -p 'pet_care_test.py' -v
           python -m unittest discover -s tests -p 'pet_storage_test.py' -v
+      - name: Unified question import WebKit and layouts
+        env:
+          IMPORT_BROWSER: webkit
+          IMPORT_BROWSERS: webkit
+          PYTHONPATH: tests
+        run: |
+          python -m unittest -v question_import_test
+          python scripts/capture_question_import.py "$RUNNER_TEMP/question-import-webkit"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: question-import-webkit
+          path: ${{ runner.temp }}/question-import-webkit
       - name: WebKit real HTTP cache and content-change smoke matrix
         run: python scripts/measure_pet_loading.py . "$RUNNER_TEMP/pet-loading-webkit.json" --browser webkit --repeats 1
       - name: Read public Pages image bytes and delivery identifiers

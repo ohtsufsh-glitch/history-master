@@ -10,7 +10,7 @@ import history_navigation_test as navigation
 
 
 GROUPS = ['admin-questions-group', 'admin-backup-group', 'admin-other-group']
-PANELS = ['import', 'manage', 'question-update', 'feedback', 'tag-map', 'backup', 'reset']
+PANELS = ['import', 'manage', 'feedback', 'tag-map', 'backup', 'reset']
 
 
 class AdminMenuHierarchyTest(unittest.TestCase):
@@ -87,7 +87,7 @@ class AdminMenuHierarchyTest(unittest.TestCase):
         return self.page.evaluate('async()=>({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data:await snapshotAllStores()})')
 
     def export_master(self):
-        self.panel('question-update')
+        self.panel('import')
         with self.page.expect_download() as event:
             self.page.locator('#question-export').click()
         return json.loads(Path(event.value.path()).read_text())
@@ -105,7 +105,7 @@ class AdminMenuHierarchyTest(unittest.TestCase):
         self.assertEqual(self.page.locator('#admin > .admin-group > summary h3').evaluate_all('els=>els.map(el=>el.firstChild.textContent)'),
                          ['📚 問題を管理する', '💾 バックアップ・復元', '⚙️ その他の管理'])
         self.assertEqual(self.page.locator('#admin-questions-group .import-toggle').evaluate_all('els=>els.map(el=>el.id)'),
-                         ['toggle-import', 'toggle-manage', 'toggle-question-update', 'toggle-feedback', 'toggle-tag-map'])
+                         ['toggle-import', 'toggle-manage', 'toggle-feedback', 'toggle-tag-map'])
         self.assertEqual(self.page.locator('#admin-other-group > .admin-group-content').evaluate(
             'el=>[...el.children].map(el=>el.id)'), ['card-preview-panel', 'toggle-reset', 'reset-panel'])
 
@@ -158,22 +158,22 @@ class AdminMenuHierarchyTest(unittest.TestCase):
         self.assertEqual(self.page.locator('#import-preview').inner_text(), text)
         self.assertTrue(self.page.evaluate('document.querySelector("#import-file").files[0]===originalFile'))
         self.assertTrue(self.page.locator('#import-apply').is_visible())
-        self.assertEqual(self.page.evaluate('pendingImport.length'), 1)
+        self.assertEqual(self.page.evaluate('pendingQuestionUpdate.plan.additions.length'), 1)
         self.assertEqual(self.snapshot(), before)
 
     def test_master_update_file_diff_and_plan_survive_group_toggle(self):
         before = self.snapshot()
         master = self.export_master()
         master['questions'][0]['explanation'] = '架空の解説変更のプレビュー'
-        text = self.upload('question-update', master)
+        text = self.upload('import', master)
         self.page.locator('#question-update-diffs summary').click()
         diff = self.page.locator('#question-update-diffs').inner_text()
         self.cycle(GROUPS[0])
-        self.assertEqual(self.page.locator('#question-update-preview').inner_text(), text)
+        self.assertEqual(self.page.locator('#import-preview').inner_text(), text)
         self.assertEqual(self.page.locator('#question-update-diffs').inner_text(), diff)
         self.assertIn('架空の解説変更', diff)
-        self.assertEqual(self.page.locator('#question-update-file').evaluate('el=>el.files[0].name'), 'synthetic-question-update.json')
-        self.assertTrue(self.page.locator('#question-update-apply').is_visible())
+        self.assertEqual(self.page.locator('#import-file').evaluate('el=>el.files[0].name'), 'synthetic-import.json')
+        self.assertTrue(self.page.locator('#import-apply').is_visible())
         self.assertEqual(self.snapshot(), before)
 
     def test_tag_map_preview_survives_group_toggle(self):
@@ -323,7 +323,7 @@ class AdminMenuHierarchyTest(unittest.TestCase):
         for group in GROUPS:
             self.group(group)
         targets = self.page.locator('#admin > .admin-group > summary, #admin .import-toggle, #card-preview-panel > summary')
-        self.assertEqual(targets.count(), 11)
+        self.assertEqual(targets.count(), 10)
         for target in targets.all():
             bounds = target.bounding_box()
             self.assertGreaterEqual(bounds['height'], 44)
@@ -392,21 +392,21 @@ class AdminMenuHierarchyTest(unittest.TestCase):
     def test_close_group_during_import_does_not_duplicate_save(self):
         self.upload('import', self.import_data())
         self.page.evaluate('''()=>{
-          const original=saveNewQuestions;
+          const original=writeQuestionUpdatePlan;
           window.saveCalls=0;
-          saveNewQuestions=async(...args)=>{
+          writeQuestionUpdatePlan=async(...args)=>{
             saveCalls++;
             await new Promise(resolve=>window.releaseSave=resolve);
             return original(...args);
           };
         }''')
         self.page.locator('#import-apply').click()
-        self.page.wait_for_function('importing&&typeof releaseSave==="function"')
+        self.page.wait_for_function('updatingQuestions&&typeof releaseSave==="function"')
         self.cycle(GROUPS[0])
         self.assertTrue(self.page.locator('#import-apply').is_disabled())
         self.assertEqual(self.page.evaluate('saveCalls'), 1)
         self.page.evaluate('releaseSave()')
-        self.page.wait_for_function('!importing')
+        self.page.wait_for_function('!updatingQuestions')
         self.assertEqual(self.page.evaluate('saveCalls'), 1)
         self.assertIsNotNone(self.page.evaluate('readOne("questions","TEST-ADMIN-NEW")'))
 

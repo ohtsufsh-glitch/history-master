@@ -666,8 +666,8 @@
     .runner-retire-actions button { flex:1 1 10rem; min-height:48px; overflow-wrap:anywhere; }
     #runner-retire-confirm { color:#8b2438; border:2px solid #a94b5a; background:#fff; }
   </style>
-  <link rel="stylesheet" href="./runner/balance.css?v=1.7.90">
-  <link rel="stylesheet" href="./runner/selection.css?v=1.7.90">
+  <link rel="stylesheet" href="./runner/balance.css?v=1.7.91">
+  <link rel="stylesheet" href="./runner/selection.css?v=1.7.91">
 </head>
 <body>
 <!-- 立体的な金貨イラスト：ホーム・正解時に共用 -->
@@ -853,15 +853,24 @@
     <details id="admin-questions-group" class="admin-group" open>
       <summary aria-controls="admin-questions-content"><h3>📚 問題を管理する<span class="muted small">問題の追加・編集・一括更新</span></h3></summary>
       <div id="admin-questions-content" class="admin-group-content">
-        <button id="toggle-import" class="import-toggle" type="button" aria-expanded="false" aria-controls="import-panel">＋ 新しい問題を取り込む</button>
+        <button id="toggle-import" class="import-toggle" type="button" aria-expanded="false" aria-controls="import-panel">＋ 問題データの取り込み・書き出し</button>
         <div id="import-panel" class="import-panel hidden">
           <h4>問題データの取り込み（JSON）</h4>
-          <p class="muted small">iPhone・iPad内のJSONファイルを選択します。問題文・正解・解説は端末内で処理し、GitHub Pagesには送信しません。</p>
-          <label for="import-file"><strong>追加するJSONファイルを選択</strong></label>
+          <p class="muted small">新規問題・修正版・混在JSONに対応します。ファイル選択だけでは保存しません。問題文・正解・解説は端末内で処理し、GitHub Pagesには送信しません。</p>
+          <label for="import-file"><strong>取り込むJSONファイルを選択</strong></label>
           <input id="import-file" type="file" accept=".json,application/json">
           <div id="import-preview" class="small" role="status" aria-live="polite">ファイル選択後、内容を検査します。</div>
-          <button id="import-apply" type="button" class="primary hidden">検査した新規問題を追加する</button>
-          <p class="muted small">※ 同じ問題IDや内容が完全一致する問題は追加しません。問題を修正するときは「問題一覧・修正・削除」を使用してください。教材データは公開しないでください。</p>
+          <div id="question-update-diffs"></div>
+          <button id="import-apply" type="button" class="primary hidden">検査した問題を保存する</button>
+          <h4>問題データの書き出し</h4>
+          <p class="muted small">問題文・選択肢・正解・解説・難易度・ジャンルだけをJSONに書き出します。<strong>娘さん・テスト用の回答履歴は含まれません。</strong> 公開GitHubには登録せず、iCloud Driveで保管してください。</p>
+          <div class="question-update-controls">
+            <label for="question-export-era">書き出す時代
+              <select id="question-export-era"><option value="all">全時代の取り込み問題</option></select>
+            </label>
+            <button id="question-export" type="button" class="primary">問題マスターJSONを書き出す</button>
+          </div>
+          <div id="question-export-status" class="question-update-status small" role="status" aria-live="polite">削除済みを除く取り込み問題を書き出します。内蔵サンプルは対象外です。</div>
         </div>
         <button id="toggle-manage" class="import-toggle" type="button" aria-expanded="false" aria-controls="manage-panel">＋ 問題一覧・修正・削除</button>
         <div id="manage-panel" class="import-panel hidden">
@@ -879,27 +888,6 @@
           <div id="manage-summary" class="muted small" role="status" aria-live="polite"></div>
           <div id="manage-list"></div>
           <div id="manage-edit" class="hidden"></div>
-        </div>
-        <button id="toggle-question-update" class="import-toggle" type="button" aria-expanded="false" aria-controls="question-update-panel">＋ 問題マスターの書き出し・一括更新</button>
-        <div id="question-update-panel" class="import-panel hidden">
-          <h4>📁 問題マスターを管理する</h4>
-          <p class="muted small">問題文・選択肢・正解・解説・難易度・ジャンルだけをJSONに書き出します。<strong>娘さん・テスト用の回答履歴は含まれません。</strong> 公開GitHubには登録せず、iCloud Driveで保管してください。</p>
-          <div class="question-update-controls">
-            <label for="question-export-era">書き出す時代
-              <select id="question-export-era"><option value="all">全時代の取り込み問題</option></select>
-            </label>
-            <button id="question-export" type="button" class="primary">問題マスターJSONを書き出す</button>
-          </div>
-          <div id="question-export-status" class="question-update-status small" role="status" aria-live="polite">削除済みを除く取り込み問題を書き出します。内蔵サンプルは対象外です。</div>
-          <hr style="border:0;border-top:1px solid #dce6ed;margin:22px 0">
-          <h4>修正した問題JSONを一括更新</h4>
-          <p class="muted small">上で書き出したファイルを問題作成チャットでレビュー・修正し、<strong>元の <code>baseRevision</code> と <code>baseHash</code> を変更せず</strong>取り込んでください。通常の新規問題JSONや古い版・他端末の異なる問題版は更新できません。</p>
-          <div class="backup-warn">保存前に必ず完全バックアップを取得してください。問題文・選択肢・正解・時代が変わると、その問題の習得判定はリセットされます（過去の回答記録は保管）。解説・難易度・ジャンルなどだけの変更では維持します。<strong>ファイルに含まれない問題は削除しません。</strong></div>
-          <label for="question-update-file" style="display:block;margin-top:14px"><strong>修正版の問題マスターJSON</strong></label>
-          <input id="question-update-file" type="file" accept=".json,application/json">
-          <div id="question-update-preview" class="question-update-status small" role="status" aria-live="polite">ファイルを選ぶと、全問検証と更新前後の差分を表示します。選択しただけでは更新されません。</div>
-          <div id="question-update-diffs"></div>
-          <button id="question-update-apply" type="button" class="primary hidden">検査した変更を一括保存する</button>
         </div>
         <button id="toggle-feedback" class="import-toggle" type="button" aria-expanded="false" aria-controls="feedback-panel">＋ 問題の指摘・改善管理</button>
         <div id="feedback-panel" class="import-panel hidden">
@@ -1068,11 +1056,11 @@
     <div class="manager-actions"><button id="feedback-save" class="primary" type="submit">保存する</button><button id="feedback-cancel" type="button">キャンセル</button></div>
   </form>
 </dialog>
-<script src="./question-images.js?v=1.7.90"></script>
+<script src="./question-images.js?v=1.7.91"></script>
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.90";
+const APP_VERSION = "v1.7.91";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -1112,6 +1100,7 @@ const backupSourceVersions = new WeakMap();
 let pendingTagMap = null;
 let updatingTags = false;
 let pendingQuestionUpdate = null;
+let questionImportGeneration=0;
 let updatingQuestions = false;
 let db;
 let profile = "student"; // 娘さんが普段使う画面を起動する。テストは管理画面から開始。
@@ -2009,6 +1998,7 @@ function allQuestionRecords() { return [...SAMPLE_QUESTIONS,...importedQuestions
 function isSample(id) { return SAMPLE_QUESTIONS.some(q=>q.id===id); }
 function isInactive(q) { return isSample(q.id) ? hiddenSampleIds.has(q.id) : !!q.deleted; }
 function invalidateImportPreview() {
+  invalidateQuestionUpdatePreview();
   if (!pendingImport) return;
   pendingImport=null;
   $("import-apply").classList.add("hidden");
@@ -2409,46 +2399,7 @@ function setImportPreview(message, cssClass="") {
   out.textContent = message;
   out.className = `small ${cssClass}`;
 }
-async function previewImport() {
-  if (importing || saving || backingUp || updatingQuestions) return;
-  pendingImport = null;
-  $("import-apply").classList.add("hidden");
-  const file = $("import-file").files?.[0];
-  if (!file) return;
-  if (file.size > 8 * 1024 * 1024) {
-    setImportPreview("ファイルサイズは8MB以下にしてください。", "import-error");
-    return;
-  }
-  try {
-    const parsed = JSON.parse(await file.text());
-    const valid = validateImportObject(parsed);
-    const known = new Map(allQuestionRecords().map(q => [q.id,q]));
-    const knownContents=new Set(allQuestionRecords().map(duplicateQuestionKey));
-    const knownPrompts=new Set(allQuestionRecords().map(promptKey));
-    const fresh=[];
-    let duplicateIds=0, changedIds=0, duplicateContents=0, similar=0;
-    const examples=[];
-    for (const q of valid) {
-      const sameId=known.get(q.id);
-      if (sameId) {
-        duplicateIds++;
-        if ((contentKey(q)!==contentKey(sameId) || JSON.stringify(q.image||null)!==JSON.stringify(sameId.image||null))) {changedIds++;if(examples.length<4)examples.push(q.id+"（同一IDで内容が異なる）");}
-        continue;
-      }
-      if (knownContents.has(duplicateQuestionKey(q))) { duplicateContents++; continue; }
-      if (knownPrompts.has(promptKey(q))) {similar++;if(examples.length<4)examples.push(q.id+"（設問が類似）");}
-      fresh.push(q);
-      knownContents.add(duplicateQuestionKey(q));
-      knownPrompts.add(promptKey(q));
-    }
-    assertQuestionImageBudget([...importedQuestions,...fresh]);
-    pendingImport = fresh;
-    setImportPreview(`検査OK（${file.name}）\n全${valid.length}問／追加候補${fresh.length}問／同じID ${duplicateIds}問（内容違い ${changedIds}問）／内容完全一致 ${duplicateContents}問／設問文が同じ可能性 ${similar}問\n${examples.length?"要確認: "+examples.join("、")+"\n":""}${fresh.length ? "『検査した新規問題を追加する』を押すと、端末内に保存します。設問が似ている問題は内容を確認してください。" : "追加できる新規問題はありません。"}`);
-    if (fresh.length) $("import-apply").classList.remove("hidden");
-  } catch (error) {
-    setImportPreview("取り込みできません：" + error.message + "\n問題データは変更されていません。", "import-error");
-  }
-}
+async function previewImport() { return previewQuestionUpdate(); }
 function saveNewQuestions(newQuestions) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction("questions", "readwrite");
@@ -2556,35 +2507,7 @@ async function applyTagMap() {
     $("tag-map-preview").textContent="タグ更新に失敗しました。データを確認し、必要に応じてバックアップから復元してください。";
   } finally {updatingTags=false;managing=false;$("tag-map-apply").disabled=false;}
 }
-async function applyImport() {
-  if (importing || saving || backingUp || updatingQuestions || !pendingImport?.length) return;
-  importing = true;
-  $("import-apply").disabled = true;
-  const toAdd = pendingImport;
-  try {
-    assertQuestionImageBudget([...(await readAll("questions")),...toAdd]);
-    await saveNewQuestions(toAdd);
-    await loadImportedQuestions();
-    await ensureEarnedCards();
-    invalidateTagMapPreview();
-    if (!updatingQuestions) invalidateQuestionUpdatePreview();
-    pendingImport = null;
-    $("import-apply").classList.add("hidden");
-    $("import-file").value = "";
-    setImportPreview(`${toAdd.length}問を追加しました！\n既存問題と学習履歴は変更されていません。`, "import-success");
-    await refreshDashboardStay();
-    if (!$("feedback-panel").classList.contains("hidden"))await renderFeedback();
-    if (!$("manage-panel").classList.contains("hidden")) renderManager();
-    notice(`${toAdd.length}問を端末内に保存しました。`);
-  } catch (error) {
-    console.error(error);
-    setImportPreview("保存に失敗しました。空き容量やSafariのモードをご確認ください。データを変更せずにもう一度試してください。", "import-error");
-  } finally {
-    importing = false;
-    $("import-apply").disabled = false;
-  }
-}
-
+async function applyImport() { return applyQuestionUpdate(); }
 
 // 問題マスターの書き出し・更新専用形式。通常の問題追加・完全バックアップとは別。
 const QUESTION_UPDATE_FORMAT = "history-master-question-update";
@@ -2626,11 +2549,12 @@ function downloadPrivateJSON(content,filename) {
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 function invalidateQuestionUpdatePreview() {
+  questionImportGeneration++;
   pendingQuestionUpdate=null;
-  $("question-update-apply").classList.add("hidden");
-  $("question-update-file").value="";
+  $("import-apply").classList.add("hidden");
+  $("import-file").value="";
   $("question-update-diffs").replaceChildren();
-  $("question-update-preview").textContent="問題データが変更されました。修正版JSONを選び直してください。";
+  $("import-preview").textContent="問題データが変更されました。JSONを選び直してください。";
 }
 async function exportQuestionMaster() {
   if (saving||importing||backingUp||managing||updatingTags||updatingQuestions) return;
@@ -2710,7 +2634,7 @@ function updateDiffFields(before,after) {
   return QUESTION_UPDATE_FIELDS.filter(([key])=>JSON.stringify(previous[key]??null)!==JSON.stringify(next[key]??null))
     .map(([key,label])=>({key,label,before:previous[key],after:next[key]}));
 }
-async function planQuestionUpdate(entries,storedQuestions) {
+async function planQuestionUpdate(entries,storedQuestions,deferDuplicates=false) {
   const known=new Map(storedQuestions.map(q=>[q.id,q]));
   const existingActive=[...SAMPLE_QUESTIONS.filter(q=>!hiddenSampleIds.has(q.id)),...storedQuestions.filter(q=>!q.deleted)];
   const changes=[];
@@ -2737,14 +2661,14 @@ async function planQuestionUpdate(entries,storedQuestions) {
   }
   // 変更した問題だけを重複検査し、元からある無関係な類似・重複問題は妨げない。
   const proposed=new Map(changes.map(x=>[x.id,x.target]));
-  for (const change of changes) {
+  for (const change of deferDuplicates?[]:changes) {
     const key=duplicateQuestionKey(change.target);
     const duplicate=existingActive.find(q=>q.id!==change.id && duplicateQuestionKey(proposed.get(q.id)||q)===key);
     if (duplicate) throw new Error(`更新後に問題「${change.id}」と「${duplicate.id}」の内容が完全一致します。修正してください。`);
   }
   assertQuestionImageBudget(storedQuestions.map(q=>proposed.get(q.id)||q));
   if(changes.length>100) throw new Error("一度に変更できるのは100問までです。時代別や100問以下に分けて修正してください。");
-  return {total:entries.length,unchanged,changes,
+  return {total:entries.length,unchanged,changes,additions:[],snapshot:questionImportSnapshot(storedQuestions,await readAll("sampleSettings")),
     resetCount:changes.filter(x=>x.semanticChange).length,
     preserveCount:changes.filter(x=>!x.semanticChange).length};
 }
@@ -2785,44 +2709,97 @@ function renderQuestionUpdateDiffs(plan) {
     area.appendChild(p);
   }
 }
+// All three formats use a single strict dispatcher; malformed updates never fall back.
+function validateQuestionImportFile(obj) {
+  if(!obj||typeof obj!=="object"||Array.isArray(obj))throw new Error("問題JSONの形式が不正です。");
+  const update=Object.hasOwn(obj,"questionUpdateFormat"), mixed=Object.hasOwn(obj,"questionImportFormat");
+  if(update&&mixed)throw new Error("形式識別子が矛盾しています。");
+  if(update&&obj.questionUpdateFormat!==QUESTION_UPDATE_FORMAT || mixed&&obj.questionImportFormat!=="history-master-question-import" || ((update||mixed)&&obj.formatVersion!==1) || (!update&&!mixed&&Object.hasOwn(obj,"formatVersion")))throw new Error("未知の形式またはバージョンです。");
+  for(const key of Object.keys(obj))if(/Format$/.test(key)&&!["questionUpdateFormat","questionImportFormat"].includes(key))throw new Error("未知の形式です。");
+  const valid=validateImportObject(obj);
+  return valid.map((q,i)=>{
+    const row=obj.questions[i], rev=Object.hasOwn(row,"baseRevision"), hash=Object.hasOwn(row,"baseHash");
+    if(rev!==hash || (update&&!rev) || (!update&&!mixed&&(rev||hash)) || (!rev&&Object.hasOwn(row,"resetProgressOnImageChange")))throw new Error(`${q.id}：更新指定が不正です。`);
+    if(rev)return validateQuestionUpdateFile({questionUpdateFormat:QUESTION_UPDATE_FORMAT,formatVersion:1,schemaVersion:1,questions:[row]})[0];
+    return {updated:q};
+  });
+}
+function questionImportSnapshot(questions,settings) {
+  return JSON.stringify([questions.slice().sort((a,b)=>a.id.localeCompare(b.id)).map(q=>[questionFingerprintSource(q),isSample(q.id)]),settings.slice().sort((a,b)=>a.id.localeCompare(b.id))]);
+}
+async function planQuestionImport(entries,stored,settings) {
+  const known=new Map([...SAMPLE_QUESTIONS,...stored].map(q=>[q.id,q]));
+  const updates=entries.filter(e=>e.baseRevision!==undefined);
+  const plan=await planQuestionUpdate(updates,stored,true);
+  const proposed=new Map(plan.changes.map(c=>[c.id,c.target]));
+  const final=[...SAMPLE_QUESTIONS,...stored].map(q=>proposed.get(q.id)||q);
+  const additions=[],duplicates=[],similar=[],errors=[];
+  for(const e of entries.filter(e=>e.baseRevision===undefined)) {
+    const q=e.updated,old=known.get(q.id);
+    if(old) {
+      if(old.deleted||updateDiffFields(old,q).length)errors.push(`${q.id}：登録済みIDの内容が異なるか削除済みです。上書きできません。`);
+      else plan.unchanged++;
+      continue;
+    }
+    const dup=final.find(x=>duplicateQuestionKey(x)===duplicateQuestionKey(q));
+    if(dup&&proposed.has(dup.id)){errors.push(`${q.id}：更新対象${dup.id}と内容完全一致します。`);continue;}
+    if(dup){duplicates.push(`${q.id}：${dup.id}と内容完全一致のため除外`);continue;}
+    const near=final.find(x=>promptKey(x)===promptKey(q));
+    if(near)similar.push(`${q.id}：${near.id}と設問文が類似`);
+    additions.push(q);final.push(q);
+  }
+  for(const c of plan.changes) {
+    const dup=final.find(x=>!x.deleted&&x.id!==c.id&&duplicateQuestionKey(x)===duplicateQuestionKey(c.target));
+    if(dup)errors.push(`${c.id}：更新後に${dup.id}と内容完全一致します。`);
+  }
+  assertQuestionImageBudget([...stored.map(q=>proposed.get(q.id)||q),...additions]);
+  return {...plan,total:entries.length,additions,duplicates,similar,errors,snapshot:questionImportSnapshot(stored,settings)};
+}
 async function previewQuestionUpdate() {
-  if (saving||importing||backingUp||managing||updatingTags||updatingQuestions) return;
+  const generation=++questionImportGeneration;
   pendingQuestionUpdate=null;
-  $("question-update-apply").classList.add("hidden");
+  $("import-apply").classList.add("hidden");
   $("question-update-diffs").replaceChildren();
-  const file=$("question-update-file").files?.[0];if(!file)return;
-  if(file.size>8*1024*1024) {$("question-update-preview").textContent="8MB以下のJSONを選択してください。";return;}
-  updatingQuestions=true;
+  if(saving||importing||backingUp||managing||updatingTags||updatingQuestions)return;
+  const file=$("import-file").files?.[0];if(!file)return;
   try {
-    const entries=validateQuestionUpdateFile(JSON.parse(await file.text()));
-    const stored=await readAll("questions");
-    const plan=await planQuestionUpdate(entries,stored);
-    pendingQuestionUpdate=entries;
-    $("question-update-preview").textContent=`検査OK（${file.name}）\n全${plan.total}問／内容変更 ${plan.changes.length}問／変更なし ${plan.unchanged}問\n習得判定リセット ${plan.resetCount}問／習得判定維持 ${plan.preserveCount}問\n${plan.changes.length?"差分を展開して確認してください。全件を一度の保存処理で反映します。":"変更する問題はありません。"}`;
+    if(file.size>8*1024*1024)throw new Error("8MiB以下のJSONを選択してください。");
+    const entries=validateQuestionImportFile(JSON.parse(await file.text()));
+    const stored=await readAll("questions"),settings=await readAll("sampleSettings");
+    const plan=await planQuestionImport(entries,stored,settings);
+    if(generation!==questionImportGeneration)return;
+    pendingQuestionUpdate={entries,plan};
+    const count=plan.additions.length+plan.changes.length;
+    $("import-preview").textContent=`検査OK（${file.name}）\n全${plan.total}問／新規追加 ${plan.additions.length}問／更新 ${plan.changes.length}問／変更なし ${plan.unchanged}問／重複による除外 ${plan.duplicates.length}問／エラー・競合 ${plan.errors.length}問\n類似 ${plan.similar.length}問（他の分類にも含まれる補助情報）\n習得判定リセット ${plan.resetCount}問／習得判定維持 ${plan.preserveCount}問\n過去の回答履歴・獲得済みカード・コインは保持します。\n${[...plan.duplicates,...plan.similar,...plan.errors].join("\n")}`;
     renderQuestionUpdateDiffs(plan);
-    if(plan.changes.length) $("question-update-apply").classList.remove("hidden");
+    $("import-apply").textContent=plan.additions.length&&plan.changes.length?`${count}問を追加・更新する`:plan.additions.length?`${count}問を追加する`:`${count}問を更新する`;
+    if(count&&!plan.errors.length)$("import-apply").classList.remove("hidden");
   } catch(e) {
-    $("question-update-preview").textContent="更新できません："+e.message+"\n問題と学習履歴は変更されていません。";
-  } finally {updatingQuestions=false;}
+    if(generation===questionImportGeneration)$("import-preview").textContent="取り込みできません（エラー・競合）："+e.message+"\n問題と学習履歴は変更されていません。";
+  }
 }
 // 変更対象の問題と中断セッションを1つのIndexedDBトランザクションで更新。
 // 各レコードをトランザクション内で再取得し、プレビュー後の競合も検知する。
 function writeQuestionUpdatePlan(plan) {
   return new Promise((resolve,reject)=>{
-    const tx=db.transaction(["questions","sessions"],"readwrite");
+    const tx=db.transaction(["questions","sessions","sampleSettings"],"readwrite");
     const questions=tx.objectStore("questions");
     const sessions=tx.objectStore("sessions");
     let reason=null;
-    for(const change of plan.changes) {
-      const request=questions.get(change.id);
-      request.onsuccess=()=>{
-        if (!request.result || questionFingerprintSource(request.result)!==questionFingerprintSource(change.old)) {
-          reason=new Error(`${change.id}：保存直前に問題データが変更されました。更新を中止しました。`);
-          tx.abort();return;
-        }
-        questions.put(change.target);
-      };
+    const current=questions.getAll(),settings=tx.objectStore("sampleSettings").getAll();
+    let records=null,samples=null;
+    function commitWhenReady() {
+      if(!records||!samples)return;
+      try {
+        if(questionImportSnapshot(records,samples)!==plan.snapshot)throw new Error("保存直前に問題データが変更されました。JSONを選び直してください。");
+        const proposed=new Map(plan.changes.map(c=>[c.id,c.target]));
+        assertQuestionImageBudget([...records.map(q=>proposed.get(q.id)||q),...plan.additions]);
+        for(const q of plan.additions)questions.add(q);
+        for(const c of plan.changes)questions.put(c.target);
+      } catch(e){reason=e;tx.abort();}
     }
+    current.onsuccess=()=>{records=current.result;commitWhenReady();};
+    settings.onsuccess=()=>{samples=settings.result;commitWhenReady();};
     const invalidIds=new Set(plan.changes.filter(x=>x.semanticChange||x.orderSettingChanged).map(x=>x.id));
     if(invalidIds.size) {
       const req=sessions.getAll();
@@ -2838,13 +2815,16 @@ function writeQuestionUpdatePlan(plan) {
 async function applyQuestionUpdate() {
   if(saving||importing||backingUp||managing||updatingTags||updatingQuestions||!pendingQuestionUpdate) return;
   updatingQuestions=true;
-  $("question-update-apply").disabled=true;
+  $("import-apply").disabled=true;
+  let committed=false;
   try {
     // 保存前に保存領域を再読込。古いプレビューと異なる場合は全件中止。
     const stored=await readAll("questions");
-    const plan=await planQuestionUpdate(pendingQuestionUpdate,stored);
-    if(!plan.changes.length) {invalidateQuestionUpdatePreview();return;}
-    const warning=`${plan.changes.length}問を一括更新します。\n\n習得判定がリセットされる問題：${plan.resetCount}問\n習得判定を維持する問題：${plan.preserveCount}問\n\n過去の回答履歴は保持し、ほかの問題は変更しません。\n現在の完全バックアップを保存しましたか？`;
+    const approved=pendingQuestionUpdate;
+    const plan=await planQuestionImport(approved.entries,stored,await readAll("sampleSettings"));
+    if(JSON.stringify(plan)!==JSON.stringify(approved.plan)||plan.errors.length)throw new Error("プレビュー後に状態が変わりました。JSONを選び直してください。");
+    if(!plan.changes.length&&!plan.additions.length) {invalidateQuestionUpdatePreview();return;}
+    const warning=`新規追加 ${plan.additions.length}問／更新 ${plan.changes.length}問を保存します。\n\n習得判定がリセットされる問題：${plan.resetCount}問\n習得判定を維持する問題：${plan.preserveCount}問\n\n過去の回答履歴は保持し、ほかの問題は変更しません。\n完全バックアップの保存を推奨します。保存を続けますか？`;
     if(!confirm(warning)) return;
     // 画像の意味が変わったときに、リセット指定忘れで誤って「習得済み」にしないための再確認。
     const imagePreserved=plan.changes.filter(c=>!c.semanticChange&&c.fields.some(f=>f.key==="image"));
@@ -2860,10 +2840,14 @@ async function applyQuestionUpdate() {
       if(!confirm(message))return;
     }
     await writeQuestionUpdatePlan(plan);
+    committed=true;
+    invalidateQuestionUpdatePreview();
+    $("import-preview").textContent=`保存完了：追加${plan.additions.length}問／更新${plan.changes.length}問。`;
     await loadImportedQuestions();
+    await ensureEarnedCards();
     invalidateImportPreview();invalidateTagMapPreview();
     invalidateQuestionUpdatePreview();
-    $("question-update-preview").textContent=`更新完了：${plan.changes.length}問（習得判定リセット${plan.resetCount}問、維持${plan.preserveCount}問）。回答履歴と獲得済みカードは保持しました。`;
+    $("import-preview").textContent=`保存完了：追加${plan.additions.length}問／更新${plan.changes.length}問（習得判定リセット${plan.resetCount}問、維持${plan.preserveCount}問）。回答履歴と獲得済みカードは保持しました。`;
     closeQuestionEditor();
     await refreshDashboardStay();
     if(!$("manage-panel").classList.contains("hidden"))renderManager();
@@ -2872,8 +2856,8 @@ async function applyQuestionUpdate() {
   } catch(e) {
     console.error(e);
     invalidateQuestionUpdatePreview();
-    $("question-update-preview").textContent="更新は中止されました："+e.message+"\n保存状態をご確認ください。";
-  } finally {updatingQuestions=false;$("question-update-apply").disabled=false;}
+    $("import-preview").textContent=(committed?"保存は完了しましたが、画面の更新に失敗しました。再読み込みしてください：":"保存を中止しました。JSONを選び直してください：")+e.message;
+  } finally {updatingQuestions=false;$("import-apply").disabled=false;}
 }
 
 // バックアップは端末内でJSONファイルを生成するのみ。ネットワーク通信は行わない。
@@ -3374,7 +3358,7 @@ function summarizeRunnerPlays(records, who) {
 // C3-B 内部API。無料試遊のURL/選択UIからは呼ばない。
 let runnerModelPromise;
 function loadRunnerModel() {
-  return runnerModelPromise ||= import('./runner/game.js?v=1.7.90');
+  return runnerModelPromise ||= import('./runner/game.js?v=1.7.91');
 }
 function runnerTransaction(names, action, {mode='readwrite', keys={}}={}) {
   return new Promise((resolve,reject)=>{
@@ -3821,7 +3805,7 @@ async function startFormalRunner(ctx,d,m) {
   const frame=current.frame;
   frame.title='わくわくランナー';frame.className='runner-formal-frame';
   frame.onload=()=>{if(formalRunner===current){frame.contentWindow.mountFormalRunner(current.bridge);choices();}};
-  frame.src='./runner/?embedded=1&v=1.7.90';
+  frame.src='./runner/?embedded=1&v=1.7.91';
   $('runner-frame-host').replaceChildren(frame);choices();
 }
 // Parent owns profile, database and the lifetime of each bridge closure.
@@ -3837,7 +3821,7 @@ async function renderFormalPet() {
   const session={frame,profile:who,epoch:existing?.epoch||null,owner:crypto.randomUUID(),active:true};formalPet=session;
   $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'';
   $('pet-host-status').hidden=who!=='test';
-  frame.src='./pet/formal.html?v=1.7.90';$('pet-frame-host').replaceChildren(frame);
+  frame.src='./pet/formal.html?v=1.7.91';$('pet-frame-host').replaceChildren(frame);
 }
 window.connectFormalPet = source => {
   const session=formalPet;
@@ -5247,7 +5231,7 @@ async function saveQuestionRevision(oldQ,changed) {
     // シャッフル可否だけの変更は習得記録を維持し、表示順が古い中断情報のみ解除する。
     const oldSessions=(semanticChange||orderSettingChanged)?(await readAll("sessions")).filter(s=>s.questionId===oldQ.id):[];
     await new Promise((resolve,reject)=>{
-      const tx=db.transaction(["questions","sessions"],"readwrite");
+      const tx=db.transaction(["questions","sessions","sampleSettings"],"readwrite");
       tx.objectStore("questions").put(target);
       for (const sess of oldSessions) tx.objectStore("sessions").delete(sess.key);
       tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
@@ -5297,7 +5281,7 @@ $("toggle-import").addEventListener("click", () => {
   const opening = panel.classList.contains("hidden");
   panel.classList.toggle("hidden", !opening);
   $("toggle-import").setAttribute("aria-expanded", String(opening));
-  $("toggle-import").textContent = opening ? "－ 新しい問題の取り込みを閉じる" : "＋ 新しい問題を取り込む";
+  $("toggle-import").textContent = opening ? "－ 問題データの取り込み・書き出しを閉じる" : "＋ 問題データの取り込み・書き出し";
 });
 $("toggle-manage").addEventListener("click",()=>{
   if (saving||importing||backingUp||managing||updatingQuestions) return;
@@ -5319,16 +5303,9 @@ $("toggle-tag-map").addEventListener("click", () => {
 });
 $("tag-map-file").addEventListener("change",()=>previewTagMap().catch(err));
 $("tag-map-apply").addEventListener("click",()=>applyTagMap().catch(err));
-$("toggle-question-update").addEventListener("click", () => {
-  if(saving||importing||backingUp||managing||updatingTags||updatingQuestions)return;
-  const panel=$("question-update-panel");const opening=panel.classList.contains("hidden");
-  panel.classList.toggle("hidden",!opening);
-  $("toggle-question-update").setAttribute("aria-expanded",String(opening));
-  $("toggle-question-update").textContent=opening?"－ 問題マスターの書き出し・一括更新を閉じる":"＋ 問題マスターの書き出し・一括更新";
-});
 $("question-export").addEventListener("click",()=>exportQuestionMaster().catch(err));
-$("question-update-file").addEventListener("change",()=>previewQuestionUpdate().catch(err));
-$("question-update-apply").addEventListener("click",()=>applyQuestionUpdate().catch(err));
+
+
 $("toggle-backup").addEventListener("click", () => {
   if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions) return;
   const panel = $("backup-panel");
@@ -5414,8 +5391,8 @@ $("plush-detail-dialog").addEventListener("click",event=>{
 (async () => {
   try {
     $("app-version").textContent=`アプリバージョン：${APP_VERSION}`;
-    petContract = await import("./pet/formal.js?v=1.7.90");
-    giftContract = await import("./pet/gift-formal.js?v=1.7.90");
+    petContract = await import("./pet/formal.js?v=1.7.91");
+    giftContract = await import("./pet/gift-formal.js?v=1.7.91");
     db = await openDatabase();
     populateManagementEras();
     for(const [id,label] of ERAS) {
