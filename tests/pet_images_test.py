@@ -347,7 +347,7 @@ class PetImagesTest(unittest.TestCase):
 
     def test_attempt_timeout_drains_queue_and_simultaneous_failure_retries_missing_only(self):
         self.three()
-        source=(pet.ROOT/'pet/pet.js').read_text().replace('}, IMAGE_ATTEMPT_MS);',"}, entity.id === 'shiba' ? 400 : IMAGE_ATTEMPT_MS);")
+        source=(pet.ROOT/'pet/pet.js').read_text().replace('}, IMAGE_ATTEMPT_MS);',"}, entity.id === 'shiba' && !entity.imageRetry ? 400 : IMAGE_ATTEMPT_MS);")
         source+='\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__queue=()=>({active:imageActive,queued:imageQueue.length});'
         self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
         pending=[]

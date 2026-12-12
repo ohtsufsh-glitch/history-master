@@ -1,14 +1,15 @@
 """Summarize measured formal-entry runs (no estimates)."""
 import argparse,json,statistics,gzip
 from pathlib import Path
-METRICS=['parentStart','db','iframe','iframeLoad','module','owned','first','all','operation','complete','nonselected','parent_db_duration','iframe_module_duration','logical_max','http_max','resource_overlap','js_heap']
+METRICS=['parentStart','db','iframe','iframeLoad','module','owned','first','all','operation','complete','nonselected','parent_db_duration','iframe_module_duration','logical_max','http_max','resource_overlap','resource_transfer_bytes','resource_encoded_bytes','js_heap']
 def summarize(paths,out):
- out.mkdir(parents=True,exist_ok=True);lines=['# 正式入口 実測値','各セル: 中央値 [最小–最大]。時間はms、clickを0msとする累積時刻（durationは区間）。logical_maxは論理枠、http_maxはサムネイルを含む同時HTTPハンドラー数（TCP接続数ではない）、resource_overlapはキャラクターResource Timing期間の重なり（未所有サムネイル含む・物理通信数ではない）、js_heapは完了後JSヒープbytes（画像メモリ/peakではない）。nonselectedは非選択全匹ready、1匹は対象なし=0。','|候補|匹|通信|cache|n|'+'|'.join(METRICS)+'|画像HTTP GET/304/bytes/cache hits/失敗（中央値）|','|'+ '|'.join(['---']*(6+len(METRICS)))+'|'];allrows={}
+ out.mkdir(parents=True,exist_ok=True);lines=['# 正式入口 実測値','各セル: 中央値 [最小–最大]。時間はms、clickを0msとする累積時刻（durationは区間）。logical_maxは論理枠、http_maxはサムネイルを含む同時HTTPハンドラー数（TCP接続数ではない）、resource_overlapはキャラクターResource Timing期間の重なり（未所有サムネイル含む・物理通信数ではない）、resource_transfer_bytes/encoded_bytesはResource Timingの合計bytes（transferはブラウザー報告のヘッダー込み値）、js_heapは完了後JSヒープbytes（画像メモリ/peakではない）。nonselectedは非選択全匹ready、1匹は対象なし=0。','|候補|匹|通信|cache|n|'+'|'.join(METRICS)+'|画像HTTP GET/304/bytes/cache hits/失敗（中央値）|','|'+ '|'.join(['---']*(6+len(METRICS)))+'|'];allrows={}
  for path in paths:
   rows=json.loads(path.read_text());
   for r in rows:
    r['nonselected']=max([v for k,v in r['ready'].items() if k!=r['selected']],default=0)
    r.setdefault('http_max',None)
+   r['resource_transfer_bytes']=sum(x['transfer'] for x in r['resources']);r['resource_encoded_bytes']=sum(x['encoded'] for x in r['resources'])
    r['parent_db_duration']=r['db']-r['parentStart'];r['iframe_module_duration']=r['module']-r['iframe']
   label=path.stem;allrows[label]=rows
   (out/(label+'.json.gz')).write_bytes(gzip.compress(path.read_bytes(),mtime=0))
