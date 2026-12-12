@@ -7,7 +7,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_macaron.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_macaron.webp?v=1.7.90"
   },
   {
     "id": "gift_candy",
@@ -16,7 +16,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 90,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_candy.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_candy.webp?v=1.7.90"
   },
   {
     "id": "gift_donut",
@@ -25,7 +25,7 @@ export const GIFTS = Object.freeze([
     "rarity": 2,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_donut.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_donut.webp?v=1.7.90"
   },
   {
     "id": "gift_cupcake",
@@ -34,7 +34,7 @@ export const GIFTS = Object.freeze([
     "rarity": 3,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_cupcake.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_cupcake.webp?v=1.7.90"
   },
   {
     "id": "gift_strawberry_cake",
@@ -43,7 +43,7 @@ export const GIFTS = Object.freeze([
     "rarity": 4,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_strawberry_cake.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_strawberry_cake.webp?v=1.7.90"
   },
   {
     "id": "gift_duck",
@@ -52,7 +52,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_duck.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_duck.webp?v=1.7.90"
   },
   {
     "id": "gift_balloon",
@@ -61,7 +61,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 80,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_balloon.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_balloon.webp?v=1.7.90"
   },
   {
     "id": "gift_piano",
@@ -70,7 +70,7 @@ export const GIFTS = Object.freeze([
     "rarity": 2,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_piano.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_piano.webp?v=1.7.90"
   },
   {
     "id": "gift_train",
@@ -79,7 +79,7 @@ export const GIFTS = Object.freeze([
     "rarity": 3,
     "baseWeight": 90,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_train.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_train.webp?v=1.7.90"
   },
   {
     "id": "gift_carousel",
@@ -88,7 +88,7 @@ export const GIFTS = Object.freeze([
     "rarity": 4,
     "baseWeight": 100,
     "exclusive": "shiba",
-    "image": "../assets/pet/gifts/gift_carousel.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_carousel.webp?v=1.7.90"
   },
   {
     "id": "gift_plant",
@@ -97,7 +97,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 90,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_plant.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_plant.webp?v=1.7.90"
   },
   {
     "id": "gift_chair",
@@ -106,7 +106,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 80,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_chair.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_chair.webp?v=1.7.90"
   },
   {
     "id": "gift_sofa",
@@ -115,7 +115,7 @@ export const GIFTS = Object.freeze([
     "rarity": 2,
     "baseWeight": 90,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_sofa.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_sofa.webp?v=1.7.90"
   },
   {
     "id": "gift_bed",
@@ -124,7 +124,7 @@ export const GIFTS = Object.freeze([
     "rarity": 3,
     "baseWeight": 90,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_bed.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_bed.webp?v=1.7.90"
   },
   {
     "id": "gift_cottage",
@@ -133,7 +133,7 @@ export const GIFTS = Object.freeze([
     "rarity": 4,
     "baseWeight": 100,
     "exclusive": "sloth",
-    "image": "../assets/pet/gifts/gift_cottage.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_cottage.webp?v=1.7.90"
   },
   {
     "id": "gift_picture_book",
@@ -142,7 +142,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_picture_book.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_picture_book.webp?v=1.7.90"
   },
   {
     "id": "gift_flower_book",
@@ -151,7 +151,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 80,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_flower_book.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_flower_book.webp?v=1.7.90"
   },
   {
     "id": "gift_star_book",
@@ -160,7 +160,7 @@ export const GIFTS = Object.freeze([
     "rarity": 2,
     "baseWeight": 90,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_star_book.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_star_book.webp?v=1.7.90"
   },
   {
     "id": "gift_fairy_book",
@@ -169,7 +169,7 @@ export const GIFTS = Object.freeze([
     "rarity": 3,
     "baseWeight": 80,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_fairy_book.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_fairy_book.webp?v=1.7.90"
   },
   {
     "id": "gift_magic_book",
@@ -178,7 +178,7 @@ export const GIFTS = Object.freeze([
     "rarity": 4,
     "baseWeight": 80,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_magic_book.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_magic_book.webp?v=1.7.90"
   },
   {
     "id": "gift_ribbon",
@@ -187,7 +187,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 100,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_ribbon.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_ribbon.webp?v=1.7.90"
   },
   {
     "id": "gift_flower",
@@ -196,7 +196,7 @@ export const GIFTS = Object.freeze([
     "rarity": 1,
     "baseWeight": 90,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_flower.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_flower.webp?v=1.7.90"
   },
   {
     "id": "gift_pearl",
@@ -205,7 +205,7 @@ export const GIFTS = Object.freeze([
     "rarity": 2,
     "baseWeight": 80,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_pearl.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_pearl.webp?v=1.7.90"
   },
   {
     "id": "gift_brooch",
@@ -214,7 +214,7 @@ export const GIFTS = Object.freeze([
     "rarity": 3,
     "baseWeight": 80,
     "exclusive": null,
-    "image": "../assets/pet/gifts/gift_brooch.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_brooch.webp?v=1.7.90"
   },
   {
     "id": "gift_crown",
@@ -223,7 +223,7 @@ export const GIFTS = Object.freeze([
     "rarity": 4,
     "baseWeight": 100,
     "exclusive": "bear",
-    "image": "../assets/pet/gifts/gift_crown.webp?v=1.7.89"
+    "image": "../assets/pet/gifts/gift_crown.webp?v=1.7.90"
   }
 ].map(Object.freeze));
 export const CATEGORIES = Object.freeze(["sweets", "toys", "furniture", "books", "accessories"]);

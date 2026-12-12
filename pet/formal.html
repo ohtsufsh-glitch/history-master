@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>わくわくペット｜正式版</title>
-<link rel="stylesheet" href="style.css?v=1.7.89">
-<link rel="stylesheet" href="gift-trial.css?v=1.7.89">
+<link rel="stylesheet" href="style.css?v=1.7.90">
+<link rel="stylesheet" href="gift-trial.css?v=1.7.90">
 <style>
 html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin:0 auto} [hidden]{display:none!important}
 .care-layout {grid-template-columns:none;grid-template-rows:none;grid-template-areas:"room" "actions" "gifts" "stats"}
@@ -34,7 +34,7 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
     <button id="pet" aria-label="しば犬を撫でる" disabled hidden><img id="sprite" alt="" draggable="false" width="512" height="512"></button>
     <span id="item-prop" aria-hidden="true" hidden><span id="prop-content"></span></span>
     <span id="heart" aria-hidden="true" hidden>♥</span>
-    <button id="gift-chest" type="button" hidden aria-label="未開封のプレゼント"><img src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.89" alt="" width="64" height="64"><span id="gift-chest-count"></span></button>
+    <button id="gift-chest" type="button" hidden aria-label="未開封のプレゼント"><img src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.90" alt="" width="64" height="64"><span id="gift-chest-count"></span></button>
     <p id="loading" role="status">ペットを呼んでいます…</p>
     <span id="image-loading-status" role="status" aria-live="polite" style="position:absolute;top:0;left:0;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap"></span>
   </div>
@@ -50,7 +50,7 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
   </div>
   <section id="gift-entry" aria-label="プレゼント">
     <button id="gift-inbox" class="gift-entry-card" type="button" aria-label="プレゼント（0）">
-      <img class="gift-entry-icon" src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.89" alt="" width="44" height="44">
+      <img class="gift-entry-icon" src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.90" alt="" width="44" height="44">
       <span class="gift-entry-copy"><span class="gift-entry-label">プレゼント</span><span class="gift-entry-value"><strong id="gift-inbox-count">0</strong><span class="gift-entry-unit">個</span></span></span>
     </button>
     <button id="gift-book" class="gift-entry-card" type="button" aria-label="プレゼントずかん（0／25）">
@@ -117,5 +117,5 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
   </dialog>
   <dialog id="gift-dialog" aria-labelledby="gift-title"><h2 id="gift-title" tabindex="-1"></h2><div class="gift-dialog-feedback"><p id="gift-dialog-error" role="alert"></p><button id="gift-dialog-retry" hidden>もう一度試す</button></div><div id="gift-content"></div><button id="gift-close">閉じる</button></dialog>
 </main>
-<script type="module" src="pet.js?v=1.7.89"></script>
+<script type="module" src="pet.js?v=1.7.90"></script>
 </body></html>

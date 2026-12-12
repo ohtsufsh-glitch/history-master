@@ -291,3 +291,85 @@ class PetImagesTest(unittest.TestCase):
         for row in results:
             self.assertEqual(row['load'],'load',row)
             self.assertEqual([row['width'],row['height']],[512,512],row)
+
+    def test_frame_scheduler_capacity_selection_and_no_duplicates(self):
+        self.three(); full=self.record()
+        for count in [1,2,3]:
+            with self.subTest(count=count):
+                ids=['shiba','sloth','bear'][:count]
+                self.put({**full,'pets':{id:full['pets'][id] for id in ids},'selectedPetId':ids[0]})
+                source=(pet.ROOT/'pet/pet.js').read_text()+"\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__queue=()=>({active:imageActive,queued:imageQueue.length});"
+                self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
+                pending=[];seen=[]
+                def hold(route):
+                    if any('/'+id+'/' in route.request.url for id in ids):
+                        seen.append(route.request.url);pending.append(route)
+                    else:route.continue_()
+                self.page.route('**/assets/pet/**',hold)
+                self.page.reload(wait_until='domcontentloaded')
+                
+                try:self.page.wait_for_function('count=>window.__residents?.size===count',arg=count,polling=10)
+                except Exception:
+                    print('scheduler diagnostic',self.page.evaluate("({states:window.__residents?[...__residents.values()].map(e=>({id:e.id,status:e.imageStatus,error:e.imageError})):null,status:document.querySelector('#save-status').textContent})"),flush=True);raise
+                self.page.wait_for_timeout(100)
+                self.assertEqual(len(pending),count)
+                self.assertTrue(all('/sleep.webp' in r.request.url for r in pending))
+                for r in list(pending):r.continue_()
+                pending.clear()
+                
+                try:self.page.wait_for_function('__queue().active===3',polling=10)
+                except Exception:
+                    print('queue diagnostic',self.page.evaluate("({queue:__queue(),states:[...__residents.values()].map(e=>({id:e.id,status:e.imageStatus,keys:Object.keys(e.partialImages),settled:e.sleepSettled}))})"),[r.request.url for r in pending],flush=True);raise
+                self.page.wait_for_timeout(100)
+                self.assertEqual(len(pending),3)
+                self.assertTrue(self.page.evaluate('[...__residents.values()].every(e=>!e.images)'))
+                if count==3:
+                    self.assertEqual(sum('/shiba/' in r.request.url for r in pending),2)
+                    # Selection changes only queued priorities, never active requests.
+                    self.page.select_option('#pet-list','bear');self.settle()
+                    initial=list(pending);pending.clear()
+                    for r in initial:r.continue_()
+                    self.page.wait_for_timeout(150)
+                    self.assertEqual(len(pending),3)
+                    self.assertGreaterEqual(sum('/bear/' in r.request.url for r in pending),1)
+                self.page.unroute('**/assets/pet/**')
+                for r in pending:r.continue_()
+                self.wait_images()
+                self.assertEqual(len(seen),len(set(seen)))
+                resources=self.page.evaluate("performance.getEntriesByType('resource').filter(r=>r.name.includes('/assets/pet/')).map(r=>r.name)")
+                owned=[u for u in resources if any('/'+id+'/' in u for id in ids)]
+                self.assertEqual(len(owned),count*21)
+                self.assertEqual(len(owned),len(set(owned)))
+                self.assertTrue(self.page.evaluate('[...__residents.values()].every(e=>e.images&&Object.keys(e.images).length===21)'))
+                self.assertEqual(self.page.evaluate('__queue()'),{'active':0,'queued':0})
+                self.page.unroute('**/pet/pet.js?*')
+                self.expose()
+
+    def test_attempt_timeout_drains_queue_and_simultaneous_failure_retries_missing_only(self):
+        self.three()
+        source=(pet.ROOT/'pet/pet.js').read_text().replace('IMAGE_ATTEMPT_MS = 45000','IMAGE_ATTEMPT_MS = 2000')
+        source+='\nwindow.__careIdle=()=>!saving&&!refreshing;window.__residents=residents;window.__queue=()=>({active:imageActive,queued:imageQueue.length});'
+        self.page.route('**/pet/pet.js?*',lambda r:r.fulfill(content_type='text/javascript',body=source))
+        pending=[]
+        def hold(route):
+            if '/sleep.webp' in route.request.url:route.continue_()
+            else:pending.append(route)
+        self.page.route('**/assets/pet/shiba/**',hold)
+        self.page.reload(wait_until='domcontentloaded');self.page.wait_for_function('window.__careIdle?.()&&window.__residents?.size===3',polling=10);self.wait_images()
+        self.assertEqual(self.page.evaluate("__residents.get('shiba').imageError.reason"),'attempt timeout')
+        self.assertTrue(self.page.evaluate("__residents.get('sloth').images&&__residents.get('bear').images"))
+        self.assertEqual(self.page.evaluate('__queue()'),{'active':0,'queued':0})
+        self.assertTrue(self.page.evaluate("!!__residents.get('shiba').partialImages.sleep"))
+        self.page.unroute('**/assets/pet/shiba/**')
+        for r in pending:r.abort()
+        self.page.locator('#image-retry').evaluate('e=>e.click()');self.wait_images()
+        self.assertTrue(self.page.evaluate("!!__residents.get('shiba').images"))
+        # Concurrent failure of all current shiba frames settles once and retains successes.
+        pending.clear()
+        self.page.route('**/assets/pet/shiba/**',hold)
+        self.page.reload(wait_until='domcontentloaded')
+        self.page.wait_for_timeout(150)
+        for r in list(pending):r.abort()
+        self.wait_images()
+        self.assertEqual(self.page.evaluate('__queue()'),{'active':0,'queued':0})
+        self.assertEqual(self.page.evaluate("[...__residents.values()].filter(e=>e.imageError).length"),1)
