@@ -4,6 +4,8 @@ on:
     paths:
       - 'pet/**'
       - 'index.html'
+      - 'tests/question_import_review_test.py'
+      - 'scripts/measure_question_import.py'
       - 'tests/pet_formal_test.py'
       - 'tests/pet_gift_formal_test.py'
       - 'tests/pet_gift_review_test.py'
@@ -139,7 +141,8 @@ jobs:
 
   pet-webkit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Existing WebKit regressions plus before/after 5000-question measurements.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -175,13 +178,20 @@ jobs:
           IMPORT_BROWSERS: webkit
           PYTHONPATH: tests
         run: |
-          python -m unittest -v question_import_test
+          python -m unittest -v question_import_test question_import_review_test
           python scripts/capture_question_import.py "$RUNNER_TEMP/question-import-webkit"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: question-import-webkit
           path: ${{ runner.temp }}/question-import-webkit
+      - name: Unified import before and after performance in WebKit
+        run: python scripts/measure_question_import.py "$RUNNER_TEMP/import-performance-webkit.json" --browser webkit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: import-performance-webkit
+          path: ${{ runner.temp }}/import-performance-webkit.json
       - name: WebKit real HTTP cache and content-change smoke matrix
         run: python scripts/measure_pet_loading.py . "$RUNNER_TEMP/pet-loading-webkit.json" --browser webkit --repeats 1
       - name: Read public Pages image bytes and delivery identifiers

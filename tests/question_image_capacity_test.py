@@ -146,7 +146,9 @@ class QuestionImageCapacityTest(unittest.TestCase):
             alt:'架空の小画像'}};
           const entries=validateQuestionUpdateFile({
             questionUpdateFormat:QUESTION_UPDATE_FORMAT,formatVersion:1,schemaVersion:1,questions:[base]});
-          pendingQuestionUpdate={entries,plan:await planQuestionImport(entries,await readAll("questions"),await readAll("sampleSettings"))};
+          const file=new File(['synthetic'],'synthetic-image-update.json',{type:'application/json'});
+          const dt=new DataTransfer();dt.items.add(file);$('import-file').files=dt.files;
+          pendingQuestionUpdate={entries,plan:await planQuestionImport(entries,await readAll("questions"),await readAll("sampleSettings")),file:$('import-file').files[0],fileName:file.name,generation:questionImportGeneration};
           const prev=confirm,messages=[];
           try {
             confirm=msg=>{messages.push(msg);return messages.length===1;};

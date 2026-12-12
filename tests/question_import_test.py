@@ -70,7 +70,8 @@ class QuestionImportTest(unittest.TestCase):
           const plan=await planQuestionImport(entries,await readAll('questions'),await readAll('sampleSettings'));
           await writeQuestionUpdatePlan(plan);
           const after=await snapshotAllStores();
-          let stale=false;try{await planQuestionImport(entries,after.questions,after.sampleSettings)}catch{stale=true}
+          const stalePlan=await planQuestionImport(entries,after.questions,after.sampleSettings);
+          const stale=stalePlan.errors.some(e=>e.includes('SYN-OLD')&&e.includes('照合値'));
           return {add:plan.additions.length,update:plan.changes.length,reset:plan.resetCount,preserve:plan.preserveCount,revision:after.questions.find(q=>q.id==='SYN-OLD').revision,stale,
             protected:Object.keys(before).filter(k=>k!=='questions').every(k=>JSON.stringify(before[k])===JSON.stringify(after[k]))};
         }''')
