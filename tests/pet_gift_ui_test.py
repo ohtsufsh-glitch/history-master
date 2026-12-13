@@ -116,7 +116,11 @@ class GiftUIReviewTest(unittest.TestCase):
         retry=self.ui.locator('#shop-save-retry')
         expect(retry).to_be_visible()
         expect(self.ui.locator('#save-retry')).to_be_visible()
-        self.assertEqual(self.ui.locator('#coins').inner_text(),coins)
+        if mode == 'formal':
+            expect(self.ui.locator('#coins')).to_have_text('確認できません')
+            expect(self.ui.locator('#shop-coins')).to_have_text('確認できません')
+        else:
+            self.assertEqual(self.ui.locator('#coins').inner_text(),coins)
         self.failed_retry(retry)
         retry.focus()
         self.realm.evaluate('window.uiFailWrite=false')
@@ -127,10 +131,13 @@ class GiftUIReviewTest(unittest.TestCase):
         expect(self.ui.locator('#shop')).to_be_visible()
         expect(self.ui.locator('#shop-cancel')).to_be_focused()
         self.assertEqual(self.ui.locator('#coins').inner_text(),coins)
+        expect(self.ui.locator('#shop-coins')).to_have_text(coins)
         expect(self.ui.locator('[data-item="meal"]')).to_be_enabled()
         self.ui.locator('[data-item="meal"]').click()
         expect(self.ui.locator('#shop')).to_be_hidden()
-        self.assertEqual(self.ui.locator('#coins').inner_text(),str(int(coins.removesuffix('枚'))-50)+'枚')
+        remaining = int(coins.removesuffix('枚').replace(',', '')) - 50
+        self.assertEqual(self.ui.locator('#coins').inner_text(),
+                         f'{remaining:,}枚' if mode == 'formal' else f'{remaining}枚')
         expect(self.ui.locator('#save-retry')).to_be_hidden()
 
     def failed_retry(self,retry):

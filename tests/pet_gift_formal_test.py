@@ -3,6 +3,7 @@ import json
 import time
 import unittest
 from pathlib import Path
+from playwright.sync_api import expect
 import pet_formal_test as formal
 
 class FormalGiftTest(unittest.TestCase):
@@ -220,7 +221,9 @@ class FormalGiftTest(unittest.TestCase):
         self.page.evaluate('()=>{IDBObjectStore.prototype.add=originalGiftAdd}')
         frame.locator('#gift-dialog-retry').click();frame.locator('.gift-card h3').wait_for()
         frame.locator('#gift-chest').wait_for(state='hidden');frame.locator('#gift-close').click()
-        self.assertEqual(frame.locator('body').evaluate('()=>document.activeElement.id'),'gift-inbox')
+        # Closing acknowledges the result in IndexedDB before restoring focus.
+        expect(frame.locator('#gift-dialog')).to_be_hidden()
+        expect(frame.locator('#gift-inbox')).to_be_focused()
     def test_maximum_restored_open_time_cannot_create_invalid_timestamp(self):
         self.start();self.seed(2)
         result=self.page.evaluate("""async()=>{

@@ -128,7 +128,9 @@ class QuestionImageTest(unittest.TestCase):
         self.page.wait_for_function("pendingQuestionUpdate!==null")
         self.assertEqual(len(self.page.evaluate("pendingQuestionUpdate.plan.additions")),1)
         self.page.locator("#import-apply").click()
-        self.page.wait_for_function("pendingQuestionUpdate===null")
+        # The preview clears before the import finishes refreshing the dashboard.
+        # Restore ignores requests while that import is still in progress.
+        self.page.wait_for_function("pendingQuestionUpdate===null && !updatingQuestions")
         got=self.page.evaluate("id=>readOne('questions',id)",entry["id"])
         self.assertEqual(got["image"]["src"],SRC)
         status=self.page.evaluate("""async id=>{

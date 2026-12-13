@@ -1,11 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.91';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.91';
-import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.91';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.92';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.92';
+import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.92';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
 const giftTrial = location.pathname.endsWith('/gift-trial.html');
-const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.91') : null;
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.92') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -552,7 +552,13 @@ function renderCare() {
     updateCare(key, 'value', displayed);
     updateCare(`${key}-value`, 'value', String(displayed));
   }
-  updateCare('coins', 'textContent', `${care.coins}枚`);
+  let coinText = `${care.coins}枚`;
+  if (formal) {
+    if (refreshing) coinText = '確認中…';
+    else if (careReady) coinText = `${care.coins.toLocaleString('ja-JP')}枚`;
+    else coinText = careStorageFailed ? '確認できません' : '確認中…';
+  }
+  updateCare('coins', 'textContent', coinText);
   if (!formal) updateCare('care-message', 'textContent', settings.mode !== 'auto' ? '開発用確認中（育成・消費なし）' :
     care.fullness < 30 ? 'ごはんも、いっしょに楽しもう。' : care.mood < 30 ? 'ゆっくり遊ぶのもいいね。' : 'いっしょに、のんびりしよう。');
   const blocked = shopBlocked();
@@ -564,7 +570,7 @@ function renderCare() {
     if(formal) $(id).setAttribute('aria-disabled',String(blocked));
   }
   if ($('shop').open) {
-    updateCare('shop-coins', 'textContent', `${care.coins}枚`);
+    updateCare('shop-coins', 'textContent', coinText);
     for (const button of $('items').querySelectorAll('button')) {
       const targetCare = { ...record.pets[shopTargetId], coins: record.coins };
       const result = purchase(targetCare, button.dataset.item, Date.now());
@@ -1065,7 +1071,7 @@ if(formal) {
 }
 
 if (giftTrial || formal && bridge) {
-  const { mount } = await import('./gift-ui.js?v=1.7.91');
+  const { mount } = await import('./gift-ui.js?v=1.7.92');
   const store=giftTrial?giftStorage:{load:()=>bridge.gift('load'),heartbeat:v=>bridge.gift(v?'heartbeat':'release'),inbox:()=>bridge.gift('inbox'),snapshot:()=>bridge.gift('snapshot'),pending:()=>bridge.gift('pending'),openGifts:ids=>bridge.gift('open',ids),acknowledge:id=>bridge.gift('ack',id),claimCelebration:()=>bridge.gift('celebrate'),readOfflineNotice:()=>bridge.gift('notice')};
   mount({ store, refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }

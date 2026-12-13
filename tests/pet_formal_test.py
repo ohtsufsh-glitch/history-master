@@ -11,7 +11,8 @@ import plush_test as base
 class FormalPetTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base.QuietHandler,directory=str(base.ROOT)))
+        root = getattr(cls, 'root', base.ROOT)
+        cls.server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base.QuietHandler,directory=str(root)))
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
         cls.playwright=sync_playwright().start()
         kind=os.environ.get('PET_BROWSER','chromium')
@@ -410,7 +411,7 @@ class FormalPetTest(unittest.TestCase):
           });
         }""")
         self.page.evaluate("()=>formalPet.frame.contentWindow.dispatchEvent(new Event('formal-resume'))")
-        self.ui.locator('#coins').filter(has_text='2000枚').wait_for()
+        expect(self.ui.locator('#coins')).to_have_text('2,000枚')
         before=self.ledger()
         for kind in ['food','toy']:
             self.ui.locator('#'+kind).click()

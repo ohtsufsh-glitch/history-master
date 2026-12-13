@@ -7,6 +7,7 @@ on:
       - 'tests/question_import_review_test.py'
       - 'scripts/measure_question_import.py'
       - 'tests/pet_formal_test.py'
+      - 'tests/pet_formal_ui_test.py'
       - 'tests/pet_gift_formal_test.py'
       - 'tests/pet_gift_review_test.py'
       - 'tests/pet_gift_ui_test.py'
@@ -64,6 +65,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Formal title, balance and point notification geometry
+        env:
+          PYTHONPATH: tests
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/pet-ui-base" "$BASE_SHA"
+          export PET_UI_CAPTURES="$RUNNER_TEMP/pet-formal-ui"
+          PET_UI_BASE="$RUNNER_TEMP/pet-ui-base" python -m unittest -v pet_formal_ui_test.FormalPetUI.test_growth_slot
+          python -m unittest -v pet_formal_ui_test.FormalPetUI.test_growth_slot pet_formal_ui_test.FormalPetUI.test_title_and_balance_lifecycle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet-formal-ui-chromium
+          path: ${{ runner.temp }}/pet-formal-ui
+          if-no-files-found: error
       - name: Formal gift iframe geometry preflight
         env:
           PYTHONPATH: tests
@@ -153,6 +169,22 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright pillow
       - run: python -m playwright install --with-deps webkit
+      - name: Formal title, balance and point notification geometry
+        env:
+          PYTHONPATH: tests
+          PET_BROWSER: webkit
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/pet-ui-base" "$BASE_SHA"
+          export PET_UI_CAPTURES="$RUNNER_TEMP/pet-formal-ui"
+          PET_UI_BASE="$RUNNER_TEMP/pet-ui-base" python -m unittest -v pet_formal_ui_test.FormalPetUI.test_growth_slot
+          python -m unittest -v pet_formal_ui_test.FormalPetUI.test_growth_slot pet_formal_ui_test.FormalPetUI.test_title_and_balance_lifecycle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet-formal-ui-webkit
+          path: ${{ runner.temp }}/pet-formal-ui
+          if-no-files-found: error
       - name: WebKit approved images, retries, adoption, care and storage
         env:
           PET_BROWSER: webkit

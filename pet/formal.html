@@ -3,11 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>わくわくペット｜正式版</title>
-<link rel="stylesheet" href="style.css?v=1.7.91">
-<link rel="stylesheet" href="gift-trial.css?v=1.7.91">
+<title>わくわくペット</title>
+<link rel="stylesheet" href="style.css?v=1.7.92">
+<link rel="stylesheet" href="gift-trial.css?v=1.7.92">
+<link rel="stylesheet" href="../runner/balance.css?v=1.7.92">
 <style>
 html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin:0 auto} [hidden]{display:none!important}
+.arcade-title-row {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#253244}
+.arcade-title-row h1 {margin:5px 0;font-size:1.22rem}
+.section-kicker {display:block;color:#98743c;font-size:.72rem;letter-spacing:.08em;font-weight:800;margin-bottom:4px}
+.arcade-title-row strong {display:inline;margin:0;color:inherit}
+.arcade-balance > span {min-width:0;overflow-wrap:anywhere}
 .care-layout {grid-template-columns:none;grid-template-rows:none;grid-template-areas:"room" "actions" "gifts" "stats"}
 .care-layout > #room {height:clamp(200px,calc(var(--formal-vh,600px)*.3),400px)}
 @media(min-width:760px) {
@@ -16,7 +22,11 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
 }
 #shop {top:var(--formal-shop-top,8px);bottom:auto;margin:0 auto;max-height:var(--formal-shop-height,80vh);overscroll-behavior:contain}
 #shop-cancel {position:sticky;bottom:0;background:#fffdf7}
-#save-status:empty, #growth:empty, #adoption-message:empty, .adoption-reason:empty {display:none}
+#save-status:empty, #adoption-message:empty, .adoption-reason:empty {display:none}
+/* The longest current message sets the row height at the actual wrapping width. */
+.growth-slot {display:grid}
+.growth-slot > p {grid-area:1 / 1;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.growth-slot > [aria-hidden] {visibility:hidden}
 /* Native disabled and the synchronous adoption guard remain active during gestures. */
 #adoptions button.temporary-lock:disabled {background:#fffdf7;border-color:#bba487;color:inherit;opacity:1}
 #adoptions button.temporary-lock:disabled:hover {background:#f3ead8}
@@ -25,7 +35,12 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
 </head>
 <body>
 <main>
-  <header><span class="badge">正式版</span><h1>わくわくペット</h1>
+  <header class="arcade-title-row">
+    <div><span class="section-kicker">WAKUWAKU PET</span><h1>わくわくペット</h1></div>
+    <div class="arcade-balance" role="status" aria-live="polite" aria-atomic="true">
+      <img src="../assets/coins/crown-gold.webp" alt="" width="33" height="33">
+      <span>コイン <strong id="coins">確認中…</strong></span>
+    </div>
   </header>
   <div class="care-layout">
   <div id="room" aria-label="みんなのお部屋">
@@ -34,7 +49,7 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
     <button id="pet" aria-label="しば犬を撫でる" disabled hidden><img id="sprite" alt="" draggable="false" width="512" height="512"></button>
     <span id="item-prop" aria-hidden="true" hidden><span id="prop-content"></span></span>
     <span id="heart" aria-hidden="true" hidden>♥</span>
-    <button id="gift-chest" type="button" hidden aria-label="未開封のプレゼント"><img src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.91" alt="" width="64" height="64"><span id="gift-chest-count"></span></button>
+    <button id="gift-chest" type="button" hidden aria-label="未開封のプレゼント"><img src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.92" alt="" width="64" height="64"><span id="gift-chest-count"></span></button>
     <p id="loading" role="status">ペットを呼んでいます…</p>
     <span id="image-loading-status" role="status" aria-live="polite" style="position:absolute;top:0;left:0;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap"></span>
   </div>
@@ -50,7 +65,7 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
   </div>
   <section id="gift-entry" aria-label="プレゼント">
     <button id="gift-inbox" class="gift-entry-card" type="button" aria-label="プレゼント（0）">
-      <img class="gift-entry-icon" src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.91" alt="" width="44" height="44">
+      <img class="gift-entry-icon" src="../assets/pet/gifts/gift_box_closed.webp?v=1.7.92" alt="" width="44" height="44">
       <span class="gift-entry-copy"><span class="gift-entry-label">プレゼント</span><span class="gift-entry-value"><strong id="gift-inbox-count">0</strong><span class="gift-entry-unit">個</span></span></span>
     </button>
     <button id="gift-book" class="gift-entry-card" type="button" aria-label="プレゼントずかん（0／25）">
@@ -70,8 +85,10 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
     <label>満腹度 <output id="fullness-value">70</output><progress id="fullness" max="100" value="70" aria-label="満腹度"></progress></label>
     <label>ごきげん度 <output id="mood-value">70</output><progress id="mood" max="100" value="70" aria-label="ごきげん度"></progress></label>
     <p id="care-message" hidden></p>
-    <p>コイン：<strong id="coins">0枚</strong></p>
-    <p id="growth" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div class="growth-slot">
+      <p aria-hidden="true">+8 Pt　Lv.10になったよ！</p>
+      <p id="growth" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
   </section>
 
   </div>
@@ -108,7 +125,7 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
   <button id="care-reset" hidden disabled type="button">試用データを初期化</button>
   <dialog id="shop" aria-labelledby="shop-title">
     <h2 id="shop-title">アイテムを選んでね</h2>
-    <p>コイン残高：<strong id="shop-coins">0枚</strong></p>
+    <p>コイン残高：<strong id="shop-coins">確認中…</strong></p>
     <label id="shop-target-label">お世話するペット<select id="shop-target"></select></label>
     <div id="items"></div>
     <p id="shop-message" role="status"></p>
@@ -117,5 +134,5 @@ html,body {overflow:visible;min-height:0;height:auto} body{margin:0} main{margin
   </dialog>
   <dialog id="gift-dialog" aria-labelledby="gift-title"><h2 id="gift-title" tabindex="-1"></h2><div class="gift-dialog-feedback"><p id="gift-dialog-error" role="alert"></p><button id="gift-dialog-retry" hidden>もう一度試す</button></div><div id="gift-content"></div><button id="gift-close">閉じる</button></dialog>
 </main>
-<script type="module" src="pet.js?v=1.7.91"></script>
+<script type="module" src="pet.js?v=1.7.92"></script>
 </body></html>
