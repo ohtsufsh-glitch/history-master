@@ -14,7 +14,7 @@ CAPTURES = os.environ.get('PET_UI_CAPTURES')
 
 
 class FormalPetUI(formal.FormalPetTest):
-    root = BASELINE or formal.FormalPetTest.root
+    root = BASELINE or formal.base.ROOT
 
     def measure(self):
         return self.page.evaluate("""async () => {

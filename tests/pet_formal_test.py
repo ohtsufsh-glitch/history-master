@@ -9,11 +9,10 @@ from playwright.sync_api import sync_playwright, expect
 import plush_test as base
 
 class FormalPetTest(unittest.TestCase):
-    root = base.ROOT
-
     @classmethod
     def setUpClass(cls):
-        cls.server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base.QuietHandler,directory=str(cls.root)))
+        root = getattr(cls, 'root', base.ROOT)
+        cls.server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(base.QuietHandler,directory=str(root)))
         cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
         cls.playwright=sync_playwright().start()
         kind=os.environ.get('PET_BROWSER','chromium')
