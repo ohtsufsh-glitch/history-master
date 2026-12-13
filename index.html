@@ -3705,8 +3705,8 @@ function savedRunnerBalance(who,data) {
   return who==='test'?'∞（無料）':`${data.balance.toLocaleString('ja-JP')}枚`;
 }
 function runnerFee(who) {return who==='test'?'テスト用：無料':'1プレイ30コイン';}
-async function renderRunnerLobby() {
-  const ctx=viewContext();
+async function renderRunnerLobby(ctx=viewContext()) {
+  if(!await waitForGameReset(ctx))return;
   showRunnerBalance('確認中…');
   await closeFormalRunner();
   if(!viewCurrent(ctx))return;
@@ -3738,8 +3738,9 @@ async function renderRunnerLobby() {
   stages.onchange=select;characters.onchange=select;describe();renderRunnerRecords(d,m);
   await startFormalRunner(ctx,d,m);
 }
-async function closeFormalRunner() {
-  const current=formalRunner;formalRunner=null;
+async function closeFormalRunner(expected=formalRunner) {
+  if(formalRunner!==expected)return;
+  const current=expected;formalRunner=null;
   if(current) {
     current.stop?.();
     current.frame.contentWindow?.stopFormalRunner?.();
@@ -3912,15 +3913,19 @@ async function startFormalRunner(ctx,d,m) {
 }
 // Parent owns profile, database and the lifetime of each bridge closure.
 let petContract, giftContract, formalPet=null;
-function closeFormalPet() {
-  if(formalPet) {const old=formalPet;void giftContract.operate(db,old,()=>true,'release',null,false).catch(()=>{});formalPet.active=false;formalPet.frame.remove();formalPet=null;}
+function closeFormalPet(expected=formalPet) {
+  if(formalPet&&formalPet===expected) {const old=formalPet;void giftContract.operate(db,old,()=>true,'release',null,false).catch(()=>{});formalPet.active=false;formalPet.frame.remove();formalPet=null;}
 }
-async function renderFormalPet() {
+let petRenderSequence=0;
+async function renderFormalPet(ctx=viewContext()) {
+  if(!await waitForGameReset(ctx))return;
+  if(!viewCurrent(ctx)||$('pet').classList.contains('hidden'))return;
+  const request=++petRenderSequence;
   closeFormalPet();
-  const ctx=viewContext(),frame=document.createElement('iframe'), who=profile;
+  const frame=document.createElement('iframe'), who=profile;
   frame.title='わくわくペット';frame.style.cssText='display:block;width:100%;border:0;height:900px;overflow:hidden;overflow-anchor:none';
   const existing=await runnerTransaction(['petStates','petGiftStates'],(tx,d)=>d.petStates[0]||d.petGiftStates[0],{mode:'readonly',keys:{petStates:who,petGiftStates:who}});
-  if(!viewCurrent(ctx)||$('pet').classList.contains('hidden'))return;
+  if(request!==petRenderSequence||!viewCurrent(ctx)||$('pet').classList.contains('hidden'))return;
   const session={frame,profile:who,epoch:existing?.epoch||null,owner:crypto.randomUUID(),active:true};formalPet=session;
   $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'';
   $('pet-host-status').hidden=who!=='test';
@@ -4191,26 +4196,83 @@ const RESET_CHOICES = ["reset-hide-samples", "reset-hide-imported", "reset-stude
 // Shared lifetime lease: refuse maintenance while another app tab is open.
 // No durable store, backup field or browser storage key is introduced.
 const maintenanceLock='history-master-sample-v1:maintenance';
-let releaseAppLease=null, appLeaseTask=null, petPending=0;
-async function acquireAppLease() {
-  if(!navigator.locks)return;
-  let acquired;
-  const ready=new Promise(resolve=>acquired=resolve);
-  appLeaseTask=navigator.locks.request(maintenanceLock,{mode:'shared'},()=>new Promise(resolve=>{
-    releaseAppLease=resolve;acquired();
-  }));
-  await ready;
+const APP_LEASE_WAIT_MS=3000;
+let releaseAppLease=null, appLeaseTask=Promise.resolve(), leaseSequence=0, petPending=0;
+let appLeaseState={status:'unsupported',error:null};
+let gameResetOperation=null;
+async function waitForGameReset(ctx) {
+  const operation=gameResetOperation;
+  if(operation&&(operation.ctx.generation!==ctx.generation||operation.ctx.who!==ctx.who))await operation.done;
+  return viewCurrent(ctx);
 }
-async function exclusiveGameReset(action) {
-  if(!navigator.locks)throw new Error('このブラウザでは安全なタブ間ロックを使えません。対応ブラウザで開いてください。');
-  releaseAppLease?.();releaseAppLease=null;
-  await appLeaseTask;
-  try {
-    return await navigator.locks.request(maintenanceLock,{ifAvailable:true},lock=>{
+// Acquisition failure is a maintenance limitation, never a reason to block learning.
+// Late callbacks from a timed-out request cannot retain a lease or change newer state.
+function acquireAppLease({reacquire=false}={}) {
+  const sequence=++leaseSequence;
+  if(!navigator.locks) {appLeaseState={status:'unsupported',error:null};return Promise.resolve(false);}
+  appLeaseState={status:reacquire?'reacquiring':'acquiring',error:null};
+  const controller=new AbortController();
+  return new Promise(resolve=>{
+    let entered=false,settled=false,timer;
+    const fail=error=>{
+      if(settled&&entered) {
+        if(sequence===leaseSequence)appLeaseState={status:'failed',error};
+        return;
+      }
+      if(settled)return;
+      settled=true;clearTimeout(timer);controller.abort();
+      if(sequence===leaseSequence)appLeaseState={status:reacquire?'reacquire-failed':'failed',error};
+      resolve(false);
+    };
+    timer=setTimeout(()=>fail(new Error('タブ間ロックの取得がタイムアウトしました。')),APP_LEASE_WAIT_MS);
+    try {
+      appLeaseTask=Promise.resolve(navigator.locks.request(maintenanceLock,{mode:'shared',signal:controller.signal},()=>{
+        if(settled||sequence!==leaseSequence)return;
+        entered=true;settled=true;clearTimeout(timer);
+        return new Promise(release=>{
+          releaseAppLease=release;appLeaseState={status:'shared',error:null};resolve(true);
+        });
+      })).then(()=>{if(!entered)fail(new Error('タブ間ロックを取得できませんでした。'));},fail);
+    } catch(error) {appLeaseTask=Promise.resolve();fail(error);}
+  });
+}
+function waitForLeaseRelease(task) {
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('共有ロックを解放できませんでした。')),APP_LEASE_WAIT_MS);
+    Promise.resolve(task).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+  });
+}
+function requestExclusiveReset(action) {
+  // ifAvailable cannot be combined with AbortSignal. Expired callbacks are inert.
+  return new Promise((resolve,reject)=>{
+    let expired=false,entered=false;
+    const timer=setTimeout(()=>{expired=true;reject(new Error('排他ロックの取得がタイムアウトしました。'));},APP_LEASE_WAIT_MS);
+    Promise.resolve().then(()=>navigator.locks.request(maintenanceLock,{ifAvailable:true},lock=>{
+      if(expired)return;
+      entered=true;clearTimeout(timer);
       if(!lock)throw new Error('別タブで歴史マスターが開いています。他のタブを閉じてから初期化してください。');
       return action();
-    });
-  } finally {await acquireAppLease();}
+    })).then(value=>{
+      clearTimeout(timer);
+      if(!entered&&!expired)reject(new Error('排他ロックを取得できませんでした。'));
+      else resolve(value);
+    },error=>{clearTimeout(timer);reject(error);});
+  });
+}
+async function exclusiveGameReset(action) {
+  if(appLeaseState.status!=='shared'||!releaseAppLease)throw new Error('安全なタブ間ロックを利用できません。ページを開き直してください。');
+  appLeaseState={status:'exclusive',error:null};
+  releaseAppLease();releaseAppLease=null;
+  let failure;
+  try {await waitForLeaseRelease(appLeaseTask);await requestExclusiveReset(action);}
+  catch(error) {failure=error;}
+  finally {
+    if(!await acquireAppLease({reacquire:true})) {
+      const note='共有ロックを再取得できません。学習・ゲームは利用できますが、個別初期化はページを開き直すまで利用できません。';
+      failure=new Error(failure?failure.message+' '+note:note);
+    }
+  }
+  if(failure)throw failure;
 }
 const gameResetSpec={
   pet:{name:'わくわくペット',game:'pet',stores:['petTransactions','petGiftDiscoveries','petGiftResults'],deleted:'所有ペット・育成・満腹度・ごきげん度・取引・プレゼント履歴・図鑑・未確認結果'},
@@ -4222,28 +4284,33 @@ function gameResetCurrent(target) {
 }
 async function resetTestGame(screen) {
   const spec=gameResetSpec[screen];
-  if(!spec||resetting)return;
+  if(!spec||resetting||gameResetOperation)return;
   const target={screen,ctx:viewContext()}; // No caller-supplied profile.
   if(!gameResetCurrent(target))return;
   const status=$('test-'+screen+'-status');
+  if(appLeaseState.status!=='shared') {status.textContent='安全なタブ間ロックを利用できないため、個別初期化はできません。学習・ゲームは引き続き利用できます。';return;}
   if(saving||importing||backingUp||managing||updatingQuestions||feedbackSaving||feedbackImporting||arcadeBusy||runnerStarting||petPending||document.querySelector('dialog[open]')||formalPet?.frame.contentDocument?.querySelector('dialog[open]')||
      (screen==='arcade'&&arcadePlay&&pendingArcadePlay(arcadePlay)&&!arcadeResumeRequired)||
      (screen==='runner'&&formalRunner?.session?.view.state.mode==='running')) {
     status.textContent='プレイや保存・演出を終了してから初期化してください。中断する場合はホームに戻り、もう一度開いてください。';return;
   }
+  let completeOperation;
+  target.done=new Promise(resolve=>completeOperation=resolve);
+  gameResetOperation=target;
+  const oldPet=formalPet,oldRunner=formalRunner;
   resetting=true; // Fixed target and lock before the first asynchronous operation.
-  let committed=false;
+  let committed=false,failure=null;
   const section=$(screen),button=$('test-'+screen+'-reset');
   try {
-    if(!confirm(`【${spec.name}のテストデータ初期化】\n削除：${spec.deleted}と対応する支出記録。\n保持：娘さん用の全データ、テスト用の学習・カード・コイン獲得履歴・残高、他ゲーム、問題の指摘・改善情報、独立ペット試用版。${screen==='arcade'?'\nゆにこは未解放に戻ります。ランナー成績は保持します。':''}\n中断済みプレイも削除されます。この操作は取り消せません。初期化しますか？`))return;
+    if(!confirm(`【${spec.name}のテストデータ初期化】\n削除：${spec.deleted}と対応する支出記録。\n保持：娘さん用の全データ、テスト用の学習・カード・コイン獲得履歴・残高、他ゲーム、問題の指摘・改善情報、独立ペット試用版。${screen==='arcade'?'\nゆにこは未解放に戻ります。ランナー成績は保持します。':''}\n中断済みプレイも削除されます。旧版を含む他の歴史マスターのタブをすべて閉じてください。この操作は取り消せません。初期化しますか？`))return;
     section.inert=true;button.disabled=true;status.textContent='初期化しています…';
     await exclusiveGameReset(async()=>{
       if(!gameResetCurrent(target))throw new Error('画面が切り替わりました。初期化していません。');
-      if(screen==='runner'&&formalRunner?.session) {
-        formalRunner.stop?.();formalRunner.frame.contentWindow?.stopFormalRunner?.();
-        await formalRunner.session.close(); // Propagate save failures; never delete on failed flush.
-        formalRunner.session=null; // A disposed session must never save again after deletion.
-        await closeFormalRunner();
+      if(screen==='runner'&&oldRunner?.session) {
+        oldRunner.stop?.();oldRunner.frame.contentWindow?.stopFormalRunner?.();
+        await oldRunner.session.close(); // Save failure aborts before deletion.
+        oldRunner.session=null;
+        await closeFormalRunner(oldRunner);
       }
       await runnerTransaction(BACKUP_STORES,(tx,data)=>{
         if(!gameResetCurrent(target)||!resetting)throw new Error('画面が切り替わりました。初期化していません。');
@@ -4268,17 +4335,31 @@ async function resetTestGame(screen) {
         if(screen==='arcade')tx.objectStore('arcadeBoards').put(initialArcadeBoard('test',[],[]));
       });
       committed=true;
-      if(screen==='pet')closeFormalPet();
-      if(screen==='arcade') {stopCraneSweep(false);closePlushDetail(false);clearArcadeResult();arcadePlay=null;arcadeBoard=null;arcadeResumeRequired=true;}
-      if(!gameResetCurrent(target))return;
-      if(screen==='pet')await renderFormalPet();
-      else if(screen==='arcade')await renderArcade();
-      else await renderRunnerLobby();
+      // Stop only the session captured by this reset, never a newer route's session.
+      if(screen==='pet')closeFormalPet(oldPet);
+      if(screen==='arcade'&&gameResetCurrent(target)) {stopCraneSweep(false);closePlushDetail(false);clearArcadeResult();arcadePlay=null;arcadeBoard=null;arcadeResumeRequired=true;}
     });
-    status.textContent='テストデータを初期化しました。';
-  } catch(error) {
-    status.textContent=committed?'初期化は完了しました。画面を更新できなかったため、同じゲームを開き直してください。':'初期化していません：'+error.message;
-  } finally {section.inert=false;button.disabled=false;resetting=false;if(committed&&gameResetCurrent(target))button.focus({preventScroll:true});}
+  } catch(error) {failure=error;}
+  finally {
+    if(committed) {
+      // Commit -> invalidate old session -> release exclusive -> reacquire shared
+      // -> lift the bridge guard -> create a new iframe -> enable the section.
+      // Keep gameResetOperation until rendering finishes to reject reentry.
+      resetting=false;
+      if(gameResetCurrent(target)) {
+        try {
+          if(screen==='pet')await renderFormalPet(target.ctx);
+          else if(screen==='arcade')await renderArcade();
+          else await renderRunnerLobby();
+        } catch(error) {failure=new Error('画面を更新できませんでした。同じゲームを開き直してください。 '+error.message);}
+      }
+      status.textContent=failure?'初期化は完了しました。'+failure.message:'テストデータを初期化しました。';
+    } else if(failure)status.textContent='初期化していません：'+failure.message;
+    section.inert=false;button.disabled=false;resetting=false;
+    if(gameResetOperation===target)gameResetOperation=null;
+    completeOperation();
+    if(committed&&gameResetCurrent(target))button.focus({preventScroll:true});
+  }
 }
 for(const screen of Object.keys(gameResetSpec))$('test-'+screen+'-reset').addEventListener('click',()=>resetTestGame(screen));
 

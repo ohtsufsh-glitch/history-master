@@ -53,31 +53,127 @@ class GameResetTest(unittest.TestCase):
 
     def reset(self, game):
         self.page.click('#test-'+game+'-reset')
-        self.page.wait_for_function('!resetting')
+        self.page.wait_for_function('!resetting&&!gameResetOperation')
         return self.page.locator('#test-'+game+'-status').inner_text()
+
+    def assert_reset_records(self,game,before,after):
+        kind={'pet':'pet','arcade':'crane','runner':'runner'}[game]
+        spends=lambda data:[x for x in data['coinSpends'] if x['profile']=='test' and x['game']!=kind]
+        self.assertEqual(spends(before),spends(after),'test other-game spends must be byte-for-byte equal')
+        self.assertEqual([x for x in after['coinSpends'] if x['profile']=='test' and x['game']==kind],[])
+        empty={'pet':['petTransactions','petGiftDiscoveries','petGiftResults'],'arcade':['arcadePlays','arcadePrizes'],'runner':['runnerPlays']}[game]
+        for store in empty:self.assertEqual([x for x in after[store] if x['profile']=='test'],[],store)
+        if game=='pet':
+            pet=next(x for x in after['petStates'] if x['profile']=='test')
+            gift=next(x for x in after['petGiftStates'] if x['profile']=='test')
+            self.assertEqual(pet['pets'],{});self.assertIsNone(pet['selectedPetId'])
+            self.assertEqual(pet['epoch'],gift['epoch'])
+            self.assertNotEqual(pet['epoch'],next(x for x in before['petStates'] if x['profile']=='test')['epoch'])
+            for key,value in [('seen',[]),('counts',{}),('unopened',0),('complete',False)]:self.assertEqual(gift[key],value,key)
+        elif game=='arcade':
+            board=next(x for x in after['arcadeBoards'] if x['profile']=='test')
+            self.assertEqual(len(board['slots']),7)
+            self.assertTrue(all(x and not x.startswith('secret_') for x in board['slots']))
+        else:
+            self.assertEqual(self.page.evaluate("records=>summarizeRunnerPlays(records, 'test')",after['runnerPlays']),{'unlockedStageIds':['S01'],'bestByStageCharacter':{},'bestByStage':{}})
+            self.assertEqual(self.page.locator('#formal-stage').input_value(),'S01')
+            self.assertEqual(self.page.locator('#formal-character').input_value(),'shiba')
+            self.assertEqual(self.page.locator('#formal-stage option:disabled').count(),0)
+
+    def seed_interrupted_ui(self,game):
+        if game=='arcade':
+            self.page.click('#crane-start')
+            self.page.wait_for_function("arcadePlay?.status==='aiming'&&!arcadeBusy")
+            self.page.click('#arcade-back');self.page.click('#open-arcade')
+            self.page.wait_for_function('arcadeResumeRequired')
+        elif game=='runner':
+            f=self.page.frame_locator('#runner iframe')
+            f.locator('#runner-toggle').filter(has_text='ゲーム開始').click()
+            self.page.wait_for_function("formalRunner.session?.view.state.mode==='running'")
+            f.locator('#runner-toggle').click()
+            self.page.wait_for_function("formalRunner.session?.view.state.mode==='paused'")
+            self.page.click('#runner-home');self.page.click('#open-runner')
+            self.page.wait_for_function("formalRunner?.session?.view.state.mode==='paused'")
+
+    def replay_after_reset(self,game):
+        balance=self.page.evaluate("async()=>{const d=await snapshotAllStores();return availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,'test')}")
+        if game=='pet':
+            f=self.page.frame_locator('#pet iframe')
+            f.locator('[data-adopt="shiba"]').click()
+            self.page.wait_for_function("formalPet.frame.contentDocument.querySelector('#stroke')?.disabled===false")
+            self.assertTrue(f.locator('#sprite').evaluate('img=>img.complete&&img.naturalWidth>0'))
+            self.assertTrue(f.locator('#loading').is_hidden())
+            f.locator('#stroke').click()
+            self.page.wait_for_function("async()=>{const p=(await readAll('petStates')).find(x=>x.profile==='test');return p.pets.shiba.strokes===1}")
+            for control,item in [('food','meal'),('toy','ball')]:
+                f.locator('#'+control).click();f.locator('[data-item="'+item+'"]').click()
+                f.locator('#shop').wait_for(state='hidden')
+            self.page.wait_for_function("async()=>(await readAll('petTransactions')).filter(t=>t.profile==='test').length===3")
+            state=self.page.evaluate("async()=>(await readAll('petStates')).find(x=>x.profile==='test')")
+            self.assertGreater(state['pets']['shiba']['points'],0)
+            self.assertEqual(state['pets']['shiba']['strokes'],1)
+            self.page.reload();self.ready()
+            self.page.wait_for_function("formalPet?.frame.contentDocument.querySelector('#stroke')?.disabled===false")
+            saved=self.page.evaluate("async()=>(await readAll('petStates')).find(x=>x.profile==='test')")
+            self.assertEqual(saved['epoch'],state['epoch'])
+            for key in ['points','strokes','lastStrokeAt']:
+                self.assertEqual(saved['pets']['shiba'][key],state['pets']['shiba'][key])
+            self.assertEqual(len(self.page.evaluate("async()=>(await readAll('petTransactions')).filter(x=>x.profile==='test')")),3)
+        elif game=='arcade':
+            self.assertEqual(self.page.locator('#crane-prizes img').count(),7)
+            self.page.wait_for_function("[...document.querySelectorAll('#crane-prizes img')].every(i=>i.complete&&i.naturalWidth>0)")
+            self.page.click('#crane-start')
+            self.page.wait_for_function("arcadePlay?.status==='aiming'&&!arcadeBusy")
+            # Fix only the random source and sweep position; catch/save/animation are real UI paths.
+            self.page.evaluate("stopCraneSweep(false);arcadePlay.armX=14;window.savedRandom=Math.random;Math.random=()=>0")
+            self.page.click('#crane-catch')
+            self.page.wait_for_function("arcadePlay?.status==='finished'&&!arcadeBusy",timeout=20000)
+            self.page.evaluate('Math.random=savedRandom')
+            d=self.snapshot();plays=[x for x in d['arcadePlays'] if x['profile']=='test'];prizes=[x for x in d['arcadePrizes'] if x['profile']=='test']
+            self.assertEqual(len(plays),1);self.assertTrue(plays[0]['result']['won'])
+            self.assertEqual(len(prizes),1);self.assertEqual(prizes[0]['id'],plays[0]['id'])
+            self.assertIsNotNone(self.page.evaluate('arcadeResult'))
+        else:
+            f=self.page.frame_locator('#runner iframe')
+            f.locator('#runner-toggle').filter(has_text='ゲーム開始').click()
+            self.page.wait_for_function("formalRunner.session?.view.state.mode==='running'")
+            f.locator('#runner-jump').click()
+            self.assertIsNone(self.page.evaluate('formalRunner.session.view.state.supportId'))
+            f.locator('#runner-retire').click()
+            self.page.click('#runner-retire-confirm')
+            self.page.wait_for_function("formalRunner.session?.view.savedPlay.status==='finished'")
+            self.page.locator('#runner-retire-dialog').wait_for(state='hidden')
+            records=[x for x in self.snapshot()['runnerPlays'] if x['profile']=='test']
+            self.assertEqual(len(records),1);self.assertEqual(records[0]['result']['reason'],'retire')
+            self.assertNotIn('snapshot',records[0])
+            f.locator('#runner-result-title').wait_for(state='visible')
+            self.assertIn('記録なし',self.page.locator('#runner-stage-best').inner_text())
+        self.assertEqual(balance,self.page.evaluate("async()=>{const d=await snapshotAllStores();return availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,'test')}"))
 
     def test_target_only_backup_and_replay(self):
         for game in ['pet','arcade','runner']:
             with self.subTest(game=game):
                 self.install()
                 self.page.evaluate('(g)=>navigate(g)',game)
+                self.seed_interrupted_ui(game)
                 before=self.snapshot()
                 balances=self.page.evaluate("async()=>{const d=await snapshotAllStores();return ['student','test'].map(p=>availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,p))}")
                 self.assertIn('初期化しました',self.reset(game))
                 after=self.snapshot()
+                self.assert_reset_records(game,before,after)
                 targeted={'pet':['petStates','petTransactions','petGiftStates','petGiftDiscoveries','petGiftResults'], 'arcade':['arcadePlays','arcadePrizes','arcadeBoards'], 'runner':['runnerPlays']}[game]
                 for store in before:
                     if store in targeted or store=='coinSpends':
                         self.assertEqual([x for x in before[store] if x.get('profile')=='student'],[x for x in after[store] if x.get('profile')=='student'],store)
                     else:self.assertEqual(before[store],after[store],store)
                 self.assertEqual(balances,self.page.evaluate("async()=>{const d=await snapshotAllStores();return ['student','test'].map(p=>availableCoins(d.coinEvents,d.reviewEvents,d.coinSpends,p))}"))
+                self.replay_after_reset(game)
                 self.assertTrue(self.page.evaluate("async()=>{const data=await snapshotAllStores();validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:12,data});await replaceAllStores(data);return true;}"))
                 self.assertEqual(self.page.evaluate('profile'),'test')
                 self.assertTrue(self.page.locator('#'+game).is_visible())
                 if game=='pet':self.assertEqual(after['petStates'][1 if after['petStates'][0]['profile']=='student' else 0]['pets'],{})
                 if game=='runner':self.assertEqual([x for x in after['runnerPlays'] if x['profile']=='test'],[])
                 if game=='arcade':self.assertFalse(self.page.evaluate("async()=>(await runnerLobbyData('test')).secret"))
-                self.page.evaluate("async()=>{await purchaseRunnerPlay({profile:'test',stageId:'S01',characterId:'shiba'});}")
 
     def test_cancel_normal_mode_nonzero_and_rollback(self):
         self.install();self.page.evaluate("navigate('arcade','test')")
