@@ -1,0 +1,62 @@
+[
+  {
+    "repeat": 0,
+    "failureToRecoveryMs": 215,
+    "character": "shiba",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/blink.webp?asset=4d6ddcc8c164c1c0b8b41dd1de54488d33ed6cb3580f38bf3e4a22c4f8d3d275",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 254,
+    "origin": "entry",
+    "outcome": "recovered"
+  },
+  {
+    "repeat": 1,
+    "failureToRecoveryMs": 216,
+    "character": "shiba",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/blink.webp?asset=4d6ddcc8c164c1c0b8b41dd1de54488d33ed6cb3580f38bf3e4a22c4f8d3d275",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 266,
+    "origin": "entry",
+    "outcome": "recovered"
+  },
+  {
+    "repeat": 2,
+    "failureToRecoveryMs": 210,
+    "character": "shiba",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/blink.webp?asset=4d6ddcc8c164c1c0b8b41dd1de54488d33ed6cb3580f38bf3e4a22c4f8d3d275",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 240,
+    "origin": "entry",
+    "outcome": "recovered"
+  },
+  {
+    "repeat": 3,
+    "failureToRecoveryMs": 209,
+    "character": "shiba",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/blink.webp?asset=4d6ddcc8c164c1c0b8b41dd1de54488d33ed6cb3580f38bf3e4a22c4f8d3d275",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 239,
+    "origin": "entry",
+    "outcome": "recovered"
+  },
+  {
+    "repeat": 4,
+    "failureToRecoveryMs": 213,
+    "character": "shiba",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/blink.webp?asset=4d6ddcc8c164c1c0b8b41dd1de54488d33ed6cb3580f38bf3e4a22c4f8d3d275",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 258,
+    "origin": "entry",
+    "outcome": "recovered"
+  }
+]

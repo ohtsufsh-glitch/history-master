@@ -219,7 +219,7 @@ class PetImagesTest(unittest.TestCase):
         self.assertIn('load timeout',self.page.locator('#image-details').text_content())
         before=self.record();self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
         self.assertEqual(self.page.evaluate("__residents.get('bear').images"),None)
-        self.page.wait_for_timeout(300);self.assertEqual(len(pending),1)
+        self.page.wait_for_timeout(300);self.assertEqual(len(pending),3)
         self.page.unroute('**/assets/pet/bear/blink.webp*')
         for r in pending:r.abort()
         self.page.locator('#image-retry').evaluate('e=>e.click()');self.wait_images();self.step(.01)
@@ -314,8 +314,17 @@ class PetImagesTest(unittest.TestCase):
                 self.page.wait_for_timeout(100)
                 self.assertEqual(len(pending),count)
                 self.assertTrue(all('/sleep.webp' in r.request.url for r in pending))
-                for r in list(pending):r.continue_()
-                pending.clear()
+                sleeps=list(pending);pending.clear()
+                if count>1:
+                    # The selected resident must have queued its follow-ups before
+                    # the final sleep releases the barrier. Browser completion order
+                    # otherwise makes the first dispatch assertion nondeterministic.
+                    selected=next(r for r in sleeps if '/shiba/' in r.request.url)
+                    selected.continue_();sleeps.remove(selected)
+                    self.page.wait_for_function("__residents.get('shiba').sleepSettled && __queue().queued===20",polling=10)
+                    self.assertEqual(self.page.evaluate('__queue().active'),count-1)
+                    self.assertEqual(len(pending),0)  # Sleep barrier still holds.
+                for r in sleeps:r.continue_()
 
                 try:self.page.wait_for_function('__queue().active===3',polling=10)
                 except Exception:

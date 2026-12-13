@@ -1,11 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.94';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.94';
-import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.94';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.95';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.95';
+import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.95';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
 const giftTrial = location.pathname.endsWith('/gift-trial.html');
-const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.94') : null;
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.95') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -294,7 +294,7 @@ async function commitCare(action, id, target = selectedId) {
     const result = await transact(action, id, Date.now(), care.updatedAt, target);
     storageSuccess();
     // Reward notifications describe this transaction only, not another tab's gain.
-    acceptRecord(result.record);
+    acceptRecord(result.record, ['adopt', 'adopt-free'].includes(action) ? 'adoption' : 'entry');
     applyCare(result.state, result.gained, result.oldPoints);
     return { ...result, animate: activeLifecycle === lifecycle && pageActive && !document.hidden };
   } catch (error) {
@@ -309,7 +309,7 @@ async function commitCare(action, id, target = selectedId) {
   }
 }
 let prop = $('item-prop');
-function acceptRecord(next) {
+function acceptRecord(next, imageOrigin = 'entry') {
   record = next;
   for (const id of residents.keys()) if (!next.pets[id]) {
     const entity = residents.get(id);
@@ -343,7 +343,7 @@ function acceptRecord(next) {
     $('pet-list').append(choice);
     const entity = { id, character, settings:c, model:m, pet:nodes.pet, sprite:image,
       shadow:nodes.shadow, heart:nodes.heart, prop:nodes['item-prop'], content, choice,
-      geometry: measure(room.clientWidth, room.clientHeight, c, character), images:null, partialImages:{}, imageStatus:'paused', imageError:null, activeProp:null };
+      geometry: measure(room.clientWidth, room.clientHeight, c, character), imageOrigin, images:null, partialImages:{}, imageStatus:'paused', imageError:null, activeProp:null };
     nodes.pet.classList.add('pet'); image.classList.add('sprite');
     nodes.shadow.classList.add('shadow'); nodes.heart.classList.add('heart');
     entity.prop.classList.add('item-prop'); content.classList.add('prop-content');
@@ -599,7 +599,7 @@ function renderCare() {
   updateCare('care-reset', 'disabled', saving || refreshing || purchaseBusy);
   updateCare('shop-cancel', 'disabled', saving);
   updateCare('shop-target', 'disabled', saving || refreshing || pendingPurchase !== null);
-  updateCare('image-retry', 'disabled', saving || refreshing || [...residents.values()].some(e => e.imageStatus === 'loading'));
+  updateCare('image-retry', 'disabled', saving || refreshing || ![...residents.values()].some(e => e.imageStatus === 'failed'));
   updateCare('grant-coins', 'disabled', !careReady || saving || refreshing || purchaseBusy);
   const panelLocked = saving || purchaseBusy || !residents.get(selectedId)?.images;
   if (panelBusy !== panelLocked) {
@@ -920,6 +920,25 @@ $('care-reset').addEventListener('click', async () => { if(formal)return;
 const IMAGE_CONCURRENCY = 3, IMAGE_TIMEOUT_MS = 15000, IMAGE_ATTEMPT_MS = 45000;
 let imageActive = 0, imageTurn = 0, imageLastOther = null;
 const imageQueue = [];
+const IMAGE_RETRY_DELAYS = [200, 500], IMAGE_DIAGNOSTIC_LIMIT = 60;
+const imageDiagnostics = [];
+function imageDiagnostic(detail) {
+  imageDiagnostics.push(detail);
+  if (imageDiagnostics.length > IMAGE_DIAGNOSTIC_LIMIT) imageDiagnostics.shift();
+}
+// Waiting retries own no scheduler slot; abort always removes their timer/listener.
+function imageDelay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const finish = cancelled => {
+      clearTimeout(timer); signal.removeEventListener('abort', abort);
+      if (cancelled) reject(new Error('cancelled retry')); else resolve();
+    };
+    const abort = () => finish(true);
+    const timer = setTimeout(() => finish(false), ms);
+    signal.addEventListener('abort', abort, { once:true });
+    if (signal.aborted) abort();
+  });
+}
 function imageSlot(task, entity, controller, frame) {
   return new Promise((resolve, reject) => {
     const signal = controller.signal;
@@ -945,10 +964,11 @@ function imageSlot(task, entity, controller, frame) {
 }
 function pumpImages() {
   while (imageActive < IMAGE_CONCURRENCY && imageQueue.length) {
-    // All owned sleep requests settle (including failures) before background work.
+    // All initial sleep requests settle before background work; retries keep
+    // priority without blocking healthy residents from using the other slots.
     let priority = imageQueue.findIndex(job => job.priority);
     if (priority < 0) {
-      if ([...residents.values()].some(e => e.imageStatus === 'loading' && !e.partialImages.sleep && !e.sleepSettled)) return;
+      if ([...residents.values()].some(e => e.imageStatus === 'loading' && !e.partialImages.sleep && !e.sleepInitialSettled)) return;
       // Two selected dispatches, then one round-robin non-selected dispatch.
       // Priority is read at dispatch time; selection never aborts an active job.
       const selected = imageQueue.findIndex(job => job.entity.id === selectedId);
@@ -964,7 +984,11 @@ function pumpImages() {
 }
 function characterImageURL(character, frame, retry = 0) {
   const key = PET_IMAGE_HASHES[`${character.id}/${frame}.webp`];
-  if (!key) throw new Error('Unregistered character frame');
+  if (!key) {
+    const error = new Error('Unregistered character frame');
+    error.diagnostic = { character:character.id, frame, reason:'unregistered frame' };
+    throw error;
+  }
   return new URL(character.base + frame + '.webp?asset=' + key + (retry ? '&imageRetry=' + retry : ''), location.href).href;
 }
 function frameImage(character, frame, signal, attempt) {
@@ -981,6 +1005,8 @@ function frameImage(character, frame, signal, attempt) {
         img.removeAttribute('src');
         const error = new Error(`${character.id}/${frame}: ${reason} (${url})`);
         error.diagnostic = { character: character.id, frame, url, reason };
+        // onerror cannot distinguish network failure from corrupt image bytes.
+        error.retryable = reason === 'load timeout' || reason === 'load error (network or invalid image)';
         reject(error);
       } else resolve(img);
     };
@@ -1011,54 +1037,105 @@ function updateImageStatus() {
   $('error').hidden = !failed.length;
   $('error').textContent = failed.length ? `${failed.map(e => e.character.name).join('・')}の画像を読み込めませんでした。所有・育成データ・残高は保存されています。「画像を再読み込み」を試してください。` : '';
   $('image-retry').hidden = !failed.length;
-  $('image-retry').disabled = loading.length > 0 || saving || refreshing;
-  $('image-diagnostics').hidden = !failed.length;
-  $('image-details').textContent = failed.map(e => JSON.stringify(e.imageError, null, 2)).join('\n');
+  $('image-retry').disabled = !failed.length || saving || refreshing;
+  $('image-diagnostics').hidden = !imageDiagnostics.length;
+  $('image-details').textContent = imageDiagnostics.map(d => JSON.stringify(d, null, 2)).join('\n');
 }
 async function loadImages(entity) {
   if (entity.images || entity.imageStatus === 'loading') return;
   if (!pageActive || document.hidden) { entity.imageStatus = 'paused'; return; }
   const controller = new AbortController();
   const attempt = entity.imageRetry ?? 0;
-  entity.sleepSettled = !!entity.partialImages.sleep;
+  const started = performance.now(), deadline = started + IMAGE_ATTEMPT_MS;
+  entity.sleepInitialSettled = entity.sleepSettled = !!entity.partialImages.sleep;
   entity.imageController = controller; entity.imageStatus = 'loading'; entity.imageError = null;
-  let timedOut = false, attemptFailure = null, currentFrame = 'sleep';
-  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, IMAGE_ATTEMPT_MS);
+  let timedOut = false, failure = null;
   const current = () => residents.get(entity.id) === entity && entity.imageController === controller;
+  const expire = () => { timedOut = true; controller.abort(); };
+  const timer = setTimeout(() => { expire(); }, IMAGE_ATTEMPT_MS);
+  const check = () => {
+    if (performance.now() >= deadline && !controller.signal.aborted) expire();
+    if (!current() || controller.signal.aborted) throw new Error(timedOut ? 'attempt timeout' : 'cancelled');
+  };
+  const detail = (error, frame, count, outcome) => ({
+    character:entity.id, frame, ...error?.diagnostic, attempts:count,
+    elapsedMs:Math.round(performance.now() - started), origin:entity.imageOrigin, outcome
+  });
   updateImageStatus();
+  const loadFrame = async frame => {
+    if (entity.partialImages[frame]) return;
+    let count = 0, lastError;
+    try {
+      for (;;) {
+        check();
+        try {
+          // Count actual fetches, excluding queue waits that are cancelled.
+          const img = await imageSlot(() => {
+            check(); ++count;
+            const retry = count > 1 ? `${attempt || 'auto'}-${crypto.randomUUID()}-${count}` : attempt;
+            return frameImage(entity.character, frame, controller.signal, retry);
+          }, entity, controller, frame);
+          check();
+          entity.partialImages[frame] = img;
+          if (lastError) imageDiagnostic(detail(lastError, frame, count, 'recovered'));
+          return;
+        } catch (error) {
+          // Only the first sleep result is a shared barrier. Release it before
+          // retry backoff; a long retry must leave slots for healthy residents.
+          if (current() && frame === 'sleep' && count === 1) {
+            entity.sleepInitialSettled = true; pumpImages();
+          }
+          check();
+          lastError = error;
+          const retry = error.retryable && count <= IMAGE_RETRY_DELAYS.length;
+          imageDiagnostic({...detail(error, frame, count, retry ? 'retrying' : 'failed'),
+            retryDelayMs:retry ? IMAGE_RETRY_DELAYS[count - 1] : undefined});
+          if (!retry) { failure ??= error; return; }
+          const delay = IMAGE_RETRY_DELAYS[count - 1];
+          // Never register another fetch past the resident's overall deadline.
+          await imageDelay(Math.min(delay, Math.max(0, deadline - performance.now())), controller.signal);
+        }
+      }
+    } catch (error) {
+      if (current() && timedOut) {
+        const diagnostic = {...detail(lastError, frame, count, 'failed'), reason:'attempt timeout'};
+        imageDiagnostic(diagnostic);
+        failure ??= Object.assign(error, {diagnostic});
+      }
+    } finally {
+      if (current() && frame === 'sleep') {
+        entity.sleepInitialSettled = entity.sleepSettled = true;
+        updateImageStatus(); layout(); renderCare(); schedule(); pumpImages();
+      }
+    }
+  };
   try {
-    const loadFrame = async frame => {
-      if (entity.partialImages[frame]) return;
-      const img = await imageSlot(() => frameImage(entity.character, frame, controller.signal, attempt), entity, controller, frame);
-      if (!current() || controller.signal.aborted) return;
-      entity.partialImages[frame] = img;
-      if (frame === 'sleep') { entity.sleepSettled = true; updateImageStatus(); layout(); renderCare(); schedule(); pumpImages(); }
-    };
     await loadFrame('sleep');
-    if (!current() || controller.signal.aborted) return;
-    currentFrame = 'pending frames';
-    let failure;
-    const jobs = entity.character.frames.filter(frame => frame !== 'sleep').map(frame => loadFrame(frame).catch(error => {
-      if (!failure && !controller.signal.aborted) { failure = error; attemptFailure = error; controller.abort(); }
-      throw error;
-    }));
-    await Promise.allSettled(jobs);
-    if (failure) throw failure;
-    if (timedOut) throw new Error('attempt timeout');
-    if (!current() || controller.signal.aborted) return;
-    entity.images = { ...entity.partialImages }; entity.imageStatus = 'ready';
-    if (entity.id === selectedId) images = entity.images;
-  } catch (error) {
-    if (!current() || (controller.signal.aborted && !timedOut && !attemptFailure)) return;
-    entity.imageStatus = 'failed';
-    entity.imageError = error.diagnostic ?? { character:entity.id, frame:currentFrame, reason:String(error) };
-    if (timedOut) entity.imageError.reason = 'attempt timeout';
-    console.warn('Pet image load failed', entity.imageError);
+    if (current() && !controller.signal.aborted) {
+      // A failed frame never cancels healthy frames in the same resident.
+      await Promise.allSettled(entity.character.frames.filter(frame => frame !== 'sleep').map(loadFrame));
+    }
+    if (!current()) return;
+    if (controller.signal.aborted && !timedOut) { entity.imageStatus = 'paused'; return; }
+    // Also check the clock when completion races the timeout callback.
+    if (performance.now() >= deadline) timedOut = true;
+    if (timedOut || failure) {
+      entity.imageStatus = 'failed';
+      entity.imageError = failure?.diagnostic ?? {character:entity.id, frame:'pending frames', reason:'attempt timeout'};
+      if (timedOut) entity.imageError = {...entity.imageError, reason:'attempt timeout'};
+      console.warn('Pet image load failed', entity.imageError);
+    } else {
+      entity.images = { ...entity.partialImages }; entity.imageStatus = 'ready';
+      if (entity.id === selectedId) images = entity.images;
+    }
   } finally {
     clearTimeout(timer);
-    if (current()) entity.sleepSettled = true;
+    // A previous attempt must never settle or repaint a replacement attempt.
+    if (current()) {
+      entity.sleepInitialSettled = entity.sleepSettled = true;
+      updateImageStatus(); layout(); renderCare(); schedule();
+    }
     pumpImages();
-    if (current()) { updateImageStatus(); layout(); renderCare(); schedule(); }
   }
 }
 $('image-retry').addEventListener('click', () => {
@@ -1128,7 +1205,7 @@ if(formal) {
 }
 
 if (giftTrial || formal && bridge) {
-  const { mount } = await import('./gift-ui.js?v=1.7.94');
+  const { mount } = await import('./gift-ui.js?v=1.7.95');
   const store=giftTrial?giftStorage:{load:()=>bridge.gift('load'),heartbeat:v=>bridge.gift(v?'heartbeat':'release'),inbox:()=>bridge.gift('inbox'),snapshot:()=>bridge.gift('snapshot'),pending:()=>bridge.gift('pending'),openGifts:ids=>bridge.gift('open',ids),acknowledge:id=>bridge.gift('ack',id),claimCelebration:()=>bridge.gift('celebrate'),readOfflineNotice:()=>bridge.gift('notice')};
   mount({ store, refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }
