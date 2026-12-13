@@ -20,6 +20,7 @@ on:
       - 'tests/pet_multi_test.py'
       - 'tests/pet_phase4b_test.py'
       - 'tests/pet_images_test.py'
+      - 'tests/pet_image_recovery_test.py'
       - 'tests/pet_safari_purchase_test.py'
       - 'scripts/check_pet_image_delivery.py'
       - 'scripts/pet_originals.py'
@@ -120,6 +121,7 @@ jobs:
           python scripts/pet_image_hashes.py
           python -m unittest discover -s tests -p 'pet_image_hashes_test.py' -v
           python -m unittest discover -s tests -p 'pet_images_test.py' -v
+          python -m unittest discover -s tests -p 'pet_image_recovery_test.py' -v
           python -m unittest discover -s tests -p 'pet_safari_purchase_test.py' -v
           python -m unittest discover -s tests -p 'pet_personality_test.py' -v
           node tests/pet_care_model_test.mjs
@@ -137,6 +139,7 @@ jobs:
           name: pet-phase1-captures
           path: |
             /tmp/pet187-captures/*.png
+            /tmp/pet202/*
             docs/pet-phase1/*.png
             /tmp/pet-gift-captures/*.png
             /tmp/pet-gift-ui-captures/*.png
@@ -203,6 +206,7 @@ jobs:
           python scripts/pet_image_hashes.py
           python -m unittest discover -s tests -p 'pet_image_hashes_test.py' -v
           python -m unittest discover -s tests -p 'pet_images_test.py' -v
+          python -m unittest discover -s tests -p 'pet_image_recovery_test.py' -v
           python -m unittest discover -s tests -p 'pet_safari_purchase_test.py' -v
           python -m unittest discover -s tests -p 'pet_personality_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase4b_test.py' -v
@@ -241,6 +245,7 @@ jobs:
             ${{ runner.temp }}/pet-image-delivery.json
             ${{ runner.temp }}/pet-loading-webkit.json*
             /tmp/pet187-captures/*.png
+            /tmp/pet202/*
             /tmp/pet-legacy-webkit.json
             /tmp/pet-gift-captures/*.png
             /tmp/pet-gift-ui-captures/*.png

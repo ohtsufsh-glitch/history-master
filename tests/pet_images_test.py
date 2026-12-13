@@ -219,7 +219,7 @@ class PetImagesTest(unittest.TestCase):
         self.assertIn('load timeout',self.page.locator('#image-details').text_content())
         before=self.record();self.assertEqual(self.page.locator('.pet:not([hidden])').count(),3)
         self.assertEqual(self.page.evaluate("__residents.get('bear').images"),None)
-        self.page.wait_for_timeout(300);self.assertEqual(len(pending),1)
+        self.page.wait_for_timeout(300);self.assertEqual(len(pending),3)
         self.page.unroute('**/assets/pet/bear/blink.webp*')
         for r in pending:r.abort()
         self.page.locator('#image-retry').evaluate('e=>e.click()');self.wait_images();self.step(.01)

@@ -1,0 +1,98 @@
+[
+  {
+    "character": "shiba",
+    "frame": "sleep",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/sleep.webp?asset=9d93fee20a73cc260347d682b5f48d163008c91c7e6d4eb704b7cf522731ef6d",
+    "reason": "load error (network or invalid image)",
+    "attempts": 1,
+    "elapsedMs": 27,
+    "origin": "entry",
+    "outcome": "retrying",
+    "retryDelayMs": 200
+  },
+  {
+    "character": "shiba",
+    "frame": "sleep",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/sleep.webp?asset=9d93fee20a73cc260347d682b5f48d163008c91c7e6d4eb704b7cf522731ef6d&imageRetry=auto-6597577f-fe36-438c-8e1b-c1766bb1f257-2",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 242,
+    "origin": "entry",
+    "outcome": "retrying",
+    "retryDelayMs": 500
+  },
+  {
+    "character": "shiba",
+    "frame": "sleep",
+    "url": "http://127.0.0.1:41795/assets/pet/shiba/sleep.webp?asset=9d93fee20a73cc260347d682b5f48d163008c91c7e6d4eb704b7cf522731ef6d&imageRetry=auto-6597577f-fe36-438c-8e1b-c1766bb1f257-2",
+    "reason": "load error (network or invalid image)",
+    "attempts": 3,
+    "elapsedMs": 753,
+    "origin": "entry",
+    "outcome": "recovered"
+  },
+  {
+    "character": "bear",
+    "frame": "walk_1",
+    "url": "http://127.0.0.1:41795/assets/pet/bear/walk_1.webp?asset=31337cb1a7b281169da301a645f3a3cc07c00559b5aeb2970feb4b1f7ebf315d",
+    "reason": "load error (network or invalid image)",
+    "attempts": 1,
+    "elapsedMs": 769,
+    "origin": "entry",
+    "outcome": "retrying",
+    "retryDelayMs": 200
+  },
+  {
+    "character": "sloth",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/sloth/blink.webp?asset=8c3ba705ac890b3b7797a2599676bf553f2b4914eacf014945a035a41d7e23ed",
+    "reason": "load error (network or invalid image)",
+    "attempts": 1,
+    "elapsedMs": 787,
+    "origin": "entry",
+    "outcome": "retrying",
+    "retryDelayMs": 200
+  },
+  {
+    "character": "bear",
+    "frame": "walk_1",
+    "url": "http://127.0.0.1:41795/assets/pet/bear/walk_1.webp?asset=31337cb1a7b281169da301a645f3a3cc07c00559b5aeb2970feb4b1f7ebf315d&imageRetry=auto-7be9951a-b0b8-4985-80ca-0d34921ecb7d-2",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 979,
+    "origin": "entry",
+    "outcome": "retrying",
+    "retryDelayMs": 500
+  },
+  {
+    "character": "sloth",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/sloth/blink.webp?asset=8c3ba705ac890b3b7797a2599676bf553f2b4914eacf014945a035a41d7e23ed&imageRetry=auto-425e8a0b-723b-4c85-af37-7a7063391e9a-2",
+    "reason": "load error (network or invalid image)",
+    "attempts": 2,
+    "elapsedMs": 995,
+    "origin": "entry",
+    "outcome": "retrying",
+    "retryDelayMs": 500
+  },
+  {
+    "character": "bear",
+    "frame": "walk_1",
+    "url": "http://127.0.0.1:41795/assets/pet/bear/walk_1.webp?asset=31337cb1a7b281169da301a645f3a3cc07c00559b5aeb2970feb4b1f7ebf315d&imageRetry=auto-7be9951a-b0b8-4985-80ca-0d34921ecb7d-2",
+    "reason": "load error (network or invalid image)",
+    "attempts": 3,
+    "elapsedMs": 1492,
+    "origin": "entry",
+    "outcome": "recovered"
+  },
+  {
+    "character": "sloth",
+    "frame": "blink",
+    "url": "http://127.0.0.1:41795/assets/pet/sloth/blink.webp?asset=8c3ba705ac890b3b7797a2599676bf553f2b4914eacf014945a035a41d7e23ed&imageRetry=auto-425e8a0b-723b-4c85-af37-7a7063391e9a-2",
+    "reason": "load error (network or invalid image)",
+    "attempts": 3,
+    "elapsedMs": 1512,
+    "origin": "entry",
+    "outcome": "recovered"
+  }
+]
