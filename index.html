@@ -4251,6 +4251,10 @@ async function resetTestGame(screen) {
         const snapshot=structuredClone(data);
         snapshot.petGiftStates=snapshot.petGiftStates.filter(m=>snapshot.petStates.some(p=>p.profile===m.profile)).map(m=>({...m,lease:null}));
         validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data:snapshot});
+        const records=data[screen==='pet'?'petTransactions':screen==='arcade'?'arcadePlays':'runnerPlays'];
+        if(data.coinSpends.some(spend=>spend.profile==='test'&&spend.game===spec.game&&
+          !records.some(record=>record.profile==='test'&&record.id===spend.id&&(record.startedAt||record.at)===spend.at)))
+          throw new Error('対象ゲームと支出の日時が一致しません。記録を保持して初期化を中止しました。');
         if(screen==='arcade'&&data.runnerPlays.some(p=>p.profile==='test'&&p.characterId==='secret_yuniko'&&p.status==='active'))throw new Error('ゆにこの中断プレイがあります。先にランナーのプレイを終了するか、ランナーデータを個別初期化してください。');
         for(const name of [...spec.stores,'coinSpends'])for(const row of data[name]) {
           if(row.profile!=='test'||name==='coinSpends'&&row.game!==spec.game)continue;
@@ -4509,7 +4513,7 @@ function replaceAllStores(data) {
   });
 }
 async function applyRestore() {
-  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions || !pendingRestore) return;
+  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || resetting || updatingQuestions || !pendingRestore) return;
   const feedbackNote=pendingRestore.questionFeedback?`現在の指摘もバックアップの指摘${pendingRestore.questionFeedback.length}件で置き換えます。`:"旧バックアップ：現在の指摘は保持します。問題が変わった指摘は要確認になります。";
   if (!confirm("現在の問題・学習履歴・カード・コイン・クレーン景品・景品配置とプレイ履歴を、バックアップの内容ですべて置き換えます。\n"+feedbackNote+((backupSourceVersions.get(pendingRestore)||9)<9?"\n新モードの途中セットは破棄します。":"\n新モードの途中状態も置き換えます。")+"\n"+runnerRestoreNote(pendingRestore)+"\n"+petRestoreNote(pendingRestore)+"\n現在のデータのバックアップは作成しましたか？\n\n復元を実行しますか？")) return;
   backingUp = true;
