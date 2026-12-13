@@ -1,0 +1,198 @@
+{
+  "mode": "formal",
+  "browser": "chromium",
+  "title": "前回の開封結果",
+  "text": "25個獲得済み\n\n25種類のプレゼントを獲得済み\n\n前回の結果を表示しています。もう獲得しているプレゼントです。\n\n開けた日時：2026/12/14 7:18:28\n\n25種類コンプリート！ おめでとう！\n\n×1\nマカロン\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\nキャンディ\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\nドーナツ\n\n★★\n\nNEW\n\n累積所持 1個\n\n×1\nカップケーキ\n\n★★★\n\nNEW\n\n累積所持 1個\n\n×1\n夢のいちごケーキ\n\n★★★★\n\nUR\n\nNEW\n\n累積所持 1個\n\n×1\nアヒルのおもちゃ\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\n風船\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\nミニチュアピアノ\n\n★★\n\nNEW\n\n累積所持 1個\n\n×1\nおもちゃの汽車\n\n★★★\n\nNEW\n\n累積所持 1個\n\n×1\nメリーゴーランド\n\n★★★★\n\nUR\n\nNEW\n\n累積所持 1個\n\n×1\n植木鉢\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\n小さなイス\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\nふわふわソファ\n\n★★\n\nNEW\n\n累積所持 1個\n\n×1\nお昼寝ベッド\n\n★★★\n\nNEW\n\n累積所持 1個\n\n×1\nおとぎの小屋\n\n★★★★\n\nUR\n\nNEW\n\n累積所持 1個\n\n×1\n小さな絵本\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\nお花の図鑑\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\n星空の本\n\n★★\n\nNEW\n\n累積所持 1個\n\n×1\nおとぎ話の本\n\n★★★\n\nNEW\n\n累積所持 1個\n\n×1\n魔法の物語\n\n★★★★\n\nUR\n\nNEW\n\n累積所持 1個\n\n×1\nピンクのリボン\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\nお花の飾り\n\n★\n\nNEW\n\n累積所持 1個\n\n×1\n真珠の首飾り\n\n★★\n\nNEW\n\n累積所持 1個\n\n×1\n宝石のブローチ\n\n★★★\n\nNEW\n\n累積所持 1個\n\n×1\nきらめく王冠\n\n★★★★\n\nUR\n\nNEW\n\n累積所持 1個",
+  "pending": [
+    {
+      "id": "23981645-d25d-4836-844c-3a3e9b278640",
+      "at": 1797200308712,
+      "complete": true,
+      "groups": [
+        {
+          "giftId": "gift_macaron",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_candy",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_donut",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_cupcake",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_strawberry_cake",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_duck",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_balloon",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_piano",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_train",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_carousel",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_plant",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_chair",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_sofa",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_bed",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_cottage",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_picture_book",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_flower_book",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_star_book",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_fairy_book",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_magic_book",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_ribbon",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_flower",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_pearl",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_brooch",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        },
+        {
+          "giftId": "gift_crown",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        }
+      ],
+      "profile": "test",
+      "ids": [
+        "54ecf233-6238-4e12-ac39-6341d0ddbed9",
+        "da3c7e14-a044-4e8d-986d-e4a92410cb01",
+        "d2bf127d-cbe1-4ab0-bbef-31cd536f3dad",
+        "5a25b93e-c3bd-483f-b271-fcf5eb3dc9a4",
+        "71d194b0-633a-4cc1-837c-57bd7dd3fd5d",
+        "8d6bbda0-9dd8-41ab-a7c9-6b9d9e267485",
+        "91d7856d-fefa-4be8-aced-1a1b471e0405",
+        "e945ba71-27d6-4dd9-93b2-694a9d2bc95c",
+        "e326790e-165a-4a7c-be23-26422b4bbdea",
+        "ad9d62b7-7dd3-49e5-83bd-0b66029943c7",
+        "6573bb38-307b-4e2a-a012-3a1f73338224",
+        "7195db6c-c2c1-4eaa-989c-0da9b05459ff",
+        "3ea13769-5bbe-4382-a405-89ddb61e5ce0",
+        "08fa6205-a46e-4397-bf7a-05468e9e2bc5",
+        "ad7ad555-e701-4774-8bb9-827b9fcfd178",
+        "083d2467-5dbc-4cee-aa78-6b69da6df291",
+        "95bb9972-7f7d-4851-a7c0-b070c4f82039",
+        "c054568a-1d71-477a-962c-fff2f54fe121",
+        "69182559-e4e2-4902-85fa-63aaf09581ec",
+        "3f96888c-4edd-414a-a40b-950d12a88f82",
+        "90f54848-e8b9-46c7-8ebc-44834cbafd13",
+        "ff0c8b54-a600-4c7f-92ac-c5eb9bcf4902",
+        "845aa9a0-e093-41ba-ac45-9dabcc69d228",
+        "11c1f2e0-5b8e-492d-bd90-91d94bb5f4ad",
+        "57f57ed6-7cc3-4e2c-bb48-eb6eb0a2cc25"
+      ]
+    }
+  ],
+  "style": {
+    "focused": true,
+    "outline": "rgb(68, 51, 39) none 3px",
+    "outlineStyle": "none"
+  }
+}

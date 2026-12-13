@@ -51,7 +51,7 @@ class GiftTrialTest(unittest.TestCase):
         self.assertEqual(sum(len(x['result']['groups']) if x['result'] else 0 for x in result),2)
         m=self.js('return s.load();')['meta'];self.assertEqual(m['unopened'],1);self.assertEqual(m['counts']['gift_macaron']['count'],2)
         self.page.reload();self.page.locator('#gift-inbox').click()
-        self.page.get_by_role('heading',name='プレゼントを開けたよ！').wait_for()
+        self.page.get_by_role('heading',name='前回の開封結果').wait_for()
         self.assertIn('NEW',self.page.locator('#gift-content').inner_text())
         self.assertEqual(len(self.js('return s.pending();')['rows']),1)
         self.page.locator('#gift-close').click();self.assertEqual(self.js('return s.pending();')['rows'],[])
@@ -172,7 +172,7 @@ class GiftTrialTest(unittest.TestCase):
         self.page.locator('#gift-close').scroll_into_view_if_needed()
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),844)
         self.page.reload();self.page.locator('#gift-inbox').click()
-        self.page.get_by_role('heading',name='プレゼントを開けたよ！').wait_for()
+        self.page.get_by_role('heading',name='前回の開封結果').wait_for()
         self.assertEqual(self.js('return s.load();')['meta']['counts']['gift_crown']['count'],1)
         self.page.keyboard.press('Escape');self.page.locator('#gift-dialog').wait_for(state='hidden')
     def test_care_not_interrupted_by_discovery(self):

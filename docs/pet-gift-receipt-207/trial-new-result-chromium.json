@@ -1,0 +1,26 @@
+{
+  "mode": "trial",
+  "browser": "chromium",
+  "title": "プレゼントを開けたよ！",
+  "text": "5個ゲット！\n\n1種類のプレゼントを獲得\n\n×5\nマカロン\n\n★\n\nNEW\n\n累積所持 5個",
+  "pending": [
+    {
+      "id": "078a73d8-09de-4a09-85b9-dd1fe007a430",
+      "at": 1797200362893,
+      "complete": false,
+      "groups": [
+        {
+          "giftId": "gift_macaron",
+          "count": 5,
+          "isNew": true,
+          "total": 5
+        }
+      ]
+    }
+  ],
+  "style": {
+    "focused": true,
+    "outline": "rgb(68, 51, 39) none 3px",
+    "outlineStyle": "none"
+  }
+}
