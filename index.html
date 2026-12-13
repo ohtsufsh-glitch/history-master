@@ -4242,6 +4242,8 @@ async function resetTestGame(screen) {
       if(screen==='runner'&&formalRunner?.session) {
         formalRunner.stop?.();formalRunner.frame.contentWindow?.stopFormalRunner?.();
         await formalRunner.session.close(); // Propagate save failures; never delete on failed flush.
+        formalRunner.session=null; // A disposed session must never save again after deletion.
+        await closeFormalRunner();
       }
       await runnerTransaction(BACKUP_STORES,(tx,data)=>{
         if(!gameResetCurrent(target)||!resetting)throw new Error('画面が切り替わりました。初期化していません。');
