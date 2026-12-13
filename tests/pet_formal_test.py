@@ -232,8 +232,7 @@ class FormalPetTest(unittest.TestCase):
         self.ui.locator('#food').wait_for(state='visible')
 
     def test_formal_dialog_fits_parent_visible_viewport(self):
-        # Geometry checks avoid a random jump disabling a product mid-gesture.
-        # Paid food/toy animations are still exercised here; other UI tests use normal motion.
+        # Also exercise paid food/toy animations with reduced motion enabled.
         self.page.emulate_media(reduced_motion='reduce')
         self.ui_start('test',0)
         self.ui.locator('[data-adopt="sloth"]').click()
@@ -420,6 +419,284 @@ class FormalPetTest(unittest.TestCase):
                 self.assertIn('すべてMAX',button.locator('..').locator('.item-reason').inner_text())
             self.ui.locator('#shop-cancel').click()
         self.assertEqual(self.ledger(),before)
+
+    def control_shop_jumps(self):
+        # Only in this isolated context: retain the real model, dialog, bridge and
+        # IndexedDB transaction, with explicit control of the animation frames.
+        def instrument(route):
+            response = route.fetch()
+            source = response.text().replace(
+                'function schedule() {', 'function schedule() { if (window.manualPetFrames) return;')
+            route.fulfill(response=response, body=source + """
+              window.shopTest = {
+                pause() {
+                  window.manualPetFrames = true;
+                  if (raf !== null) cancelAnimationFrame(raf);
+                  raf = null; last = 0;
+                  for (const {model} of residents.values()) {
+                    model.random = () => .5;
+                    model.resume(); model.scheduleJump();
+                  }
+                  renderCare(); render();
+                },
+                jump(id, phase) {
+                  const m = residents.get(id).model;
+                  m.enter('jump');
+                  m.elapsed = ({ready: 0, air: m.settings.jumpReady, land: m.settings.jumpReady + m.settings.jumpAir})[phase];
+                  renderCare(); render();
+                  return m.frame();
+                },
+                step(seconds) {
+                  window.manualPetFrames = true;
+                  if (raf !== null) cancelAnimationFrame(raf);
+                  raf = null;
+                  for (let left = seconds; left > 0; left -= .05) tick((last ?? 0) + Math.min(.05, left) * 1000);
+                },
+                overdue() { for (const {model} of residents.values()) model.jumpAt = model.clock; },
+                models() { return [...residents.values()].map(({model:m}) => [m.state, m.clock, m.jumpAt]); },
+                layout() {
+                  const dialog = $('shop'), items = $('items');
+                  return [items.getBoundingClientRect().height,
+                    ...[...items.querySelectorAll('button')].map(b => b.getBoundingClientRect().top),
+                    dialog.getBoundingClientRect().height, dialog.scrollTop, parent.scrollY];
+                }
+              };
+            """)
+        self.context.route('**/pet/pet.js?*', instrument)
+
+    def shop_frame(self):
+        self.ui.locator('#food').wait_for()
+        frame = self.page.frames[1]
+        frame.wait_for_function("""window.shopTest && [...document.querySelectorAll('button.pet:not([hidden])')]
+            .every(p => !p.disabled) && !document.querySelector('#food').disabled""")
+        return frame
+
+    def test_shop_initial_target_and_focus_for_each_ownership_count(self):
+        self.control_shop_jumps()
+        for who in ['student', 'test']:
+            with self.subTest(profile=who):
+                self.ui_start(who)
+                for count, target in enumerate(['shiba', 'sloth', 'bear'], 1):
+                    if count > 1:
+                        self.ui.locator(f'[data-adopt="{target}"]').click()
+                    expect(self.ui.locator('#pet-list option')).to_have_count(count)
+                    frame = self.shop_frame()
+                    other = 'shiba' if count > 1 else target
+                    # Explicitly select a different resident than the latest adoption.
+                    if count > 1:
+                        self.ui.locator('#pet-list').select_option(other)
+                    frame.wait_for_function("!document.querySelector('#food').disabled")
+                    for kind in ['food', 'toy']:
+                        self.ui.locator('#'+kind).tap()
+                        self.assertEqual(frame.evaluate('document.activeElement.id'), 'shop-title')
+                        self.assertEqual(self.ui.locator('#shop-target').input_value(), other)
+                        self.assertEqual(self.ui.locator('#shop-target-label').is_visible(), count > 1)
+                        if count > 1:
+                            self.ui.locator('#shop-target').select_option(target)
+                            self.assertIn({'sloth': 'なまけもの', 'bear': 'くま'}[target],
+                                          self.ui.locator('#shop-title').inner_text())
+                        scroll = self.page.evaluate('scrollY')
+                        self.ui.locator('#shop-cancel').click()
+                        self.assertEqual(frame.evaluate('document.activeElement.id'), kind)
+                        self.assertAlmostEqual(self.page.evaluate('scrollY'), scroll, delta=1)
+                self.page.locator('#pet-home').click()
+
+    def test_shop_jump_phases_hold_layout_and_commit_once(self):
+        self.page.set_viewport_size({'width': 390, 'height': 844})
+        self.control_shop_jumps()
+        self.ui_start()
+        self.ui.locator('[data-adopt="sloth"]').click()
+        self.ui.locator('[data-adopt="bear"]').click()
+        frame = self.shop_frame()
+        frame.evaluate('shopTest.pause()')
+        for phase, kind, item, target, price, points in [
+            ('ready', 'food', 'meal', 'shiba', 50, 3),
+            ('air', 'toy', 'ball', 'sloth', 80, 5),
+            ('land', 'food', 'snack', 'bear', 80, 5),
+        ]:
+            with self.subTest(phase=phase):
+                frame.evaluate('shopTest.pause()')
+                if phase != 'air':
+                    self.ui.locator('#pet-list').select_option(target)
+                    frame.wait_for_function("!document.querySelector('#food').disabled")
+                    self.assertEqual(frame.evaluate('([id, phase]) => shopTest.jump(id, phase)', [target, phase]),
+                                     'jump_'+phase)
+                select = self.ui.locator('#shop-target')
+                if phase == 'air':
+                    # Switch to a pet already in the air while the modal is open.
+                    self.assertEqual(frame.evaluate('shopTest.jump("sloth", "air")'), 'jump_air')
+                self.ui.locator('#'+kind).tap()
+                if phase == 'air':
+                    select.select_option(target)
+                expect(self.ui.locator(f'[data-item="{item}"]')).to_be_enabled()
+                frame.evaluate('shopTest.step(1.3)')
+                resting = frame.evaluate('shopTest.layout()')
+                frame.evaluate('({target, phase}) => shopTest.jump(target, phase)', dict(target=target, phase=phase))
+                jumping = frame.evaluate('shopTest.layout()')
+                button = self.ui.locator(f'[data-item="{item}"]')
+                expect(button).to_be_enabled()
+                before = self.ledger()
+                # Same-turn clicks cover rapid repeats as well as a different product.
+                button.evaluate("""b => {
+                  b.click(); b.click();
+                  for (const product of document.querySelectorAll('#items button')) product.click();
+                  const select = document.querySelector('#shop-target');
+                  select.value = select.value === 'bear' ? 'shiba' : 'bear';
+                  select.dispatchEvent(new Event('change'));
+                }""")
+                expect(button).to_be_disabled()
+                expect(select).to_be_disabled()
+                self.assertEqual(select.input_value(), target)
+                self.assertEqual(before, self.ledger())
+                reserved = frame.evaluate('shopTest.layout()')
+                for geometry in [jumping, reserved]:
+                    for prior, current in zip(resting, geometry, strict=True):
+                        self.assertAlmostEqual(prior, current, delta=1)
+                self.assertEqual(self.ui.locator('.item-reason').all_text_contents(),
+                                 [''] * self.ui.locator('.item-reason').count())
+                self.assertEqual(self.ui.locator('#shop-message').inner_text(), '')
+                frame.evaluate('shopTest.step(1.3)')
+                frame.wait_for_function("!document.querySelector('#shop').open")
+                after = self.ledger()
+                self.assertEqual(len(after['transactions']), len(before['transactions']) + 1)
+                self.assertEqual(len(after['spends']), len(before['spends']) + 1)
+                purchase = next(t for t in after['transactions'] if t['id'] not in {b['id'] for b in before['transactions']})
+                self.assertEqual((purchase['petId'], purchase['itemId'], purchase['amount']), (target, item, price))
+                self.assertEqual(after['balance'], before['balance'] - price)
+                old = next(s for s in before['states'] if s['profile'] == 'student')
+                new = next(s for s in after['states'] if s['profile'] == 'student')
+                self.assertEqual(new['pets'][target]['points'], old['pets'][target]['points'] + points)
+                self.assertEqual(new['selectedPetId'], target)
+                self.assertEqual(frame.evaluate('document.activeElement.id'), kind)
+                frame.evaluate('shopTest.step(3.1)')
+
+        self.ui.locator('#toy').tap()
+        frame.evaluate('shopTest.overdue(); shopTest.step(.2)')
+        self.assertTrue(all(state != 'jump' for state, _, _ in frame.evaluate('shopTest.models()')))
+        self.ui.locator('#shop-cancel').click()
+        frame.evaluate('shopTest.step(.05)')
+        self.assertTrue(all(deadline > clock for _, clock, deadline in frame.evaluate('shopTest.models()')))
+
+    def test_shop_reservation_close_hidden_save_failure_and_departure(self):
+        self.control_shop_jumps()
+        self.ui_start('test', 0)
+        frame = self.shop_frame()
+        frame.evaluate('shopTest.pause()')
+        before = self.ledger()
+        self.ui.locator('#food').click()
+        frame.evaluate("""() => {
+          const item = document.querySelector('[data-item="meal"]');
+          shopTest.jump('shiba', 'ready'); item.click();
+          document.querySelector('#shop-cancel').click();
+          document.querySelector('#food').click();
+          document.querySelector('[data-item="meal"]').click();
+        }""")
+        # The queued close event belongs to the cancelled dialog, not its successor.
+        frame.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        expect(self.ui.locator('[data-item="meal"]')).to_be_disabled()
+        frame.evaluate("""() => {
+          Object.defineProperty(document, 'hidden', {configurable:true, value:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        expect(self.ui.locator('[data-item="meal"]')).to_be_enabled()
+        frame.evaluate('shopTest.step(1.3)')
+        resumed = self.ledger()
+        for key in ['transactions', 'spends', 'balance']:
+            self.assertEqual(before[key], resumed[key])
+        self.assertEqual(resumed['states'][0]['pets']['shiba']['points'], 0)
+
+        self.page.evaluate("""() => {
+          window.shopTestAdd = IDBObjectStore.prototype.add;
+          IDBObjectStore.prototype.add = function(value) {
+            if(this.name === 'coinSpends') throw new Error('synthetic transaction failure');
+            return shopTestAdd.call(this, value);
+          };
+        }""")
+        frame.evaluate("""() => {
+          shopTest.jump('shiba', 'air');
+          document.querySelector('[data-item="meal"]').click();
+          shopTest.step(1.3);
+        }""")
+        expect(self.ui.locator('#shop-message')).to_contain_text('保存できませんでした')
+        expect(self.ui.locator('#shop-save-retry')).to_be_visible()
+        self.assertEqual(resumed, self.ledger())
+        self.page.evaluate('() => { IDBObjectStore.prototype.add = shopTestAdd; }')
+        self.ui.locator('#shop-save-retry').click()
+        expect(self.ui.locator('[data-item="meal"]')).to_be_enabled()
+
+        frame.evaluate("shopTest.jump('shiba', 'land'); document.querySelector('[data-item=meal]').click()")
+        self.page.locator('#pet-home').click()
+        self.page.locator('#open-pet').click()
+        frame = self.shop_frame()
+        after_departure = self.ledger()
+        for key in ['transactions', 'spends', 'balance']:
+            self.assertEqual(before[key], after_departure[key])
+        self.ui.locator('#food').click()
+        frame.evaluate("""() => {
+          shopTest.jump('shiba', 'air');
+          document.querySelector('[data-item="meal"]').click();
+          shopTest.step(1.3);
+        }""")
+        frame.wait_for_function("!document.querySelector('#shop').open")
+        self.page.locator('#pet-home').click()
+        self.page.locator('#open-pet').click()
+        frame = self.shop_frame()
+        after = self.ledger()
+        self.assertEqual(len(after['transactions']), len(before['transactions']) + 1)
+        self.assertEqual(len(after['spends']), len(before['spends']) + 1)
+        self.assertEqual(after['balance'], before['balance'])
+
+        # The maintenance operation rejects an open shop. Closing it allows the
+        # normal reset to replace the iframe and epoch without reviving a request.
+        self.ui.locator('#food').click()
+        frame.evaluate("shopTest.pause(); shopTest.jump('shiba', 'ready'); document.querySelector('[data-item=meal]').click()")
+        self.page.evaluate("resetTestGame('pet')")
+        expect(self.page.locator('#test-pet-status')).to_contain_text('終了してから')
+        self.ui.locator('#shop-cancel').click()
+        self.page.locator('#pet-home').click()
+        self.page.locator('#open-pet').click()
+        self.shop_frame()
+        self.page.wait_for_function('petPending===0')
+        self.page.evaluate("document.querySelector('#test-pet-reset').click()")
+        expect(self.page.locator('#test-pet-status')).to_contain_text('初期化しました')
+        self.ui.locator('[data-adopt="shiba"]').click()
+        new_frame = self.shop_frame()
+        new_frame.evaluate('shopTest.step(1.3)')
+        reset = self.ledger()
+        self.assertEqual([t['action'] for t in reset['transactions']], ['adopt-free'])
+        self.assertNotEqual(next(s['epoch'] for s in reset['states'] if s['profile'] == 'test'),
+                            next(s['epoch'] for s in after['states'] if s['profile'] == 'test'))
+
+    def test_shop_landing_checks_changes_from_another_tab(self):
+        self.control_shop_jumps()
+        self.ui_start('student', 200)
+        frame = self.shop_frame()
+        frame.evaluate('shopTest.pause()')
+        self.ui.locator('#food').click()
+        button = self.ui.locator('[data-item="meal"]')
+        frame.evaluate("shopTest.jump('shiba', 'air')")
+        button.evaluate('b => b.click()')
+        before = self.ledger()
+        expect(button).to_be_disabled()
+
+        tab = self.context.new_page()
+        try:
+            tab.goto(self.url)
+            tab.wait_for_function('appReady')
+            # Use a synthetic independent DB connection while the original tab
+            # receives no focus/resume event or local balance refresh.
+            tab.evaluate("""() => runnerTransaction(['reviewEvents'], tx => tx.objectStore('reviewEvents').clear())""")
+            frame.evaluate('shopTest.step(1.3)')
+            expect(self.ui.locator('#shop-message')).to_contain_text('コインが足りません')
+            after = self.ledger()
+            self.assertEqual(after['balance'], 0)
+            self.assertEqual(after['transactions'], before['transactions'])
+            self.assertEqual(after['spends'], before['spends'])
+            self.assertFalse(self.ui.locator('.item-prop[data-item]').count())
+        finally:
+            tab.close()
 
     def verify_competition(self, game, balance):
         self.install()
