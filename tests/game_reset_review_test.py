@@ -181,6 +181,15 @@ class GameResetReviewTest(unittest.TestCase):
         self.page.wait_for_function('window.renderHeld&&window.connections.length>0')
         self.assertTrue(self.page.evaluate('connections.every(c=>!c.resetting&&c.busy)'))
         self.assertTrue(self.page.evaluate("document.querySelector('#pet').inert"))
+        # Bridge connectivity is permitted here, but maintenance stays locked until render completion.
+        self.assertEqual(self.page.evaluate("""async()=>{
+          const snapshot=snapshotAllStores,confirm=window.confirm;let snapshots=0,confirmations=0;
+          snapshotAllStores=async()=>{snapshots++;return snapshot()};
+          window.confirm=()=>{confirmations++;return true};
+          try{await exportBackup();await applySelectedReset();await applyFullReset();await applyRestore();}
+          finally{snapshotAllStores=snapshot;window.confirm=confirm;}
+          return [snapshots,confirmations,resetting,!!gameResetOperation];
+        }"""),[0,0,False,True])
         self.assertTrue(self.page.evaluate("async()=>{try{await oldBridge.transact('load');return false}catch{return true}}"))
         self.page.evaluate('finishRender()');self.page.wait_for_function('!resetting&&!gameResetOperation')
         self.page.frame_locator('#pet iframe').locator('[data-adopt="shiba"]').click()
