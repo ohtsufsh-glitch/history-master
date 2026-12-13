@@ -140,6 +140,7 @@ class ImageRecovery(unittest.TestCase):
         result=self.f.locator('#shop-title').evaluate("e=>{const s=getComputedStyle(e);return {focused:document.activeElement===e,outline:s.outline,shadow:s.boxShadow,border:s.border}}")
         self.page.screenshot(path=CAPTURES/'before-shop.png', full_page=True)
         (CAPTURES/'before-title.json').write_text(json.dumps(result,indent=2))
+        print('Shop title before:', json.dumps(result))
         self.assertTrue(result['focused'])
 
     def test_transient_multiple_sleep_and_followup(self):
@@ -177,11 +178,16 @@ class ImageRecovery(unittest.TestCase):
         self.assertEqual(self.f.evaluate("Object.keys(__residents.get('sloth').partialImages).length"), 20)
         self.assertEqual(self.snapshot(), before)
         self.f.select_option('#pet-list', 'shiba')
-        self.f.wait_for_function('!document.querySelector("#stroke").disabled')
+        self.f.wait_for_function('__idle() && !document.querySelector("#stroke").disabled')
+        # A healthy resident may be jumping while another resident has an image
+        # error. The existing stroke is deferred until landing, so wait for the
+        # persisted result rather than an idle saving flag before it even starts.
+        self.f.evaluate("__residents.get('shiba').model.enter('jump')")
         self.f.locator('#stroke').evaluate('e=>e.click()')
+        self.f.wait_for_function("document.querySelector('#points').textContent==='5 / 40 Pt'", polling=10)
         self.f.wait_for_function('__idle()')
         saved = self.snapshot()
-        self.assertEqual(saved['states'][1]['pets']['shiba']['points'], 5)
+        self.assertEqual(next(s for s in saved['states'] if s['profile']=='test')['pets']['shiba']['points'], 5)
         self.page.screenshot(path=CAPTURES / 'failed.png', full_page=True)
         for key in counts:
             self.page.unroute('**/assets/pet/' + key + '.webp*')
@@ -432,7 +438,9 @@ class ImageRecovery(unittest.TestCase):
             self.assertIsNotNone(title.get_attribute('autofocus'))
             self.assertEqual(title.evaluate('e=>getComputedStyle(e).outlineStyle'), 'none')
             self.page.screenshot(path=CAPTURES/('after-shop-'+button+'.png'), full_page=True)
-            (CAPTURES/('after-title-'+button+'.json')).write_text(json.dumps(title.evaluate("e=>({focused:document.activeElement===e,outline:getComputedStyle(e).outline,shadow:getComputedStyle(e).boxShadow,border:getComputedStyle(e).border})"),indent=2))
+            result=title.evaluate("e=>({focused:document.activeElement===e,outline:getComputedStyle(e).outline,shadow:getComputedStyle(e).boxShadow,border:getComputedStyle(e).border})")
+            (CAPTURES/('after-title-'+button+'.json')).write_text(json.dumps(result,indent=2))
+            print('Shop title after '+button+':', json.dumps(result))
             self.page.keyboard.press('Tab')
             self.assertTrue(self.f.locator('#shop-target').evaluate('e=>document.activeElement===e'))
             self.assertNotEqual(self.f.locator('#shop-target').evaluate('e=>getComputedStyle(e).outlineStyle'), 'none')
