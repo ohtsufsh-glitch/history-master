@@ -1,0 +1,32 @@
+[
+  [
+    "chromium",
+    "iphone-portrait",
+    "pass"
+  ],
+  [
+    "chromium",
+    "iphone-landscape",
+    "pass"
+  ],
+  [
+    "chromium",
+    "ipad-portrait",
+    "pass"
+  ],
+  [
+    "chromium",
+    "ipad-landscape",
+    "pass"
+  ],
+  [
+    "chromium",
+    "split",
+    "pass"
+  ],
+  [
+    "chromium",
+    "large-text",
+    "pass"
+  ]
+]

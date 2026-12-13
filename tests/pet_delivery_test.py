@@ -12,7 +12,7 @@ import json
 
 class DeliveryTest(unittest.TestCase):
     def test_old_new_and_unknown_releases(self):
-        for version,candidate in [('v1.7.88','original'),('v1.7.89','q90'),('v1.7.90','q90')]:
+        for version,candidate in [('v1.7.88','original'),('v1.7.89','q90'),('v1.7.90','q90'),('v1.7.91','q90')]:
             rows=audit.manifest(version)
             self.assertEqual(len(rows),63)
             for key,row in rows.items():
@@ -23,7 +23,7 @@ class DeliveryTest(unittest.TestCase):
         with self.assertRaises(ValueError):audit.manifest('v1.7.999')
 
     def test_full_audit_and_invalid_identifiers(self):
-        for version in ['v1.7.88','v1.7.89','v1.7.90']:
+        for version in ['v1.7.88','v1.7.89','v1.7.90','v1.7.91']:
             rows=audit.manifest(version)
             hashes={k:v['sha256'] for k,v in rows.items()}
             def fetch(path):
