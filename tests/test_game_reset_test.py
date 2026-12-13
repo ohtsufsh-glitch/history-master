@@ -106,6 +106,7 @@ class GameResetTest(unittest.TestCase):
             f.locator('#stroke').click()
             self.page.wait_for_function("async()=>{const p=(await readAll('petStates')).find(x=>x.profile==='test');return p.pets.shiba.strokes===1}")
             for control,item in [('food','meal'),('toy','ball')]:
+                self.page.wait_for_function("control=>formalPet.frame.contentDocument.getElementById(control).getAttribute('aria-disabled')==='false'",arg=control)
                 f.locator('#'+control).click();f.locator('[data-item="'+item+'"]').click()
                 f.locator('#shop').wait_for(state='hidden')
             self.page.wait_for_function("async()=>(await readAll('petTransactions')).filter(t=>t.profile==='test').length===3")
