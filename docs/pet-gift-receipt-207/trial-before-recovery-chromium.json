@@ -1,0 +1,27 @@
+{
+  "mode": "trial",
+  "browser": "chromium",
+  "title": "プレゼントを開けたよ！",
+  "text": "1個ゲット！\n\n1種類のプレゼントを獲得\n\n×1\nキャンディ\n\n★\n\nNEW\n\n累積所持 1個",
+  "pending": [
+    {
+      "id": "9a1bcd1a-c4eb-483d-ab60-3ca2aa0c2643",
+      "at": 1797200345140,
+      "complete": false,
+      "groups": [
+        {
+          "giftId": "gift_candy",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        }
+      ]
+    }
+  ],
+  "style": {
+    "focused": true,
+    "outline": "rgb(68, 51, 39) none 3px",
+    "outlineStyle": "none"
+  },
+  "baseline": "d4e601077cef228d4fabee597f4b7a51ec494f2d"
+}

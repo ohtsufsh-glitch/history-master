@@ -1,0 +1,12 @@
+{
+  "mode": "formal",
+  "browser": "chromium",
+  "title": "未開封のプレゼント",
+  "text": "まとめて開ける（1個）\n\nしば犬が発見\n\n2026/12/14 7:18:42\n\n開ける",
+  "pending": [],
+  "style": {
+    "focused": true,
+    "outline": "rgb(68, 51, 39) none 3px",
+    "outlineStyle": "none"
+  }
+}

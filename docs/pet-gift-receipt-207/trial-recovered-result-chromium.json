@@ -1,0 +1,26 @@
+{
+  "mode": "trial",
+  "browser": "chromium",
+  "title": "前回の開封結果",
+  "text": "1個獲得済み\n\n1種類のプレゼントを獲得済み\n\n前回の結果を表示しています。もう獲得しているプレゼントです。\n\n開けた日時：2026/12/14 7:20:38\n\n×1\nマカロン\n\n★\n\nNEW\n\n累積所持 1個",
+  "pending": [
+    {
+      "id": "7b6f03a5-704c-4b55-8756-52e027add664",
+      "at": 1797200438851,
+      "complete": false,
+      "groups": [
+        {
+          "giftId": "gift_macaron",
+          "count": 1,
+          "isNew": true,
+          "total": 1
+        }
+      ]
+    }
+  ],
+  "style": {
+    "focused": true,
+    "outline": "rgb(68, 51, 39) none 3px",
+    "outlineStyle": "none"
+  }
+}

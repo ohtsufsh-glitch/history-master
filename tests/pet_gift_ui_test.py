@@ -221,10 +221,10 @@ class GiftAcquisitionUITest(unittest.TestCase):
         self.ui.get_by_role('button',name=name,exact=single).first.click()
         expect(self.ui.locator('.gift-result-total')).to_be_visible()
 
-    def check(self, counts, totals=None):
+    def check(self, counts, totals=None, recovered=False):
         totals = totals or counts
-        expect(self.ui.locator('.gift-result-total')).to_have_text(f'{sum(counts)}個ゲット！')
-        expect(self.ui.locator('.gift-result-summary p').nth(1)).to_have_text(f'{len(counts)}種類のプレゼントを獲得')
+        expect(self.ui.locator('.gift-result-total')).to_have_text(f'{sum(counts)}個'+('獲得済み' if recovered else 'ゲット！'))
+        expect(self.ui.locator('.gift-result-summary p').nth(1)).to_have_text(f'{len(counts)}種類のプレゼントを'+('獲得済み' if recovered else '獲得'))
         cards=self.ui.locator('#gift-content .gift-card')
         expect(cards).to_have_count(len(counts))
         self.assertCountEqual(cards.locator('.gift-count-badge').all_text_contents(),[f'×{n}' for n in counts])
@@ -268,7 +268,7 @@ class GiftAcquisitionUITest(unittest.TestCase):
         else:
             self.page.wait_for_function("document.querySelector('#save-status').textContent.includes('保存されます')")
             self.page.evaluate("async v=>window.giftStore=await import('/pet/gift-storage.js?v='+v)", APP_VERSION[1:])
-        self.ui.locator('#gift-inbox').click();self.check([5])
+        self.ui.locator('#gift-inbox').click();self.check([5],recovered=True)
         self.assertEqual(self.state()['rows'],before)
         self.close();expect(self.ui.locator('#gift-inbox')).to_be_focused()
         self.assertEqual(self.state()['rows'],[])
@@ -324,7 +324,7 @@ class GiftAcquisitionUITest(unittest.TestCase):
         self.assertEqual(sorted(sum(g['count'] for g in r['groups']) for r in self.state()['rows']),[2,3])
         self.close()
         # The older receipt is still available through the enabled zero-count entry.
-        self.ui.locator('#gift-inbox').click();self.check([3],[3]);self.close()
+        self.ui.locator('#gift-inbox').click();self.check([3],[3],recovered=True);self.close()
         self.add(['gift_candy']);self.ui.locator('#gift-inbox').click()
         expect(self.ui.get_by_role('button',name='まとめて開ける（1個）')).to_be_visible()
         if mode=='formal':
@@ -334,7 +334,7 @@ class GiftAcquisitionUITest(unittest.TestCase):
         self.ui.get_by_role('button',name='まとめて開ける（1個）').click()
         expect(self.ui.locator('#gift-content')).to_contain_text('別の画面で開封済みです。')
         expect(self.ui.locator('.gift-result-summary')).to_have_count(0)
-        self.ui.get_by_role('button',name='確定済み結果を確認').click();self.check([1]);self.close();second.close()
+        self.ui.get_by_role('button',name='確定済み結果を確認').click();self.check([1],recovered=True);self.close();second.close()
 
     def test_formal_other_tab_changes_actual_count(self): self.race('formal')
     def test_trial_other_tab_changes_actual_count(self): self.race('trial')

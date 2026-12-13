@@ -1,0 +1,12 @@
+{
+  "mode": "formal",
+  "browser": "chromium",
+  "title": "プレゼントずかん",
+  "text": "1／25種類\n\nお菓子 1／5\nマカロン\n\n★\n\n1個\n\n未獲得\n\n★\n\n未獲得\n\n★★\n\n未獲得\n\n★★★\n\n未獲得\n\n★★★★\n\nおもちゃ 0／5\n\n未獲得\n\n★\n\n未獲得\n\n★\n\n未獲得\n\n★★\n\n未獲得\n\n★★★\n\n未獲得\n\n★★★★\n\nしば犬限定\n\n家具 0／5\n\n未獲得\n\n★\n\n未獲得\n\n★\n\n未獲得\n\n★★\n\n未獲得\n\n★★★\n\n未獲得\n\n★★★★\n\nなまけもの限定\n\n本 0／5\n\n未獲得\n\n★\n\n未獲得\n\n★\n\n未獲得\n\n★★\n\n未獲得\n\n★★★\n\n未獲得\n\n★★★★\n\nアクセサリー 0／5\n\n未獲得\n\n★\n\n未獲得\n\n★\n\n未獲得\n\n★★\n\n未獲得\n\n★★★\n\n未獲得\n\n★★★★\n\nくま限定",
+  "pending": [],
+  "style": {
+    "focused": true,
+    "outline": "rgb(68, 51, 39) none 3px",
+    "outlineStyle": "none"
+  }
+}

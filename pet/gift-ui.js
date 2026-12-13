@@ -1,8 +1,8 @@
-import { GIFTS, CATEGORIES } from './gift-config.js?v=1.7.95';
-import { CHARACTERS } from './config.js?v=1.7.95';
+import { GIFTS, CATEGORIES } from './gift-config.js?v=1.7.96';
+import { CHARACTERS } from './config.js?v=1.7.96';
 const $=id=>document.getElementById(id);
 const names=id=>CHARACTERS[id]?.name||id;
-const box=open=>`../assets/pet/gifts/gift_box_${open?'open':'closed'}.webp?v=1.7.95`;
+const box=open=>`../assets/pet/gifts/gift_box_${open?'open':'closed'}.webp?v=1.7.96`;
 const date=at=>new Date(at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
 function node(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
 function button(text,fn){const b=node('button',text);b.type='button';b.onclick=fn;return b;}
@@ -17,6 +17,7 @@ function stars(g){return node('p','★'.repeat(g.rarity),g.rarity===4?'gift-ur':
 export function mount({refresh,residents,busy,store}) {
   const dialog=$('gift-dialog'),content=$('gift-content');
   let meta,locked=false,opener,resultId,retryAction,closeRequested=null,resultDisplayed=false,noticeKind=null;
+  let dialogSession=0,closing=false;
   function clearError(){for(const id of ['gift-error','gift-dialog-error'])$(id).textContent='';for(const id of ['gift-retry','gift-dialog-retry'])$(id).hidden=true;retryAction=null;}
   function failure(error,fn,options){
     const message=(options.message?.()||'')+error.message;
@@ -28,7 +29,7 @@ export function mount({refresh,residents,busy,store}) {
     if(locked)return;locked=true;
     try{const result=await fn();if(!options.background)clearError();return result;}
     catch(e){if(!options.background||!retryAction)failure(e,fn,options);if(options.background)clearAnimations();}
-    finally{locked=false;if(closeRequested){const request=closeRequested;closeRequested=null;void close(request.allowAck);}}
+    finally{locked=false;if(closeRequested){const request=closeRequested;closeRequested=null;void run(()=>finishClose(request));}}
   }
   if($('gift-dialog-fail')) $('gift-dialog-fail').onclick=()=>{store.injectFailure(true);$('gift-dialog-fault-status').textContent='開発用：保存失敗中';};
   if($('gift-dialog-recover')) $('gift-dialog-recover').onclick=()=>{store.injectFailure(false);$('gift-dialog-fault-status').textContent='保存を復旧しました。もう一度試してください。';};
@@ -44,18 +45,34 @@ export function mount({refresh,residents,busy,store}) {
     $('gift-inbox').setAttribute('aria-label',`プレゼント（${m.unopened}）`);
     $('gift-book').setAttribute('aria-label',`プレゼントずかん（${Object.keys(m.counts).length}／25）`);
   }
-  function show(title){dialog.classList.remove('gift-results');$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){opener=document.activeElement;dialog.showModal();}dialog.scrollTop=0; $('gift-title').focus({preventScroll:true});}
-  async function close(allowAck=true){
-    if(locked){closeRequested={allowAck:!!allowAck&&resultDisplayed};return;}
-    await run(async()=>{
+  function show(title){resultId=null;resultDisplayed=false;dialog.classList.remove('gift-results');$('gift-title').textContent=title;content.replaceChildren();if(!dialog.open){++dialogSession;opener=document.activeElement;dialog.showModal();}dialog.scrollTop=0; $('gift-title').focus({preventScroll:true});}
+  async function finishClose(request){
+    // A saved retry belongs to one displayed receipt and one dialog session.
+    if(closing||request.session!==dialogSession||!dialog.open)return;
+    if(request.allowAck&&request.id!==resultId)return;
+    closing=true;
+    try{
       // A failed/unfinished display must remain in the durable pending inbox.
-      if(allowAck&&resultId&&resultDisplayed)await store.acknowledge(resultId);
+      if(request.allowAck&&request.id&&resultDisplayed)await store.acknowledge(request.id);
+      if(request.session!==dialogSession)return;
       resultId=null;resultDisplayed=false;dialog.close();const destination=opener?.isConnected&&!opener.closest('[hidden]')?opener:$('gift-inbox');destination?.focus({preventScroll:true});
-    });
+    }finally{closing=false;}
   }
-  $('gift-close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
-  async function results(result,animate=false){
-    if(!result){show('開封状態が更新されました');content.append(node('p','別の画面で開封済みです。'),button('確定済み結果を確認',inbox));return;}resultId=result.id;resultDisplayed=false;show(result.complete?'25種類コンプリート！ おめでとう！':'プレゼントを開けたよ！');
+  async function close(allowAck=true){
+    if(closing)return;
+    const request={session:dialogSession,id:resultId,allowAck:!!allowAck&&resultDisplayed};
+    // Repeated early closes must not become an acknowledgement after rendering.
+    if(locked){closeRequested??=request;return;}
+    await run(()=>finishClose(request));
+  }
+  $('gift-close').onclick=()=>void close();dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
+  async function results(result,animate=false,recovered=false){
+    if(!result){show('開封状態が更新されました');content.append(node('p','別の画面で開封済みです。'),button('確定済み結果を確認',inbox));return;}
+    show(recovered?'前回の開封結果':result.complete?'25種類コンプリート！ おめでとう！':'プレゼントを開けたよ！');resultId=result.id;
+    if(recovered){
+      content.append(node('p','前回の結果を表示しています。もう獲得しているプレゼントです。'),node('p',`開けた日時：${date(result.at)}`));
+      if(result.complete)content.append(node('p','25種類コンプリート！ おめでとう！'));
+    }
     if(result.complete){const claim=await store.claimCelebration();if(claim.animate){const cheer=node('p','★ ★ ★ 25種類あつまったよ！ ★ ★ ★','gift-celebrate');content.append(cheer);}}
     const stage=image(box(false),'プレゼント箱');content.append(stage);
     if(animate){stage.classList.add('gift-shake');await new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:900));}
@@ -63,7 +80,7 @@ export function mount({refresh,residents,busy,store}) {
     const opened=image(box(true),'開いたプレゼント箱');opened.classList.add('gift-result-box');stage.replaceWith(opened);
     // Only the committed receipt describes what this operation actually acquired.
     const summary=node('div',null,'gift-result-summary');
-    summary.append(node('p',`${result.groups.reduce((n,g)=>n+g.count,0)}個ゲット！`,'gift-result-total'),node('p',`${result.groups.length}種類のプレゼントを獲得`));
+    summary.append(node('p',`${result.groups.reduce((n,g)=>n+g.count,0)}個${recovered?'獲得済み':'ゲット！'}`,'gift-result-total'),node('p',`${result.groups.length}種類のプレゼントを${recovered?'獲得済み':'獲得'}`));
     content.prepend(summary);dialog.classList.add('gift-results');dialog.scrollTop=0;
     const grid=node('div',null,'gift-grid');for(const group of result.groups){const g=GIFTS.find(g=>g.id===group.giftId),card=node('section',null,'gift-card');
       const art=node('div',null,'gift-result-art'),badge=node('span',`×${group.count}`,'gift-count-badge');
@@ -84,13 +101,13 @@ export function mount({refresh,residents,busy,store}) {
         const r=await store.openGifts(operation.targets);
         operation.receipt=r.result;operation.saved=true;update(r.meta);
       }
-      const animate=!operation.savedDisplayAttempt;operation.savedDisplayAttempt=true;
-      await results(operation.receipt,animate);
+      const recovered=!!operation.savedDisplayAttempt;operation.savedDisplayAttempt=true;
+      await results(operation.receipt,!recovered,recovered);
     },{message:()=>operation.saved?'開封は保存済みです。確定した結果の表示を復旧します。':'開封を保存できませんでした。もう一度試してください。'});
   }
   async function inbox(){await run(async()=>{
     update((await store.readOfflineNotice()).meta);
-    const p=await store.pending();if(p.rows.length){update(p.meta);await results(p.rows[0]);return;}
+    const p=await store.pending();if(p.rows.length){update(p.meta);await results(p.rows[0],false,true);return;}
     const r=await store.inbox();update(r.meta);show('未開封のプレゼント');
     if(!r.rows.length){content.append(node('p','まだプレゼントはありません。'));return;}
     const snapshot=await store.snapshot();content.append(button(`まとめて開ける（${snapshot.ids.length}個）`,()=>open()));

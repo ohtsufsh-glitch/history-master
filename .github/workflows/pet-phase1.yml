@@ -13,6 +13,7 @@ on:
       - 'tests/pet_gift_formal_test.py'
       - 'tests/pet_gift_review_test.py'
       - 'tests/pet_gift_ui_test.py'
+      - 'tests/pet_gift_receipt_test.py'
       - 'assets/pet/**'
       - 'tests/pet_phase1_test.py'
       - 'tests/pet_care_test.py'
@@ -109,6 +110,7 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_ui_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
           PYTHONPATH=tests python -m unittest -v game_reset_review_test test_game_reset_test
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase1_test.py' -v
@@ -140,6 +142,7 @@ jobs:
           path: |
             /tmp/pet187-captures/*.png
             /tmp/pet202/*
+            /tmp/pet207/*
             docs/pet-phase1/*.png
             /tmp/pet-gift-captures/*.png
             /tmp/pet-gift-ui-captures/*.png
@@ -199,6 +202,7 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_ui_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
           PYTHONPATH=tests python -m unittest -v game_reset_review_test test_game_reset_test
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_q90_test.py' -v
@@ -246,6 +250,7 @@ jobs:
             ${{ runner.temp }}/pet-loading-webkit.json*
             /tmp/pet187-captures/*.png
             /tmp/pet202/*
+            /tmp/pet207/*
             /tmp/pet-legacy-webkit.json
             /tmp/pet-gift-captures/*.png
             /tmp/pet-gift-ui-captures/*.png
