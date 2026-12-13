@@ -312,11 +312,11 @@ class RunnerIntegrationTest(unittest.TestCase):
 
     def test_home_top_and_bottom_entry_show_page_top(self):
         from runner_layout_test import SIZES
-        for width,height in SIZES + [(700,900)]:
+        for width,height,who in [(w,h,p) for w,h in SIZES + [(700,900)] for p in ['student','test']]:
             self.page.set_viewport_size(dict(width=width,height=height))
             for position in ['top','bottom']:
                 with self.subTest(size=(width,height),position=position):
-                    self.page.evaluate("navigateHome('test')")
+                    self.page.evaluate("p=>navigateHome(p)",who)
                     self.page.evaluate("p=>scrollTo(0,p==='top'?0:document.documentElement.scrollHeight)",position)
                     if position=='bottom':self.assertGreater(self.page.evaluate('scrollY'),0)
                     # DOM click avoids Playwright's automatic scrolling of an offscreen home card.
@@ -325,6 +325,11 @@ class RunnerIntegrationTest(unittest.TestCase):
                     self.page.frame_locator('iframe').locator('#runner-toggle').wait_for()
                     self.assertEqual(self.page.evaluate('scrollY'),0)
                     title=self.page.locator('#runner-heading').bounding_box()
+                    if who=='test':
+                        panel=self.page.locator('#test-runner-panel').bounding_box()
+                        self.assertGreaterEqual(title['y'],panel['y']+panel['height'])
+                        self.assertTrue(self.page.locator('#test-runner-reset').is_visible())
+                        title=panel
                     header=self.page.locator('main > header').bounding_box()
                     self.assertGreaterEqual(title['y'],header['y']+header['height'])
                     self.assertLessEqual(title['y']+title['height'],height)
@@ -334,10 +339,10 @@ class RunnerIntegrationTest(unittest.TestCase):
         self.context.close()
         self.context=self.browser.new_context(has_touch=True,viewport=dict(width=390,height=844))
         self.page=self.context.new_page();self.page.goto(self.url);self.page.wait_for_function('appReady')
-        for width,height in [(390,844),(844,390),(820,1180)]:
+        for width,height,who in [(w,h,p) for w,h in [(390,844),(844,390),(820,1180)] for p in ['student','test']]:
             with self.subTest(width=width,height=height):
                 self.page.set_viewport_size(dict(width=width,height=height))
-                self.page.evaluate("navigateHome('test')")
+                self.page.evaluate("p=>navigateHome(p)",who)
                 self.page.locator('#open-runner').scroll_into_view_if_needed()
                 self.assertGreater(self.page.evaluate('scrollY'),300)
                 self.page.locator('#open-runner').tap()
@@ -346,6 +351,11 @@ class RunnerIntegrationTest(unittest.TestCase):
                 # ゲームへの自動移動はせず、タイトルを含むページ先頭を表示。
                 self.assertEqual(self.page.evaluate('scrollY'), 0)
                 title=self.page.locator('#runner-heading').bounding_box()
+                if who=='test':
+                    panel=self.page.locator('#test-runner-panel').bounding_box()
+                    self.assertGreaterEqual(title['y'],panel['y']+panel['height'])
+                    self.assertTrue(self.page.locator('#test-runner-reset').is_visible())
+                    title=panel
                 self.assertGreaterEqual(title['y'],0)
                 self.assertLess(title['y']+title['height'],height)
                 self.page.locator('#formal-character-cards').scroll_into_view_if_needed()

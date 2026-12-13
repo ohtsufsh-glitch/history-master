@@ -192,7 +192,13 @@ class FormalPetUI(formal.FormalPetTest):
             frame.locator(f'[data-adopt="{pet_id}"]').click()
             expect(coins).to_have_text(f'{balance:,}枚')
             expect(frame.locator('#food')).to_be_enabled()
+        # A formal opener can remain natively enabled during paid presentation
+        # to retain focus. Wait for its actual accessible availability as well.
+        expect(frame.locator('#food')).to_have_attribute('aria-disabled','false')
+        frame.locator('#food').scroll_into_view_if_needed()
+        self.page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         frame.locator('#food').click()
+        expect(frame.locator('#shop')).to_be_visible()
         expect(frame.locator('#shop-coins')).to_have_text('1,234,565,890枚')
         self.page.evaluate("""() => {
           window.putSpend = IDBObjectStore.prototype.add;
