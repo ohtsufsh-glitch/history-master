@@ -964,10 +964,11 @@ function imageSlot(task, entity, controller, frame) {
 }
 function pumpImages() {
   while (imageActive < IMAGE_CONCURRENCY && imageQueue.length) {
-    // All owned sleep requests settle (including failures) before background work.
+    // All initial sleep requests settle before background work; retries keep
+    // priority without blocking healthy residents from using the other slots.
     let priority = imageQueue.findIndex(job => job.priority);
     if (priority < 0) {
-      if ([...residents.values()].some(e => e.imageStatus === 'loading' && !e.partialImages.sleep && !e.sleepSettled)) return;
+      if ([...residents.values()].some(e => e.imageStatus === 'loading' && !e.partialImages.sleep && !e.sleepInitialSettled)) return;
       // Two selected dispatches, then one round-robin non-selected dispatch.
       // Priority is read at dispatch time; selection never aborts an active job.
       const selected = imageQueue.findIndex(job => job.entity.id === selectedId);
@@ -1046,7 +1047,7 @@ async function loadImages(entity) {
   const controller = new AbortController();
   const attempt = entity.imageRetry ?? 0;
   const started = performance.now(), deadline = started + IMAGE_ATTEMPT_MS;
-  entity.sleepSettled = !!entity.partialImages.sleep;
+  entity.sleepInitialSettled = entity.sleepSettled = !!entity.partialImages.sleep;
   entity.imageController = controller; entity.imageStatus = 'loading'; entity.imageError = null;
   let timedOut = false, failure = null;
   const current = () => residents.get(entity.id) === entity && entity.imageController === controller;
@@ -1079,6 +1080,11 @@ async function loadImages(entity) {
           if (lastError) imageDiagnostic(detail(lastError, frame, count, 'recovered'));
           return;
         } catch (error) {
+          // Only the first sleep result is a shared barrier. Release it before
+          // retry backoff; a long retry must leave slots for healthy residents.
+          if (current() && frame === 'sleep' && count === 1) {
+            entity.sleepInitialSettled = true; pumpImages();
+          }
           check();
           lastError = error;
           const retry = error.retryable && count <= IMAGE_RETRY_DELAYS.length;
@@ -1098,7 +1104,7 @@ async function loadImages(entity) {
       }
     } finally {
       if (current() && frame === 'sleep') {
-        entity.sleepSettled = true;
+        entity.sleepInitialSettled = entity.sleepSettled = true;
         updateImageStatus(); layout(); renderCare(); schedule(); pumpImages();
       }
     }
@@ -1126,7 +1132,7 @@ async function loadImages(entity) {
     clearTimeout(timer);
     // A previous attempt must never settle or repaint a replacement attempt.
     if (current()) {
-      entity.sleepSettled = true;
+      entity.sleepInitialSettled = entity.sleepSettled = true;
       updateImageStatus(); layout(); renderCare(); schedule();
     }
     pumpImages();

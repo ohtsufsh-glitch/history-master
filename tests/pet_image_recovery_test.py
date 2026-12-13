@@ -451,5 +451,218 @@ class ImageRecovery(unittest.TestCase):
             self.f.wait_for_function('id=>document.activeElement.id===id', arg=button)
 
 
+class SleepRetryScheduling(unittest.TestCase):
+    """Shared deadlines and first-sleep barrier; all fault hooks are served only."""
+    setUpClass = classmethod(ImageRecovery.setUpClass.__func__)
+    tearDownClass = classmethod(ImageRecovery.tearDownClass.__func__)
+    ready = ImageRecovery.ready
+    install = ImageRecovery.install
+    tearDown = ImageRecovery.tearDown
+    seed = ImageRecovery.seed
+    enter = ImageRecovery.enter
+    finish = ImageRecovery.finish
+    states = ImageRecovery.states
+    snapshot = ImageRecovery.snapshot
+    fault = ImageRecovery.fault
+    BASE = '24869286bcace0bce6879da8805adcb5552651af'
+
+    def setUp(self):
+        ImageRecovery.setUp(self)
+        self.seed(3)
+        self.scale_deadlines()
+
+    def scale_deadlines(self):
+        # Scale EVERY resident, including both healthy residents. Preserve the
+        # exact ratios: 15000/45000/200/500 -> 600/1800/8/20 (factor .04).
+        self.source = self.source.replace('IMAGE_TIMEOUT_MS = 15000', 'IMAGE_TIMEOUT_MS = 600').replace(
+            'IMAGE_ATTEMPT_MS = 45000', 'IMAGE_ATTEMPT_MS = 1800').replace(
+            'IMAGE_RETRY_DELAYS = [200, 500]', 'IMAGE_RETRY_DELAYS = [8, 20]')
+
+    def instrument(self):
+        source = ImageRecovery.instrument(self)
+        source = 'window.__reviewActive=new Set();window.__reviewDispatches=[];window.__reviewEnds={};window.__reviewStarts={};\n' + source
+        source = source.replace('deadline = started + IMAGE_ATTEMPT_MS;',
+            'deadline = started + IMAGE_ATTEMPT_MS; window.__reviewStarts[entity.id]=started;')
+        source = source.replace('const run = async () => {', """const run = async () => {
+          const key=entity.id+'/'+frame;
+          const bad=residents.get('shiba');
+          __reviewDispatches.push({id:entity.id,frame,time:performance.now(),
+            activeBefore:[...__reviewActive],
+            initialPending:[...residents.values()].filter(e=>e.imageStatus==='loading'&&!e.partialImages.sleep&&!e.sleepInitialSettled).map(e=>e.id),
+            waitingSleep:!!bad&&bad.sleepInitialSettled===true&&!bad.sleepSettled,
+            diagnosedRetry:imageDiagnostics.some(d=>d.character==='shiba'&&d.frame==='sleep'&&d.outcome==='retrying')});
+          __reviewActive.add(key);""")
+        source = source.replace('finally { --imageActive; pumpImages(); }',
+            'finally { __reviewActive.delete(key); --imageActive; pumpImages(); }')
+        for state in ['ready', 'failed']:
+            target = "entity.imageStatus = '"+state+"';"
+            source = source.replace(target, target+" window.__reviewEnds[entity.id]={status:'"+state+"',elapsedMs:performance.now()-__reviewStarts[entity.id],frames:Object.keys(entity.partialImages).length};")
+        return source + '\nwindow.__reviewAccept=acceptRecord;window.__reviewRecord=()=>record;'
+
+    def hold_sleep(self, successes_after=None):
+        def route(r):
+            self.pending.append(r)
+            if successes_after is not None and len(self.pending)>successes_after:
+                r.continue_()
+        self.page.route('**/assets/pet/shiba/sleep.webp*', route)
+
+    def wait_healthy(self):
+        self.f.wait_for_function("['sloth','bear'].every(id=>__residents.get(id).imageStatus==='ready')", polling=5)
+        self.assertEqual(self.states()['shiba'], 'loading')
+        self.assertTrue(self.f.locator('#error').is_hidden())
+        self.assertTrue(self.f.locator('#image-retry').is_hidden())
+        self.assertTrue(self.f.evaluate("['sloth','bear'].every(id=>Object.keys(__residents.get(id).images).length===21)"))
+
+    def record_result(self, name, **extra):
+        result=self.f.evaluate("({completed:__reviewEnds,dispatches:__reviewDispatches,maxActive:window.__maxActive,queue:__queue(),residents:[...__residents.values()].map(e=>({id:e.id,status:e.imageStatus,frames:Object.keys(e.partialImages).length,initial:e.sleepInitialSettled??null,final:e.sleepSettled,error:e.imageError}))})")
+        result.update(extra)
+        kind=self.browser.browser_type.name
+        (CAPTURES/('review-'+name+'-'+kind+'.json')).write_text(json.dumps(result,indent=2))
+        print('Sleep scheduling '+name+' '+kind+': '+json.dumps({k:v for k,v in result.items() if k!='dispatches'}))
+        return result
+
+    def assert_empty(self):
+        self.f.wait_for_function('__queue().active===0 && __queue().queued===0 && __reviewActive.size===0', polling=5)
+        self.assertLessEqual(self.f.evaluate('__maxActive'),3)
+
+    def release_requests(self):
+        self.page.unroute('**/assets/pet/shiba/sleep.webp*')
+        for r in self.pending:r.abort()
+        self.pending.clear()
+
+    def test_review_before_equal_deadlines_reproduce_healthy_timeout(self):
+        self.source=subprocess.check_output(['git','show',self.BASE+':pet/pet.js'],cwd=ROOT,text=True)
+        self.scale_deadlines(); self.hold_sleep(); self.enter()
+        self.f.wait_for_function("['sloth','bear'].every(id=>__residents.get(id).partialImages.sleep)&&__diagnostics.some(d=>d.character==='shiba'&&d.outcome==='retrying')", polling=5)
+        blocked=self.f.evaluate("({queue:__queue(),healthy:['sloth','bear'].map(id=>({id,status:__residents.get(id).imageStatus,frames:Object.keys(__residents.get(id).partialImages).length}))})")
+        self.assertEqual(blocked['queue']['queued'],40)
+        self.assertTrue(all(e['frames']==1 and e['status']=='loading' for e in blocked['healthy']))
+        self.finish(); self.assert_empty()
+        self.assertEqual(self.states(),dict.fromkeys(['shiba','sloth','bear'],'failed'))
+        self.assertTrue(self.f.evaluate("[...__residents.values()].every(e=>e.imageError.reason==='attempt timeout')"))
+        self.assertEqual(len(self.pending),3)
+        self.record_result('before-equal-deadlines',baseline=self.BASE,scale=.04,blocked=blocked)
+        self.release_requests()
+
+    def test_review_sleep_backoff_releases_slots_and_recovers(self):
+        # Use the actual 200/500 ms backoff to observe work during the wait itself.
+        self.source=self.source.replace('IMAGE_RETRY_DELAYS = [8, 20]', 'IMAGE_RETRY_DELAYS = [200, 500]')
+        counts=self.fault(['shiba/sleep'],times=1)
+        self.enter(); before=self.snapshot(); self.finish(); self.assert_empty()
+        self.assertEqual(self.states(),dict.fromkeys(['shiba','sloth','bear'],'ready'))
+        self.assertEqual(counts['shiba/sleep'],2)
+        self.assertEqual(self.snapshot(),before)
+        progressed=self.f.evaluate("__reviewDispatches.some(d=>d.id!=='shiba'&&d.frame!=='sleep'&&d.waitingSleep&&d.diagnosedRetry&&!d.activeBefore.includes('shiba/sleep'))")
+        self.assertTrue(progressed,'Healthy follow-ups must dispatch during sleep backoff, outside its slot.')
+        self.assertTrue(self.f.locator('#error').is_hidden())
+        self.record_result('backoff-recovered')
+
+    def test_review_long_sleep_retry_isolates_failure_and_manual_reload(self):
+        self.hold_sleep(); self.enter(); before=self.snapshot()
+        self.wait_healthy()
+        self.f.wait_for_function("__reviewActive.has('shiba/sleep')",polling=5)
+        self.assertTrue(self.f.evaluate("__residents.get('shiba').sleepInitialSettled&&!__residents.get('shiba').sleepSettled"))
+        self.assertTrue(self.f.evaluate("['sloth','bear'].every(id=>__reviewEnds[id].elapsedMs<1800)"))
+        self.assertEqual(self.snapshot(),before)
+        self.f.select_option('#pet-list','sloth'); self.f.wait_for_function('__idle()',polling=5)
+        self.f.locator('#stroke').evaluate('e=>e.click()')
+        self.f.wait_for_function("document.querySelector('#points').textContent==='5 / 40 Pt'",polling=5)
+        self.finish(); self.assert_empty()
+        self.assertEqual(self.states(),{'shiba':'failed','sloth':'ready','bear':'ready'})
+        self.assertIn('しば犬の画像',self.f.locator('#error').text_content())
+        self.assertNotIn('なまけもの',self.f.locator('#error').text_content())
+        self.assertNotIn('くま',self.f.locator('#error').text_content())
+        self.assertEqual(len(self.pending),3)
+        self.assertEqual(self.f.evaluate("__residents.get('shiba').imageError.reason"),'attempt timeout')
+        self.f.evaluate("window.goodImages=['sloth','bear'].map(id=>__residents.get(id).images)")
+        self.record_result('after-equal-deadlines',scale=.04)
+        self.release_requests(); self.seen.clear(); saved=self.snapshot()
+        self.f.locator('#image-retry').click(); self.finish(); self.assert_empty()
+        self.assertEqual(self.states(),dict.fromkeys(['shiba','sloth','bear'],'ready'))
+        self.assertEqual(self.snapshot(),saved)
+        self.assertEqual(len(self.seen),21)
+        self.assertTrue(all('/shiba/' in u for u in self.seen))
+        self.assertTrue(self.f.evaluate("['sloth','bear'].every((id,i)=>__residents.get(id).images===goodImages[i])"))
+
+    def test_review_long_sleep_third_request_recovers_without_blocking_healthy(self):
+        self.hold_sleep(successes_after=2); self.enter(); before=self.snapshot()
+        self.wait_healthy(); self.finish(); self.assert_empty()
+        self.assertEqual(self.states(),dict.fromkeys(['shiba','sloth','bear'],'ready'))
+        self.assertEqual(len(self.pending),3)
+        self.assertTrue(self.f.locator('#error').is_hidden())
+        self.assertEqual(self.snapshot(),before)
+        metrics=self.record_result('long-retry-recovered',scale=.04)['completed']
+        self.assertTrue(all(metrics[id]['elapsedMs']<metrics['shiba']['elapsedMs']<1800 for id in ['sloth','bear']))
+        self.page.unroute('**/assets/pet/shiba/sleep.webp*')
+        for r in self.pending[:2]:r.abort()
+
+    def test_review_normal_initial_sleeps_still_precede_followups(self):
+        self.source=self.source.replace('IMAGE_TIMEOUT_MS = 600','IMAGE_TIMEOUT_MS = 15000').replace('IMAGE_ATTEMPT_MS = 1800','IMAGE_ATTEMPT_MS = 45000').replace('IMAGE_RETRY_DELAYS = [8, 20]','IMAGE_RETRY_DELAYS = [200, 500]')
+        pending=[]
+        self.page.route('**/assets/pet/**',lambda r:r.continue_() if '/gifts/' in r.request.url else pending.append(r))
+        self.enter()
+        self.f.wait_for_function('__reviewDispatches.length===3',polling=5)
+        self.assertTrue(all('/sleep.webp' in r.request.url for r in pending))
+        self.assertEqual(len(pending),3)
+        self.assertEqual(self.f.evaluate('__queue().queued'),0)
+        self.page.unroute('**/assets/pet/**')
+        for r in pending:r.continue_()
+        self.finish(); self.assert_empty()
+        self.assertTrue(self.f.evaluate("__reviewDispatches.filter(d=>d.frame!=='sleep').every(d=>d.initialPending.length===0)"))
+        self.assertEqual(len(self.seen),63)
+        self.assertEqual(len(set(self.seen)),63)
+        self.assertTrue(self.f.locator('#image-diagnostics').is_hidden())
+
+    def lifecycle(self, mode):
+        self.hold_sleep(); self.enter(); self.wait_healthy()
+        self.f.evaluate("window.oldEntity=__residents.get('shiba');window.oldController=oldEntity.imageController;window.goodImages=['sloth','bear'].map(id=>__residents.get(id).images)")
+        if mode=='hidden':
+            self.f.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
+        else:self.f.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        self.assert_empty()
+        self.f.wait_for_function("[...__residents.values()].every(e=>e.sleepInitialSettled&&e.sleepSettled)",polling=5)
+        self.assertTrue(self.f.locator('#error').is_hidden())
+        self.release_requests()
+        if mode=='hidden':
+            self.f.evaluate("Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'))")
+        else:self.f.evaluate("window.dispatchEvent(new Event('pageshow'))")
+        self.finish(); self.assert_empty()
+        self.assertTrue(self.f.evaluate("oldController!==__residents.get('shiba').imageController&&oldController.signal.aborted"))
+        self.assertTrue(self.f.evaluate("['sloth','bear'].every((id,i)=>goodImages[i]===__residents.get(id).images)"))
+        self.assertEqual(self.states(),dict.fromkeys(['shiba','sloth','bear'],'ready'))
+
+    def test_review_hidden_during_sleep_retry_cleans_priority(self):
+        self.lifecycle('hidden')
+
+    def test_review_pagehide_during_sleep_retry_cleans_priority(self):
+        self.lifecycle('pagehide')
+
+    def test_review_disappearance_and_same_id_restore_reject_old_priority(self):
+        self.hold_sleep(); self.enter(); self.wait_healthy()
+        self.f.evaluate("""()=>{window.oldEntity=__residents.get('shiba');window.savedRecord=__reviewRecord();
+          const next=structuredClone(savedRecord);delete next.pets.shiba;next.selectedPetId='sloth';__reviewAccept(next);}""")
+        self.assert_empty(); self.release_requests()
+        self.f.evaluate('__reviewAccept(savedRecord)')
+        self.finish(); self.assert_empty()
+        self.assertTrue(self.f.evaluate("oldEntity!==__residents.get('shiba')&&oldEntity.imageController.signal.aborted"))
+        self.assertTrue(self.f.evaluate("[...__residents.values()].every(e=>e.sleepInitialSettled&&e.sleepSettled)"))
+        self.assertEqual(self.states(),dict.fromkeys(['sloth','bear','shiba'],'ready'))
+
+    def test_review_reset_during_sleep_retry_replaces_priority_generation(self):
+        self.hold_sleep(); self.enter(); self.wait_healthy()
+        old=self.f
+        self.page.wait_for_function('petPending===0',polling=5)
+        self.page.evaluate("resetTestGame('pet')")
+        self.page.wait_for_function("document.querySelector('#test-pet-status').textContent.includes('初期化しました')",polling=5)
+        self.release_requests()
+        self.page.frame_locator('#pet iframe').locator('[data-adopt="shiba"]').click()
+        self.f=self.page.locator('#pet iframe').element_handle().content_frame()
+        self.f.wait_for_function('window.__idle?.()',polling=5)
+        self.finish(); self.assert_empty()
+        self.assertTrue(old.is_detached())
+        self.assertEqual(self.states(),{'shiba':'ready'})
+        self.assertTrue(self.f.evaluate("__residents.get('shiba').sleepInitialSettled&&__residents.get('shiba').sleepSettled"))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,85 @@
+{
+  "base": "24869286bcace0bce6879da8805adcb5552651af",
+  "scale": 1,
+  "frameTimeoutMs": 15000,
+  "attemptMs": 45000,
+  "retryDelaysMs": [
+    200,
+    500
+  ],
+  "blocked": {
+    "queue": {
+      "active": 0,
+      "queued": 40
+    },
+    "residents": [
+      {
+        "id": "shiba",
+        "status": "loading",
+        "sleep": false,
+        "frames": 0,
+        "settled": false
+      },
+      {
+        "id": "sloth",
+        "status": "loading",
+        "sleep": true,
+        "frames": 1,
+        "settled": true
+      },
+      {
+        "id": "bear",
+        "status": "loading",
+        "sleep": true,
+        "frames": 1,
+        "settled": true
+      }
+    ]
+  },
+  "ended": [
+    {
+      "id": "shiba",
+      "status": "failed",
+      "frames": 0,
+      "error": {
+        "character": "shiba",
+        "frame": "sleep",
+        "url": "http://127.0.0.1:38017/assets/pet/shiba/sleep.webp?asset=9d93fee20a73cc260347d682b5f48d163008c91c7e6d4eb704b7cf522731ef6d&imageRetry=auto-99b141b9-8c59-4d71-9bb8-c47225e4f2bd-2",
+        "reason": "attempt timeout",
+        "attempts": 3,
+        "elapsedMs": 45006,
+        "origin": "entry",
+        "outcome": "failed"
+      }
+    },
+    {
+      "id": "sloth",
+      "status": "failed",
+      "frames": 1,
+      "error": {
+        "character": "sloth",
+        "frame": "blink",
+        "attempts": 0,
+        "elapsedMs": 45006,
+        "origin": "entry",
+        "outcome": "failed",
+        "reason": "attempt timeout"
+      }
+    },
+    {
+      "id": "bear",
+      "status": "failed",
+      "frames": 1,
+      "error": {
+        "character": "bear",
+        "frame": "blink",
+        "attempts": 0,
+        "elapsedMs": 45005,
+        "origin": "entry",
+        "outcome": "failed",
+        "reason": "attempt timeout"
+      }
+    }
+  ],
+  "sleepRequests": 3
+}

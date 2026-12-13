@@ -1,0 +1,827 @@
+{
+  "completed": {
+    "bear": {
+      "status": "ready",
+      "elapsedMs": 736.8999999985099,
+      "frames": 21
+    },
+    "sloth": {
+      "status": "ready",
+      "elapsedMs": 821.8000000007451,
+      "frames": 21
+    },
+    "shiba": {
+      "status": "ready",
+      "elapsedMs": 1325.699999999255,
+      "frames": 21
+    }
+  },
+  "dispatches": [
+    {
+      "id": "shiba",
+      "frame": "sleep",
+      "time": 173.2000000011176,
+      "activeBefore": [],
+      "initialPending": [
+        "shiba"
+      ],
+      "waitingSleep": false,
+      "diagnosedRetry": false
+    },
+    {
+      "id": "sloth",
+      "frame": "sleep",
+      "time": 175.10000000149012,
+      "activeBefore": [
+        "shiba/sleep"
+      ],
+      "initialPending": [
+        "shiba",
+        "sloth"
+      ],
+      "waitingSleep": false,
+      "diagnosedRetry": false
+    },
+    {
+      "id": "bear",
+      "frame": "sleep",
+      "time": 175.80000000074506,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/sleep"
+      ],
+      "initialPending": [
+        "shiba",
+        "sloth",
+        "bear"
+      ],
+      "waitingSleep": false,
+      "diagnosedRetry": false
+    },
+    {
+      "id": "bear",
+      "frame": "idle",
+      "time": 777,
+      "activeBefore": [],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": false
+    },
+    {
+      "id": "bear",
+      "frame": "blink",
+      "time": 777.2000000011176,
+      "activeBefore": [
+        "bear/idle"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": false
+    },
+    {
+      "id": "sloth",
+      "frame": "idle",
+      "time": 777.3000000007451,
+      "activeBefore": [
+        "bear/idle",
+        "bear/blink"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": false
+    },
+    {
+      "id": "shiba",
+      "frame": "sleep",
+      "time": 788.6000000014901,
+      "activeBefore": [
+        "bear/blink",
+        "sloth/idle"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_1",
+      "time": 790.2000000011176,
+      "activeBefore": [
+        "sloth/idle",
+        "shiba/sleep"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_2",
+      "time": 793.7000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "blink",
+      "time": 800.9000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_3",
+      "time": 806.2000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/blink"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_4",
+      "time": 815.1000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_3"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_1",
+      "time": 819.5,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_4"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "pet_1",
+      "time": 823.3000000007451,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "pet_2",
+      "time": 828.4000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/pet_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_2",
+      "time": 833.8000000007451,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/pet_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "sit",
+      "time": 835.4000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "sit_blink",
+      "time": 846.1000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/sit"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_3",
+      "time": 846.4000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/sit_blink"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "eat_1",
+      "time": 852.6000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_3"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "eat_2",
+      "time": 854.4000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/eat_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_4",
+      "time": 862.8000000007451,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/eat_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "happy",
+      "time": 863.1000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_4"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_back_1",
+      "time": 869.9000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/happy"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "pet_1",
+      "time": 871.7000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_back_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_back_2",
+      "time": 878.3000000007451,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/pet_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_back_3",
+      "time": 879.7000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_back_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "pet_2",
+      "time": 884.9000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_back_3"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "walk_back_4",
+      "time": 885.7000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/pet_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "jump_ready",
+      "time": 892.9000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/walk_back_4"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "sit",
+      "time": 893.4000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/jump_ready"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "jump_air",
+      "time": 901.6000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/sit"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "bear",
+      "frame": "jump_land",
+      "time": 902,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/jump_air"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "sit_blink",
+      "time": 910.6000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "bear/jump_land"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "eat_1",
+      "time": 912.2000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/sit_blink"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "eat_2",
+      "time": 917.2000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/eat_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "happy",
+      "time": 927.9000000003725,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/eat_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_back_1",
+      "time": 930.6000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/happy"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_back_2",
+      "time": 944.6000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_back_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_back_3",
+      "time": 946.1000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_back_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "walk_back_4",
+      "time": 957.7000000011176,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_back_3"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "jump_ready",
+      "time": 961.3000000007451,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/walk_back_4"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "jump_air",
+      "time": 983.8000000007451,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/jump_ready"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "sloth",
+      "frame": "jump_land",
+      "time": 986.1000000014901,
+      "activeBefore": [
+        "shiba/sleep",
+        "sloth/jump_air"
+      ],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "sleep",
+      "time": 1411.300000000745,
+      "activeBefore": [],
+      "initialPending": [],
+      "waitingSleep": true,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "idle",
+      "time": 1419.1000000014901,
+      "activeBefore": [],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "blink",
+      "time": 1419.2000000011176,
+      "activeBefore": [
+        "shiba/idle"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_1",
+      "time": 1419.2000000011176,
+      "activeBefore": [
+        "shiba/idle",
+        "shiba/blink"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_2",
+      "time": 1434.4000000003725,
+      "activeBefore": [
+        "shiba/blink",
+        "shiba/walk_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_3",
+      "time": 1436.6000000014901,
+      "activeBefore": [
+        "shiba/walk_1",
+        "shiba/walk_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_4",
+      "time": 1436.9000000003725,
+      "activeBefore": [
+        "shiba/walk_2",
+        "shiba/walk_3"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "pet_1",
+      "time": 1446.1000000014901,
+      "activeBefore": [
+        "shiba/walk_3",
+        "shiba/walk_4"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "pet_2",
+      "time": 1451.1000000014901,
+      "activeBefore": [
+        "shiba/walk_3",
+        "shiba/pet_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "sit",
+      "time": 1451.800000000745,
+      "activeBefore": [
+        "shiba/pet_1",
+        "shiba/pet_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "sit_blink",
+      "time": 1459.1000000014901,
+      "activeBefore": [
+        "shiba/pet_2",
+        "shiba/sit"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "eat_1",
+      "time": 1462.1000000014901,
+      "activeBefore": [
+        "shiba/sit",
+        "shiba/sit_blink"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "eat_2",
+      "time": 1462.4000000003725,
+      "activeBefore": [
+        "shiba/sit_blink",
+        "shiba/eat_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "happy",
+      "time": 1469.1000000014901,
+      "activeBefore": [
+        "shiba/sit_blink",
+        "shiba/eat_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_back_1",
+      "time": 1469.4000000003725,
+      "activeBefore": [
+        "shiba/eat_2",
+        "shiba/happy"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_back_2",
+      "time": 1470,
+      "activeBefore": [
+        "shiba/happy",
+        "shiba/walk_back_1"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_back_3",
+      "time": 1479.5,
+      "activeBefore": [
+        "shiba/walk_back_1",
+        "shiba/walk_back_2"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "walk_back_4",
+      "time": 1480,
+      "activeBefore": [
+        "shiba/walk_back_2",
+        "shiba/walk_back_3"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "jump_ready",
+      "time": 1480.300000000745,
+      "activeBefore": [
+        "shiba/walk_back_3",
+        "shiba/walk_back_4"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "jump_air",
+      "time": 1487,
+      "activeBefore": [
+        "shiba/walk_back_4",
+        "shiba/jump_ready"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    },
+    {
+      "id": "shiba",
+      "frame": "jump_land",
+      "time": 1488,
+      "activeBefore": [
+        "shiba/walk_back_4",
+        "shiba/jump_air"
+      ],
+      "initialPending": [],
+      "waitingSleep": false,
+      "diagnosedRetry": true
+    }
+  ],
+  "maxActive": 3,
+  "queue": {
+    "active": 0,
+    "queued": 0
+  },
+  "residents": [
+    {
+      "id": "shiba",
+      "status": "ready",
+      "frames": 21,
+      "initial": true,
+      "final": true,
+      "error": null
+    },
+    {
+      "id": "sloth",
+      "status": "ready",
+      "frames": 21,
+      "initial": true,
+      "final": true,
+      "error": null
+    },
+    {
+      "id": "bear",
+      "status": "ready",
+      "frames": 21,
+      "initial": true,
+      "final": true,
+      "error": null
+    }
+  ],
+  "scale": 0.04
+}
