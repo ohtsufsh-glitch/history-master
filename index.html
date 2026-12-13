@@ -666,8 +666,8 @@
     .runner-retire-actions button { flex:1 1 10rem; min-height:48px; overflow-wrap:anywhere; }
     #runner-retire-confirm { color:#8b2438; border:2px solid #a94b5a; background:#fff; }
   </style>
-  <link rel="stylesheet" href="./runner/balance.css?v=1.7.92">
-  <link rel="stylesheet" href="./runner/selection.css?v=1.7.92">
+  <link rel="stylesheet" href="./runner/balance.css?v=1.7.93">
+  <link rel="stylesheet" href="./runner/selection.css?v=1.7.93">
 </head>
 <body>
 <!-- 立体的な金貨イラスト：ホーム・正解時に共用 -->
@@ -766,6 +766,12 @@
 
   <section id="runner" class="hidden card" aria-labelledby="runner-heading">
     <button id="runner-home" class="game-home" type="button">← 学習ホームへ戻る</button>
+    <div id="test-runner-panel" class="test-banner hidden">
+      <strong>🔧 テストモード</strong>
+      <p class="small">無料で全ステージを遊べます。成績やプレイ履歴はテスト用に保存されます。</p>
+      <button id="test-runner-reset" type="button" class="small-action">ランナーデータを初期化する</button>
+      <p id="test-runner-status" class="small" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
     <span class="section-kicker">WAKUWAKU RUNNER</span>
     <h2 id="runner-heading">わくわくランナー</h2>
     <div class="arcade-balance runner-balance" role="status" aria-live="polite" aria-atomic="true"><img src="assets/coins/crown-gold.webp" alt="" width="33" height="33"><span>コイン <strong id="runner-balance">確認中…</strong></span></div>
@@ -803,11 +809,23 @@
   </dialog>
   <section id="pet" class="card hidden" aria-label="わくわくペット">
     <button id="pet-home" class="game-home" type="button">← 学習ホームへ</button>
+    <div id="test-pet-panel" class="test-banner hidden">
+      <strong>🔧 テストモード</strong>
+      <p class="small">お迎え・お世話は無料です。育成状態やプレゼントはテスト用に保存されます。</p>
+      <button id="test-pet-reset" type="button" class="small-action">ペットデータを初期化する</button>
+      <p id="test-pet-status" class="small" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
     <p id="pet-host-status" role="status"></p>
     <div id="pet-frame-host"></div>
   </section>
   <section id="arcade" class="card arcade-screen hidden" aria-label="ぬいぐるみキャッチャー">
     <button id="arcade-back" type="button" class="game-home">← 学習ホームへ戻る</button>
+    <div id="test-arcade-panel" class="test-banner hidden">
+      <strong>🔧 テストモード</strong>
+      <p class="small">コインを使わず何度でも遊べます。景品やプレイ履歴はテスト用に保存されます。</p>
+      <button id="test-arcade-reset" type="button" class="small-action">キャッチャーデータを初期化する</button>
+      <p id="test-arcade-status" class="small" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
     <div class="arcade-title-row"><div><span class="section-kicker">PLUSH CATCHER</span><h2>🧸 ぬいぐるみキャッチャー</h2></div><div class="arcade-balance"><img src="assets/coins/crown-gold.webp" alt="" width="33" height="33">コイン <strong id="arcade-balance">0枚</strong></div></div>
     <p id="arcade-profile-note" class="arcade-profile-note hidden"></p>
     <p class="arcade-intro">アームが自動で左右に動きます。「キャッチ！」でタイミングよく止めよう！ つかんだ景品を出口まで運べたらゲットです。</p>
@@ -1056,11 +1074,11 @@
     <div class="manager-actions"><button id="feedback-save" class="primary" type="submit">保存する</button><button id="feedback-cancel" type="button">キャンセル</button></div>
   </form>
 </dialog>
-<script src="./question-images.js?v=1.7.92"></script>
+<script src="./question-images.js?v=1.7.93"></script>
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.92";
+const APP_VERSION = "v1.7.93";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -1347,6 +1365,7 @@ function newArcadePlay(who) {
 }
 // 残高確認・消費・プレイ登録を単一トランザクションで確定。
 function purchaseCranePlay(play) {
+  if(resetting)return Promise.reject(new Error("初期化中です。"));
   return new Promise((resolve,reject)=>{
     const names=["coinEvents","reviewEvents","coinSpends","arcadePlays","arcadeBoards","arcadePrizes"];
     const tx=db.transaction(names,"readwrite");
@@ -1720,7 +1739,7 @@ async function startCrane() {
 }
 // 左右手動ボタンを廃止したため、アームは移動ボタンから書き換えない。
 async function catchCrane() {
-  if(arcadeBusy||arcadeResumeRequired||arcadePlay?.status!=="aiming")return;
+  if(resetting||arcadeBusy||arcadeResumeRequired||arcadePlay?.status!=="aiming")return;
   stopCraneSweep();
   arcadeBusy=true;
   $("crane-replace").disabled=true;
@@ -3340,7 +3359,7 @@ function snapshotAllStores() {
   });
 }
 async function exportBackup() {
-  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions) return;
+  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || resetting || updatingQuestions) return;
   backingUp = true;
   $("backup-export").disabled = true;
   try {
@@ -3439,7 +3458,7 @@ function summarizeRunnerPlays(records, who) {
 // C3-B 内部API。無料試遊のURL/選択UIからは呼ばない。
 let runnerModelPromise;
 function loadRunnerModel() {
-  return runnerModelPromise ||= import('./runner/game.js?v=1.7.92');
+  return runnerModelPromise ||= import('./runner/game.js?v=1.7.93');
 }
 function runnerTransaction(names, action, {mode='readwrite', keys={}}={}) {
   return new Promise((resolve,reject)=>{
@@ -3465,7 +3484,9 @@ function runnerUnlockedStageIds(summary, who) {
   return who==='test'?[...RUNNER_STAGE_IDS]:summary.unlockedStageIds;
 }
 async function purchaseRunnerPlay({profile:who,stageId,characterId,id=crypto.randomUUID()}) {
+  if(resetting)throw new Error('初期化中です。');
   const model=await loadRunnerModel();
+  if(resetting)throw new Error('初期化中です。');
   if(!isProfile(who)||!RUNNER_STAGE_IDS.includes(stageId)||!RUNNER_CHARACTER_IDS.includes(characterId)||!isNonemptyString(id,100))throw new Error('プレイ指定が不正です。');
   return runnerTransaction(['coinEvents','reviewEvents','coinSpends','runnerPlays','arcadePlays','arcadePrizes'],(tx,d)=>{
     const active=d.runnerPlays.find(p=>p.profile===who&&p.status==='active');
@@ -3814,7 +3835,7 @@ async function startFormalRunner(ctx,d,m) {
   retireDialog.oncancel=event=>{event.preventDefault();finishRetire(false).catch(err);};
   current.bridge={
     beginRetire(){
-      if(presentationBusy||closed||runnerStarting||retireBusy||!viewCurrent(ctx)||!current.session)return false;
+      if(resetting||presentationBusy||closed||runnerStarting||retireBusy||!viewCurrent(ctx)||!current.session)return false;
       if(!current.session.beginRetire())return false;
       retireCancel.disabled=false;retireConfirm.disabled=false;$('runner-retire-status').textContent='';
       retireDialog.showModal();retireCancel.focus({preventScroll:true});
@@ -3823,7 +3844,7 @@ async function startFormalRunner(ctx,d,m) {
     get view(){return {...(current.session?.view||{state:structuredClone(waiting),dirty:false,error:null}),message:localError,result:resultData};},
     setPresentationBusy(busy){presentationBusy=busy;choices();},
     async resume(){
-      if(presentationBusy||closed||runnerStarting||!viewCurrent(ctx))return;
+      if(resetting||presentationBusy||closed||runnerStarting||!viewCurrent(ctx))return;
       if(current.session?.view.state.mode==='finished'&&!current.session.view.error&&(current.session.view.dirty||!resultData))return;
       ++refreshGeneration;
       runnerStarting=true;localError=null;choices();
@@ -3856,7 +3877,7 @@ async function startFormalRunner(ctx,d,m) {
     },
     async advance(seconds){
       const session=current.session;
-      if(!session||session.view.state.mode!=='running')return;
+      if(resetting||!session||session.view.state.mode!=='running')return;
       // モデルの終了遷移は同期。保存待ちの古いフレームに再集計をさせない。
       const saving=session.advance(seconds);
       const finished=session.view.state.mode==='finished';
@@ -3866,11 +3887,11 @@ async function startFormalRunner(ctx,d,m) {
       }
     },
     home(){return navigateHome().catch(err);},
-    async jump(){if(current.session)await current.session.jump();},
+    async jump(){if(!resetting&&current.session)await current.session.jump();},
     async pause(){if(current.session)await current.session.pause();}
   };
   current.select=(stageId,characterId)=>{
-    if(presentationBusy||closed||!viewCurrent(ctx)||selectionBlocked||!current.session&&latestData.active||runnerStarting||!latestData.unlocked.includes(stageId)||!m.STAGES.some(s=>s.stageId===stageId)||![...m.CHARACTERS,...(latestData.secret?[m.getCharacter('secret_yuniko')]:[])].some(c=>c.characterId===characterId)||current.session&&(current.session.view.state.mode!=='finished'||current.session.view.dirty||current.session.view.error||!resultData))return false;
+    if(resetting||presentationBusy||closed||!viewCurrent(ctx)||selectionBlocked||!current.session&&latestData.active||runnerStarting||!latestData.unlocked.includes(stageId)||!m.STAGES.some(s=>s.stageId===stageId)||![...m.CHARACTERS,...(latestData.secret?[m.getCharacter('secret_yuniko')]:[])].some(c=>c.characterId===characterId)||current.session&&(current.session.view.state.mode!=='finished'||current.session.view.dirty||current.session.view.error||!resultData))return false;
     waiting=m.createRunnerState(m.STAGES.find(s=>s.stageId===stageId),characterId);
     // 終了記録は確定済み。新しい選択は未購入の待機状態へ戻す。
     if(current.session){current.session.close().catch(e=>{$('runner-info').textContent=e.message;});current.session=null;}
@@ -3886,7 +3907,7 @@ async function startFormalRunner(ctx,d,m) {
   const frame=current.frame;
   frame.title='わくわくランナー';frame.className='runner-formal-frame';
   frame.onload=()=>{if(formalRunner===current){frame.contentWindow.mountFormalRunner(current.bridge);choices();}};
-  frame.src='./runner/?embedded=1&v=1.7.92';
+  frame.src='./runner/?embedded=1&v=1.7.93';
   $('runner-frame-host').replaceChildren(frame);choices();
 }
 // Parent owns profile, database and the lifetime of each bridge closure.
@@ -3896,21 +3917,22 @@ function closeFormalPet() {
 }
 async function renderFormalPet() {
   closeFormalPet();
-  const frame=document.createElement('iframe'), who=profile;
+  const ctx=viewContext(),frame=document.createElement('iframe'), who=profile;
   frame.title='わくわくペット';frame.style.cssText='display:block;width:100%;border:0;height:900px;overflow:hidden;overflow-anchor:none';
   const existing=await runnerTransaction(['petStates','petGiftStates'],(tx,d)=>d.petStates[0]||d.petGiftStates[0],{mode:'readonly',keys:{petStates:who,petGiftStates:who}});
+  if(!viewCurrent(ctx)||$('pet').classList.contains('hidden'))return;
   const session={frame,profile:who,epoch:existing?.epoch||null,owner:crypto.randomUUID(),active:true};formalPet=session;
   $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'';
   $('pet-host-status').hidden=who!=='test';
-  frame.src='./pet/formal.html?v=1.7.92';$('pet-frame-host').replaceChildren(frame);
+  frame.src='./pet/formal.html?v=1.7.93';$('pet-frame-host').replaceChildren(frame);
 }
 window.connectFormalPet = source => {
   const session=formalPet;
-  const current=()=>session?.active && formalPet===session && source===session.frame.contentWindow && profile===session.profile && !$('pet').classList.contains('hidden');
+  const current=()=>session?.active && formalPet===session && source===session.frame.contentWindow && !resetting && profile===session.profile && !$('pet').classList.contains('hidden');
   if(!current())throw new Error('有効なペット連携がありません。');
   return Object.freeze({
     free:session.profile==='test',
-    gift(action,arg) {return giftContract.operate(db,session,current,action,arg,!document.hidden);},
+    async gift(action,arg) {if(!current())throw new Error('画面が停止しています。');petPending++;try{return await giftContract.operate(db,session,current,action,arg,!document.hidden);}finally{petPending--;}},
     viewportHeight:()=>window.visualViewport?.height||window.innerHeight,
     viewport() {
       const v=window.visualViewport,r=session.frame.getBoundingClientRect();
@@ -3931,6 +3953,8 @@ window.connectFormalPet = source => {
     },
     async transact(action,id,now,observedAt,target,transactionId) {
       if(!current()||document.hidden)throw new Error('画面が切り替わりました。');
+      petPending++;
+      try {
       const parentTime=Date.now();
       const result=await runnerTransaction(['petStates','petTransactions','coinEvents','reviewEvents','coinSpends','arcadePlays','runnerPlays','petGiftStates','petGiftDiscoveries'],(tx,d)=>{
         if(!current()||document.hidden)throw new Error('画面が切り替わりました。');
@@ -3949,6 +3973,7 @@ window.connectFormalPet = source => {
       if(!current())throw new Error('画面が切り替わりました。');
       session.epoch=result.record.epoch;
       return result;
+      } finally {petPending--;}
     }
   });
 };
@@ -4137,7 +4162,7 @@ function setBackupPreview(message, cssClass="") {
   $("backup-preview").className = `backup-status small ${cssClass}`;
 }
 async function previewRestore() {
-  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions) return;
+  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || resetting || updatingQuestions) return;
   pendingRestore = null;
   $("backup-restore").classList.add("hidden");
   const file = $("backup-file").files?.[0];
@@ -4163,6 +4188,94 @@ async function previewRestore() {
 }
 // 保護者用初期化：問題の非表示は可逆、回答履歴の初期化は非可逆。
 const RESET_CHOICES = ["reset-hide-samples", "reset-hide-imported", "reset-student", "reset-test"];
+// Shared lifetime lease: refuse maintenance while another app tab is open.
+// No durable store, backup field or browser storage key is introduced.
+const maintenanceLock='history-master-sample-v1:maintenance';
+let releaseAppLease=null, appLeaseTask=null, petPending=0;
+async function acquireAppLease() {
+  if(!navigator.locks)return;
+  let acquired;
+  const ready=new Promise(resolve=>acquired=resolve);
+  appLeaseTask=navigator.locks.request(maintenanceLock,{mode:'shared'},()=>new Promise(resolve=>{
+    releaseAppLease=resolve;acquired();
+  }));
+  await ready;
+}
+async function exclusiveGameReset(action) {
+  if(!navigator.locks)throw new Error('このブラウザでは安全なタブ間ロックを使えません。対応ブラウザで開いてください。');
+  releaseAppLease?.();releaseAppLease=null;
+  await appLeaseTask;
+  try {
+    return await navigator.locks.request(maintenanceLock,{ifAvailable:true},lock=>{
+      if(!lock)throw new Error('別タブで歴史マスターが開いています。他のタブを閉じてから初期化してください。');
+      return action();
+    });
+  } finally {await acquireAppLease();}
+}
+const gameResetSpec={
+  pet:{name:'わくわくペット',game:'pet',stores:['petTransactions','petGiftDiscoveries','petGiftResults'],deleted:'所有ペット・育成・満腹度・ごきげん度・取引・プレゼント履歴・図鑑・未確認結果'},
+  arcade:{name:'ぬいぐるみキャッチャー',game:'crane',stores:['arcadePlays','arcadePrizes','arcadeBoards'],deleted:'プレイ履歴・途中状態・獲得景品・コレクション・レア解放・景品配置'},
+  runner:{name:'わくわくランナー',game:'runner',stores:['runnerPlays'],deleted:'プレイ履歴・最高得点・クリア記録・中断プレイ'}
+};
+function gameResetCurrent(target) {
+  return profile==='test'&&viewCurrent(target.ctx)&&!$(target.screen).classList.contains('hidden')&&!document.hidden;
+}
+async function resetTestGame(screen) {
+  const spec=gameResetSpec[screen];
+  if(!spec||resetting)return;
+  const target={screen,ctx:viewContext()}; // No caller-supplied profile.
+  if(!gameResetCurrent(target))return;
+  const status=$('test-'+screen+'-status');
+  if(saving||importing||backingUp||managing||updatingQuestions||feedbackSaving||feedbackImporting||arcadeBusy||runnerStarting||petPending||document.querySelector('dialog[open]')||formalPet?.frame.contentDocument?.querySelector('dialog[open]')||
+     (screen==='arcade'&&arcadePlay&&pendingArcadePlay(arcadePlay)&&!arcadeResumeRequired)||
+     (screen==='runner'&&formalRunner?.session?.view.state.mode==='running')) {
+    status.textContent='プレイや保存・演出を終了してから初期化してください。中断する場合はホームに戻り、もう一度開いてください。';return;
+  }
+  resetting=true; // Fixed target and lock before the first asynchronous operation.
+  let committed=false;
+  const section=$(screen),button=$('test-'+screen+'-reset');
+  try {
+    if(!confirm(`【${spec.name}のテストデータ初期化】\n削除：${spec.deleted}と対応する支出記録。\n保持：娘さん用の全データ、テスト用の学習・カード・コイン獲得履歴・残高、他ゲーム、問題の指摘・改善情報、独立ペット試用版。${screen==='arcade'?'\nゆにこは未解放に戻ります。ランナー成績は保持します。':''}\n中断済みプレイも削除されます。この操作は取り消せません。初期化しますか？`))return;
+    section.inert=true;button.disabled=true;status.textContent='初期化しています…';
+    await exclusiveGameReset(async()=>{
+      if(!gameResetCurrent(target))throw new Error('画面が切り替わりました。初期化していません。');
+      if(screen==='runner'&&formalRunner?.session) {
+        formalRunner.stop?.();formalRunner.frame.contentWindow?.stopFormalRunner?.();
+        await formalRunner.session.close(); // Propagate save failures; never delete on failed flush.
+      }
+      await runnerTransaction(BACKUP_STORES,(tx,data)=>{
+        if(!gameResetCurrent(target)||!resetting)throw new Error('画面が切り替わりました。初期化していません。');
+        if(data.coinSpends.some(s=>s.profile==='test'&&s.game===spec.game&&s.amount!==0))throw new Error('過去の非0支出が存在します。残高を保持するため初期化を中止しました。');
+        const snapshot=structuredClone(data);
+        snapshot.petGiftStates=snapshot.petGiftStates.filter(m=>snapshot.petStates.some(p=>p.profile===m.profile)).map(m=>({...m,lease:null}));
+        validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data:snapshot});
+        if(screen==='arcade'&&data.runnerPlays.some(p=>p.profile==='test'&&p.characterId==='secret_yuniko'&&p.status==='active'))throw new Error('ゆにこの中断プレイがあります。先にランナーのプレイを終了するか、ランナーデータを個別初期化してください。');
+        for(const name of [...spec.stores,'coinSpends'])for(const row of data[name]) {
+          if(row.profile!=='test'||name==='coinSpends'&&row.game!==spec.game)continue;
+          const store=tx.objectStore(name);store.delete(row[store.keyPath]);
+        }
+        if(screen==='pet') {
+          const epoch=crypto.randomUUID();
+          tx.objectStore('petStates').put(petContract.emptyState('test',epoch));
+          tx.objectStore('petGiftStates').put(giftContract.initial('test',epoch,Date.now()));
+        }
+        if(screen==='arcade')tx.objectStore('arcadeBoards').put(initialArcadeBoard('test',[],[]));
+      });
+      committed=true;
+      if(screen==='pet')closeFormalPet();
+      if(screen==='arcade') {stopCraneSweep(false);closePlushDetail(false);clearArcadeResult();arcadePlay=null;arcadeBoard=null;arcadeResumeRequired=true;}
+      if(!gameResetCurrent(target))return;
+      if(screen==='pet')await renderFormalPet();
+      else if(screen==='arcade')await renderArcade();
+      else await renderRunnerLobby();
+    });
+    status.textContent='テストデータを初期化しました。';
+  } catch(error) {
+    status.textContent=committed?'初期化は完了しました。画面を更新できなかったため、同じゲームを開き直してください。':'初期化していません：'+error.message;
+  } finally {section.inert=false;button.disabled=false;resetting=false;if(committed&&gameResetCurrent(target))button.focus({preventScroll:true});}
+}
+for(const screen of Object.keys(gameResetSpec))$('test-'+screen+'-reset').addEventListener('click',()=>resetTestGame(screen));
+
 let resetting = false;
 let resetCounts = null;
 function resetSelection() {
@@ -4553,6 +4666,7 @@ function show(sectionId) {
   $("header-mode").classList.toggle("testtag", inAdmin || profile === "test");
   if(db) {const ctx=viewContext();refreshCoinDisplay().catch(error=>{if(viewCurrent(ctx))err(error);});}
   $("open-admin").classList.toggle("hidden", inAdmin);
+  for(const game of ['pet','arcade','runner']) $('test-'+game+'-panel').classList.toggle('hidden',sectionId!==game||profile!=='test');
   $("test-home-panel").classList.toggle("hidden", sectionId !== "home" || profile !== "test");
 }
 function notice(text = "") { $("notice").textContent = text; }
@@ -4851,7 +4965,7 @@ function pickQuestion(era, records, previousId, recentIds=[]) {
   return weighted[weighted.length-1].q;
 }
 async function startEra(era) {
-  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions) return;
+  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || resetting || updatingQuestions) return;
   await navigate("quiz",profile,era);
 }
 function readQuizState(who,era) {
@@ -5357,7 +5471,7 @@ async function changeQuestionVisibility(id,hide) {
 }
 
 $("toggle-import").addEventListener("click", () => {
-  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions) return;
+  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || resetting || updatingQuestions) return;
   const panel = $("import-panel");
   const opening = panel.classList.contains("hidden");
   panel.classList.toggle("hidden", !opening);
@@ -5388,7 +5502,7 @@ $("question-export").addEventListener("click",()=>exportQuestionMaster().catch(e
 
 
 $("toggle-backup").addEventListener("click", () => {
-  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || updatingQuestions) return;
+  if (feedbackSaving || feedbackImporting || saving || importing || backingUp || resetting || updatingQuestions) return;
   const panel = $("backup-panel");
   const opening = panel.classList.contains("hidden");
   panel.classList.toggle("hidden", !opening);
@@ -5472,8 +5586,9 @@ $("plush-detail-dialog").addEventListener("click",event=>{
 (async () => {
   try {
     $("app-version").textContent=`アプリバージョン：${APP_VERSION}`;
-    petContract = await import("./pet/formal.js?v=1.7.92");
-    giftContract = await import("./pet/gift-formal.js?v=1.7.92");
+    petContract = await import("./pet/formal.js?v=1.7.93");
+    giftContract = await import("./pet/gift-formal.js?v=1.7.93");
+    await acquireAppLease();
     db = await openDatabase();
     populateManagementEras();
     for(const [id,label] of ERAS) {
