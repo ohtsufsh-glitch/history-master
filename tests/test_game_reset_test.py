@@ -202,7 +202,11 @@ class GameResetTest(unittest.TestCase):
         self.install();self.page.evaluate("navigate('runner','test')")
         other=self.context.new_page();other.goto(self.url);other.wait_for_function('appReady')
         before=self.snapshot();self.assertIn('別タブ',self.reset('runner'));self.assertEqual(before,self.snapshot())
-        other.close();self.assertIn('初期化しました',self.reset('runner'))
+        other.close()
+        # WebKit can return from close() before the browser releases its Web Lock.
+        # Observe the real release; do not retry the reset or weaken its refusal check.
+        self.page.wait_for_function("async()=>{const q=await navigator.locks.query();return q.held.filter(l=>l.name===maintenanceLock).length===1}")
+        self.assertIn('初期化しました',self.reset('runner'))
         self.assertTrue(self.page.evaluate("async()=>{try{await saveRunnerState('test','runner-test','2020-01-01T00:00:00.000Z',{});return false}catch(e){return true}}"))
 
     def test_yuniko_and_stale_pet_crane(self):
