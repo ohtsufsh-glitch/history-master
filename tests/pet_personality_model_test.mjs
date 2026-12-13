@@ -109,4 +109,41 @@ for (const action of ['walk','depth']) {
 assert.ok(results.after.shiba.jumpsPerMinute>results.after.bear.jumpsPerMinute);
 assert.ok(results.after.bear.jumpsPerMinute>results.after.sloth.jumpsPerMinute);
 assert.deepEqual(results.after.bear,results.before.bear);
+
+// Overdue deadlines are independent on resume, including across residents
+// whose jumps became due in the same frame under the purchase dialog.
+const residents = Object.keys(expected).map(id => new current.PetModel(settings(current,id), () => .5));
+const update = (m, dt, suppress) => m.update(dt, 1000, 250, false, suppress);
+for (const m of residents) {
+  m.jumpAt = 0;
+  update(m, .05, true);
+  assert.equal(m.state, 'idle');
+  m.enter('jump');
+  assert.equal(m.frame(), 'jump_ready');
+  update(m, m.settings.jumpReady, true);
+  assert.equal(m.frame(), 'jump_air');
+  update(m, m.settings.jumpAir, true);
+  assert.equal(m.frame(), 'jump_land');
+  m.stroke();
+  update(m, m.settings.jumpLand, true);
+  assert.equal(m.state, 'pet', 'deferred stroke survives natural landing');
+  m.resume(); m.jumpAt = m.clock;
+  update(m, 0, false);
+  const interval = (m.settings.jumpMin + m.settings.jumpMax) / 2;
+  assert.ok(Math.abs(m.jumpAt - m.clock - interval) < 1e-9);
+  m.nextBlink = interval + 1; m.remaining = interval + 1;
+  update(m, interval + .001, false);
+  assert.equal(m.state, 'jump');
+}
+assert.equal(new Set(residents.map(m => m.clock)).size, 3);
+
+for (const action of ['walk', 'depth', 'sleep', 'sit', 'blink']) {
+  const compare = suppress => {
+    const m = new current.PetModel(settings(current,'shiba'), () => .5);
+    m.enter(action);
+    update(m, .05, suppress);
+    return [m.state, m.frame(), m.x, m.depth, m.elapsed];
+  };
+  assert.deepEqual(compare(true), compare(false), action + ' continues while the shop is open');
+}
 console.log(JSON.stringify(results,null,2));

@@ -1,11 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.93';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.93';
-import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.93';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.94';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.94';
+import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.94';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
 const giftTrial = location.pathname.endsWith('/gift-trial.html');
-const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.93') : null;
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.94') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -113,10 +113,14 @@ export class PetModel {
       if (choice < 0) { this.enter(action); return; }
     }
   }
-  update(dt, width, size, reduced = false) {
+  update(dt, width, size, reduced = false, suppressAutoJump = false) {
     const c = this.settings;
     if (this.mode !== c.mode) this.setMode();
     this.clock += dt; this.elapsed += dt;
+    // When the shop closes, spread overdue jumps using the normal interval
+    // for each resident. Deadlines that have not passed still apply.
+    if (this.autoJumpSuppressed && !suppressAutoJump && this.clock >= this.jumpAt) this.scheduleJump();
+    this.autoJumpSuppressed = suppressAutoJump;
     // Update depth before constraining x so drawing and input use the same size.
     let depthEdge = false;
     if (this.state === 'depth' && !(reduced && this.mode === 'auto')) {
@@ -191,7 +195,7 @@ export class PetModel {
       }
     } else {
       this.remaining -= dt; this.nextBlink -= dt;
-      if (c.mode === 'auto' && !reduced && this.clock >= this.jumpAt) this.enter('jump');
+      if (c.mode === 'auto' && !reduced && !suppressAutoJump && this.clock >= this.jumpAt) this.enter('jump');
       else if (c.mode === 'auto' && this.remaining <= 0) this.autoAction(reduced);
       else if (c.mode === 'walk') this.enter('walk');
       else if (this.nextBlink <= 0) this.enter('blink');
@@ -229,6 +233,9 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let images, ready = false, raf = null, last = null, pageActive = true, activePointer = null, previousPointer = null, pointerDistance = 0;
 let care = initialCare(Date.now()), purchaseBusy = false, pendingCare = false;
 let shopKind = 'food', formalShopFocus = null;
+let shopSession = 0, pendingPurchase = null;
+// Safety bound if rendering stalls. The longest formal jump normally takes 1.25s.
+const PURCHASE_WAIT_LIMIT = 4000;
 let growthUntil = 0, panelBusy = null, activeProp = null, shopTargetId = null;
 const SHOP_TARGET_GONE = 'お世話するペットの所有状態が変わったため、購入を中止しました。ペットを選び直してください。';
 let careReady = false, saving = false, refreshing = false, refreshPending = false;
@@ -413,9 +420,10 @@ export function measure(width, height, c, character = CHARACTER) {
   return { width, height, size, floor, depthRange };
 }
 function layout() {
+  const suppressAutoJump = formal && $('shop').open;
   for (const entity of residents.values()) {
     entity.geometry = measure(room.clientWidth, room.clientHeight, entity.settings, entity.character);
-    entity.model.update(0, entity.geometry.width, entity.geometry.size, motion.matches);
+    entity.model.update(0, entity.geometry.width, entity.geometry.size, motion.matches, suppressAutoJump);
   }
   geometry = residents.get(selectedId)?.geometry ?? measure(room.clientWidth, room.clientHeight, settings);
   render();
@@ -520,7 +528,7 @@ function shopTargetReason(id) {
   if (!target) return 'お世話するペットを選び直してください。';
   if (!target.images) return target.imageError ? '画像の再読み込みを試してね。購入済みのペットはそのままです。' : `${target.character.name}を呼んでいます…少し待ってね。`;
   if (target.settings.mode !== 'auto') return '開発用確認中です。自動行動に戻してね。';
-  if (target.model.state === 'jump') return 'ジャンプが終わるまで待ってね。';
+  if (!formal && target.model.state === 'jump') return 'ジャンプが終わるまで待ってね。';
   return '';
 }
 function renderCare() {
@@ -571,15 +579,16 @@ function renderCare() {
   }
   if ($('shop').open) {
     updateCare('shop-coins', 'textContent', coinText);
+    const showBusyReason = blocked && !(formal && (saving || pendingPurchase));
     for (const button of $('items').querySelectorAll('button')) {
       const targetCare = { ...record.pets[shopTargetId], coins: record.coins };
       const result = purchase(targetCare, button.dataset.item, Date.now());
       const reason = shopTargetReason(shopTargetId);
-      const disabled = blocked || !!reason || !!result.error;
+      const disabled = blocked || pendingPurchase !== null || !!reason || !!result.error;
       const label = '購入する';
       const item = ITEMS.find(item => item.id === button.dataset.item);
       button.setAttribute('aria-label', `${CHARACTERS[shopTargetId]?.name}に${item.name}を購入する`);
-      button.parentElement.querySelector('.item-reason').textContent = reason || (formal ? result.error?.replace('試用コイン','コイン') : result.error) || (blocked ? '操作が終わるまで待ってね。' : '');
+      button.parentElement.querySelector('.item-reason').textContent = reason || (formal ? result.error?.replace('試用コイン','コイン') : result.error) || (showBusyReason ? '操作が終わるまで待ってね。' : '');
       if (button.disabled !== disabled) button.disabled = disabled;
       if (button.textContent !== label) button.textContent = label;
     }
@@ -589,7 +598,7 @@ function renderCare() {
 
   updateCare('care-reset', 'disabled', saving || refreshing || purchaseBusy);
   updateCare('shop-cancel', 'disabled', saving);
-  updateCare('shop-target', 'disabled', saving || refreshing);
+  updateCare('shop-target', 'disabled', saving || refreshing || pendingPurchase !== null);
   updateCare('image-retry', 'disabled', saving || refreshing || [...residents.values()].some(e => e.imageStatus === 'loading'));
   updateCare('grant-coins', 'disabled', !careReady || saving || refreshing || purchaseBusy);
   const panelLocked = saving || purchaseBusy || !residents.get(selectedId)?.images;
@@ -624,8 +633,9 @@ function tick(now) {
   if (!residents.size || !ready || document.hidden || !pageActive) { last = null; return; }
   const dt = last === null ? 0 : Math.min((now - last) / 1000, .25); last = now;
   const wasJump = model.state === 'jump';
+  const suppressAutoJump = formal && $('shop').open;
   for (const entity of residents.values()) {
-    if (entity.images) entity.model.update(dt, entity.geometry.width, entity.geometry.size, motion.matches);
+    if (entity.images) entity.model.update(dt, entity.geometry.width, entity.geometry.size, motion.matches, suppressAutoJump);
     else if (entity.partialImages.sleep) entity.loadingClock = (entity.loadingClock ?? 0) + dt;
     if (record) record.pets[entity.id] = elapse(record.pets[entity.id], Date.now());
   }
@@ -639,6 +649,7 @@ function tick(now) {
     if (refreshPending) { refreshPending = false; void refreshCare(); }
   }
   if (refreshPending && !saving && !refreshing && !purchaseBusy && !$('shop').open) { refreshPending = false; void refreshCare(); }
+  completePendingPurchase();
   care = elapse(care, Date.now()); renderCare(); render(); schedule();
 }
 function schedule() { if (residents.size && ready && !document.hidden && pageActive && raf === null) raf = requestAnimationFrame(tick); }
@@ -649,6 +660,7 @@ function clearPointer() {
 }
 function stop() {
   formalShopFocus=null; ++lifecycle;
+  clearPendingPurchase();
   for (const entity of residents.values()) if (entity.imageStatus === 'loading') {
     entity.imageStatus = 'paused'; entity.imageController.abort();
   }
@@ -735,7 +747,7 @@ function bindPet(entity) {
 }
 $('stroke').addEventListener('click', () => stroke());
 function resumePage() {
-  pageActive = true; ++lifecycle; clearProp();
+  pageActive = true; ++lifecycle; clearPendingPurchase(); clearProp();
   care = elapse(care, Date.now()); renderCare(); last = null; schedule();
   void refreshCare();
 }
@@ -788,12 +800,15 @@ $('copy').addEventListener('click', async () => { if(formal)return;
 });
 function closeShop() {
   if(formal && $('shop').open)formalShopFocus=shopKind;
+  clearPendingPurchase();
   shopTargetId = null;
   $('shop-message').textContent = '';
   if ($('shop').open) $('shop').close();
 }
 function openShop(kind) {
-  if (shopBlocked()) return;
+  if ($('shop').open || shopBlocked()) return;
+  clearPendingPurchase();
+  ++shopSession;
   clearPointer(); model.clearDeferredStroke();
   shopTargetId = selectedId;
   shopKind = kind;
@@ -822,20 +837,62 @@ function buildShop() {
   }
 }
 $('shop-target').addEventListener('change', () => {
-  if (saving || refreshing) { $('shop-target').value = shopTargetId; return; }
+  if (saving || refreshing || pendingPurchase) { $('shop-target').value = shopTargetId; return; }
   if (!record.pets[$('shop-target').value]) { closeShop(); $('save-status').textContent = SHOP_TARGET_GONE; return; }
   shopTargetId = $('shop-target').value; buildShop(); renderCare();
 });
 $('food').addEventListener('click', () => openShop('food'));
 $('toy').addEventListener('click', () => openShop('toy'));
 $('shop-cancel').addEventListener('click', closeShop);
-$('shop').addEventListener('close', () => { if (!$('shop').open) shopTargetId = null; });
-$('shop').addEventListener('cancel', event => { if (saving) event.preventDefault(); else closeShop(); });
-async function buyItem(id) {
-  if (!$('shop').open || shopBlocked()) return;
+$('shop').addEventListener('close', () => {
+  if ($('shop').open) return; // A deferred close event can follow a reopen.
+  clearPendingPurchase();
+  shopTargetId = null;
+});
+$('shop').addEventListener('cancel', event => { event.preventDefault(); if (!saving) closeShop(); });
+function clearPendingPurchase() {
+  if (!pendingPurchase) return;
+  clearTimeout(pendingPurchase.timer);
+  pendingPurchase = null;
+}
+function completePendingPurchase() {
+  const request = pendingPurchase;
+  if (!request) return;
+  if (!$('shop').open || request.session !== shopSession || request.lifecycle !== lifecycle ||
+      request.target !== shopTargetId || residents.get(request.target) !== request.entity ||
+      performance.now() >= request.deadline || !pageActive || document.hidden) {
+    clearPendingPurchase();
+    return;
+  }
+  if (request.entity.model.state === 'jump' || refreshing) return;
+  clearPendingPurchase();
+  // Recheck local eligibility, then let the transaction validate the current
+  // profile, epoch, ownership, balance and effects against IndexedDB.
+  buyItem(request.id);
+}
+function buyItem(id) {
+  if (!$('shop').open || pendingPurchase || shopBlocked()) return;
   const target = shopTargetId;
   if (target === null) return;
-  if (residents.has(target) && shopTargetReason(target)) { renderCare(); return; }
+  const entity = residents.get(target);
+  if (entity && shopTargetReason(target)) { renderCare(); return; }
+  if (formal && entity) {
+    if (purchase({ ...record.pets[target], coins: record.coins }, id, Date.now()).error) { renderCare(); return; }
+    if (entity.model.state === 'jump') {
+      const request = { id, target, entity, session: shopSession, lifecycle, deadline: performance.now() + PURCHASE_WAIT_LIMIT };
+      request.timer = setTimeout(() => {
+        if (pendingPurchase !== request) return;
+        clearPendingPurchase();
+        renderCare();
+      }, PURCHASE_WAIT_LIMIT);
+      pendingPurchase = request;
+      renderCare();
+      return;
+    }
+  }
+  void savePurchase(id, target);
+}
+async function savePurchase(id, target) {
   clearPointer(); residents.get(target)?.model.clearDeferredStroke();
   const result = await commitCare('buy', id, target);
   if (!result) return;
@@ -1071,7 +1128,7 @@ if(formal) {
 }
 
 if (giftTrial || formal && bridge) {
-  const { mount } = await import('./gift-ui.js?v=1.7.93');
+  const { mount } = await import('./gift-ui.js?v=1.7.94');
   const store=giftTrial?giftStorage:{load:()=>bridge.gift('load'),heartbeat:v=>bridge.gift(v?'heartbeat':'release'),inbox:()=>bridge.gift('inbox'),snapshot:()=>bridge.gift('snapshot'),pending:()=>bridge.gift('pending'),openGifts:ids=>bridge.gift('open',ids),acknowledge:id=>bridge.gift('ack',id),claimCelebration:()=>bridge.gift('celebrate'),readOfflineNotice:()=>bridge.gift('notice')};
   mount({ store, refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }
