@@ -100,6 +100,7 @@ class ReceiptCases:
         stem=f'{self.mode}-{name}-{self.browser.browser_type.name}'
         (OUT/(stem+'.json')).write_text(json.dumps(data,ensure_ascii=False,indent=2))
         self.page.screenshot(path=str(OUT/(stem+'.png')))
+        print('Gift receipt '+stem+': '+json.dumps({'title':data['title'],'style':data['style']},ensure_ascii=False))
         return data
 
     def same_after_care_load(self,before,after):
