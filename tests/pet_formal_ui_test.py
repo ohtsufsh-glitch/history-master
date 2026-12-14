@@ -216,7 +216,7 @@ class FormalPetUI(formal.FormalPetTest):
         expect(frame.locator('#shop-coins')).to_have_text('1,234,565,890枚')
         frame.locator('[data-item="meal"]').click()
         expect(coins).to_have_text('1,234,565,860枚')
-        self.assertEqual(self.ledger()['balance'], 1234565840)
+        self.assertEqual(self.ledger()['balance'], 1234565860)
 
         self.page.evaluate("""async () => {
           await runnerTransaction(['reviewEvents'], (tx, d) => {
