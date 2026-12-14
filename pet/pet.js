@@ -1,11 +1,11 @@
-import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.96';
-import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.96';
-import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.96';
+import { LEVELS, ITEMS as TRIAL_ITEMS, PET_PRICE as TRIAL_PET_PRICE, initialCare, progress, elapse, strokeCare, purchase as trialPurchase } from './care.js?v=1.7.97';
+import { transact as trialTransact, initialRecord as trialInitialRecord, TrialDataError, TrialTargetError } from './storage.js?v=1.7.97';
+import { PET_IMAGE_HASHES, AUTO_ACTIONS, CHARACTER, CHARACTERS, CONTROLS, DEFAULTS, PREVIEW_ACTIONS, TIMING } from './config.js?v=1.7.97';
 
 // Formal entry never calls the trial database. URL selects the locked UI only;
 // the live parent closure supplies all authority and the fixed profile.
 const giftTrial = location.pathname.endsWith('/gift-trial.html');
-const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.96') : null;
+const giftStorage = giftTrial ? await import('./gift-storage.js?v=1.7.97') : null;
 const formal = location.pathname.endsWith('/formal.html');
 let bridge;
 if(formal) {try {bridge=parent!==window?parent.connectFormalPet(window):null;}catch {bridge=null;}}
@@ -18,6 +18,9 @@ const transact = (action,id,now,observedAt,target) => {
   if(!formal)return trialTransact(action,id,now,observedAt,target);
   if(!bridge)return Promise.reject(new Error('学習ホームからペットを開いてください。'));
   if(!['load','stroke','select','buy','adopt','adopt-free'].includes(action))return Promise.reject(new Error('正式画面では利用できません。'));
+  // An open older parent can fetch newer iframe code after a deployment.
+  if(action==='buy' && bridge.itemPrice?.(id)!==ITEMS.find(item=>item.id===id)?.cost)
+    return Promise.reject(new TrialDataError('商品価格を確認できません。古いタブを閉じ、最新版を開き直してください。'));
   return bridge.transact(action,id,now,observedAt,target,crypto.randomUUID()).then(r=>{void bridge.gift('load').then(g=>window.dispatchEvent(new CustomEvent('gift-saved',{detail:{...g,added:r.added}}))).catch(()=>{});return r;});
 };
 
@@ -1205,7 +1208,7 @@ if(formal) {
 }
 
 if (giftTrial || formal && bridge) {
-  const { mount } = await import('./gift-ui.js?v=1.7.96');
+  const { mount } = await import('./gift-ui.js?v=1.7.97');
   const store=giftTrial?giftStorage:{load:()=>bridge.gift('load'),heartbeat:v=>bridge.gift(v?'heartbeat':'release'),inbox:()=>bridge.gift('inbox'),snapshot:()=>bridge.gift('snapshot'),pending:()=>bridge.gift('pending'),openGifts:ids=>bridge.gift('open',ids),acknowledge:id=>bridge.gift('ack',id),claimCelebration:()=>bridge.gift('celebrate'),readOfflineNotice:()=>bridge.gift('notice')};
   mount({ store, refresh: refreshCare, residents, busy: () => saving || refreshing || purchaseBusy || activePointer !== null });
 }

@@ -29,13 +29,22 @@ s=elapse(s,t+3600000); assert.equal(s.fullness,69); assert.equal(s.mood,69.5);
 s=elapse(s,t+7200000,false); assert.equal(s.fullness,68);
 s=elapse(s,t+10800000); assert.equal(s.fullness,67);
 s=elapse(s,t+1e12); assert.equal(s.fullness,0); assert.equal(s.mood,0);
+assert.deepEqual(
+  Object.fromEntries(ITEMS.map(({ id, cost, fullness, mood, points }) => [id, [cost, fullness, mood, points]])),
+  {meal:[30,30,0,3], snack:[40,20,15,5], feast:[60,60,10,8], ball:[40,0,25,5], plush:[60,0,50,8]}
+);
 for (const item of ITEMS) {
   s={...initialCare(t),coins:1000}; const result=purchase(s,item.id,t);
   assert.equal(result.state.coins,1000-item.cost); assert.equal(s.coins,1000);
   assert.equal(result.state.fullness,Math.min(100,70+item.fullness));
   assert.equal(result.state.mood,Math.min(100,70+item.mood));
   assert.equal(result.state.points,item.points); assert.equal(result.state.strokes,0);
-  assert.ok(purchase({...s,coins:0},item.id,t).error);
+  const exact = purchase({...s,coins:item.cost},item.id,t);
+  assert.equal(exact.state.coins,0);
+  assert.equal(exact.state.points,item.points);
+  const short = {...s,coins:item.cost-1};
+  assert.ok(purchase(short,item.id,t).error);
+  assert.deepEqual(purchase(short,item.id,t).state,short);
   const full={...s,points:900,fullness:100,mood:100};
   assert.deepEqual(purchase(full,item.id,t).state,full);
   assert.ok(purchase(full,item.id,t).error);

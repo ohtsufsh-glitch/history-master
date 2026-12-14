@@ -77,7 +77,7 @@ class FormalPetTest(unittest.TestCase):
           const after=await snapshotAllStores();validateBackup({backupFormat:BACKUP_FORMAT,backupVersion:11,data:after});
           return {cost:balance(before)-balance(after),test:after.coinSpends.filter(s=>s.game==='pet'&&s.profile==='test').map(s=>s.amount),tx:after.petTransactions.length};
         }""")
-        self.assertEqual(result['cost'],1480)
+        self.assertEqual(result['cost'],1230)
         self.assertEqual(result['test'],[0]*8)
         self.assertEqual(result['tx'],15)
 
@@ -322,6 +322,10 @@ class FormalPetTest(unittest.TestCase):
         transaction=next(t for t in after['transactions'] if t['id'] not in {t['id'] for t in before['transactions']})
         self.assertEqual((transaction['amount'],transaction['petId'],transaction['itemId']),(cost,target,item))
         self.assertEqual(after['balance'],before['balance']-cost)
+        self.assertEqual(len(after['transactions']),len(before['transactions'])+1)
+        self.assertEqual(len(after['spends']),len(before['spends'])+1)
+        spend=next(s for s in after['spends'] if s['id']==transaction['id'])
+        self.assertEqual(spend,{key:transaction[key] for key in ('id','profile','game','at','amount')})
         old=next(s for s in before['states'] if s['profile']==transaction['profile'])['pets'][target]
         new=next(s for s in after['states'] if s['profile']==transaction['profile'])['pets'][target]
         self.assertEqual(new['points'],old['points']+points)
@@ -357,22 +361,26 @@ class FormalPetTest(unittest.TestCase):
                 for k in ['fullness','mood']:
                     self.assertAlmostEqual(new['pets'][id][k],p[k],delta=.02)
 
-    def test_student_real_ui_paid_adoption_food_toy_cancel_and_reload(self):
-        self.ui_start('student',3000)
-        self.ui.locator('[data-adopt="sloth"]').click()
-        self.page.wait_for_function("async()=>(await readAll('petTransactions')).length===2")
-        self.assertEqual(self.ledger()['balance'],2000)
+    def test_student_real_ui_paid_adoption_all_items_cancel_and_reload(self):
+        self.ui_start('student',1230)
         before=self.ledger()
         # Cancel both an adoption confirmation and a product dialog.
         self.page.remove_listener('dialog',self.dialog_handler)
         self.page.once('dialog',lambda d:d.dismiss())
-        self.ui.locator('[data-adopt="bear"]').click()
+        self.ui.locator('[data-adopt="sloth"]').click()
         self.ui.locator('#food').click();self.ui.locator('#shop-cancel').click()
         self.assertEqual(self.ledger(),before)
         self.page.on('dialog',self.dialog_handler)
-        self.ui_buy('meal','food','shiba',50,3)
-        self.ui_buy('ball','toy','sloth',80,5)
-        self.assert_ui_home_reload(1870)
+        self.ui.locator('[data-adopt="sloth"]').click()
+        self.page.wait_for_function("async()=>(await readAll('petTransactions')).length===2")
+        self.assertEqual(self.ledger()['balance'],230)
+        for item,kind,target,cost,points in [
+            ('meal','food','shiba',30,3), ('snack','food','sloth',40,5),
+            ('feast','food','shiba',60,8), ('ball','toy','sloth',40,5),
+            ('plush','toy','shiba',60,8),
+        ]:
+            self.ui_buy(item,kind,target,cost,points)
+        self.assert_ui_home_reload(0)
 
     def test_test_real_ui_zero_balance_all_items_and_price_match(self):
         self.ui_start('test',0)
@@ -392,10 +400,10 @@ class FormalPetTest(unittest.TestCase):
         self.assert_ui_home_reload(0)
 
     def test_ui_insufficient_and_max_with_sufficient_balance(self):
-        self.ui_start('student',0)
+        self.ui_start('student',28)
         before=self.ledger()
         self.assertTrue(self.ui.locator('[data-adopt="sloth"]').is_disabled())
-        self.assertIn('あと1000枚',self.ui.locator('#adoption-reason-sloth').inner_text())
+        self.assertIn('あと972枚',self.ui.locator('#adoption-reason-sloth').inner_text())
         self.ui.locator('#food').click()
         button=self.ui.locator('[data-item="meal"]')
         self.assertTrue(button.is_disabled())
@@ -406,7 +414,7 @@ class FormalPetTest(unittest.TestCase):
         self.page.evaluate("""async()=>{
           await runnerTransaction(['petStates','reviewEvents'],(tx,d)=>{
             const state=d.petStates[0];state.pets.shiba={...state.pets.shiba,points:900,fullness:100,mood:100,updatedAt:Date.now()+60000};tx.objectStore('petStates').put(state);
-            for(let i=0;i<1000;i++)tx.objectStore('reviewEvents').put({key:'review:student:'+crypto.randomUUID(),profile:'student',questionId:'TEST-PLUSH-001',difficulty:'basic',amount:2,at:'2020-01-01T00:00:00.000Z'});
+            for(let i=0;i<986;i++)tx.objectStore('reviewEvents').put({key:'review:student:'+crypto.randomUUID(),profile:'student',questionId:'TEST-PLUSH-001',difficulty:'basic',amount:2,at:'2020-01-01T00:00:00.000Z'});
           });
         }""")
         self.page.evaluate("()=>formalPet.frame.contentWindow.dispatchEvent(new Event('formal-resume'))")
@@ -510,9 +518,9 @@ class FormalPetTest(unittest.TestCase):
         frame = self.shop_frame()
         frame.evaluate('shopTest.pause()')
         for phase, kind, item, target, price, points in [
-            ('ready', 'food', 'meal', 'shiba', 50, 3),
-            ('air', 'toy', 'ball', 'sloth', 80, 5),
-            ('land', 'food', 'snack', 'bear', 80, 5),
+            ('ready', 'food', 'meal', 'shiba', 30, 3),
+            ('air', 'toy', 'ball', 'sloth', 40, 5),
+            ('land', 'food', 'snack', 'bear', 40, 5),
         ]:
             with self.subTest(phase=phase):
                 frame.evaluate('shopTest.pause()')

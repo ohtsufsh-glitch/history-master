@@ -99,7 +99,7 @@ class MultiPetTest(unittest.TestCase):
         self.call('select',target='bear',now=t+3600000,page=tab)
         self.call('buy','ball',target='sloth',now=t+3600000)
         r=self.record();self.assertEqual(r['pets']['sloth']['points'],35);self.assertEqual(r['pets']['bear']['points'],30)
-        self.assertEqual(r['coins'],40);tab.close()
+        self.assertEqual(r['coins'],80);tab.close()
 
     def test_render_selection_props_lock_layout_and_single_loop(self):
         self.three()

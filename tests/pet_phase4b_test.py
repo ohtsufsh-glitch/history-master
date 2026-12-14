@@ -112,12 +112,12 @@ class Phase4BTest(unittest.TestCase):
         self.page.locator('#food').click();self.page.select_option('#shop-target','sloth')
         self.assertIn('なまけもの',self.page.locator('#shop-title').inner_text())
         self.assertIn('なまけもの',self.page.locator('#items button').first.get_attribute('aria-label'))
-        for row,cost in zip(self.page.locator('#items section').all(),[50,80,150]):
+        for row,cost in zip(self.page.locator('#items section').all(),[30,40,60]):
             self.assertEqual(row.inner_text().count('枚'),1);self.assertIn(f'{cost}枚',row.inner_text())
             self.assertEqual(row.locator('button').inner_text(),'購入する')
             self.assertEqual(row.locator('button').evaluate('e=>getComputedStyle(e).backgroundColor'),'rgb(71, 118, 99)')
         before=self.record()['coins'];self.page.locator('#items button').first.click();self.settle();self.step(.2)
-        self.assertEqual(self.record()['coins'],before-50);self.assertEqual(self.record()['pets']['sloth']['points'],3)
+        self.assertEqual(self.record()['coins'],before-30);self.assertEqual(self.record()['pets']['sloth']['points'],3)
         for flip in [False,True]:
             for depth in [0,1]:
                 self.page.evaluate('''a=>{const r=__residents.get('sloth');r.settings.flip=a.flip;r.model.depth=a.depth;r.model.enter('eat')}''',dict(flip=flip,depth=depth))
@@ -128,7 +128,7 @@ class Phase4BTest(unittest.TestCase):
         self.assertEqual(self.page.locator('#pet-sloth').evaluate('e=>getComputedStyle(e).opacity'),'1')
 
     def test_new_prices_all_effects_and_exact_consumption(self):
-        for item,cost,points in [('meal',50,3),('snack',80,5),('feast',150,8),('ball',80,5),('plush',120,8)]:
+        for item,cost,points in [('meal',30,3),('snack',40,5),('feast',60,8),('ball',40,5),('plush',60,8)]:
             self.empty();self.call('adopt-free','bear');self.call('grant')
             result=self.call('buy',item,target='bear')
             self.assertFalse(result.get('error'));self.assertEqual(result['record']['coins'],1120-cost)
@@ -273,7 +273,7 @@ class Phase4BTest(unittest.TestCase):
 
     def test_shop_ignores_display_resident_jump_and_preview(self):
         self.three();self.expose();self.call('grant');self.reload()
-        for state,kind,item,cost in [('jump','food','meal',50),('preview','toy','ball',80)]:
+        for state,kind,item,cost in [('jump','food','meal',30),('preview','toy','ball',40)]:
             with self.subTest(state=state):
                 self.page.select_option('#pet-list','shiba');self.settle()
                 self.page.evaluate('''state=>{
@@ -315,4 +315,4 @@ class Phase4BTest(unittest.TestCase):
         self.page.evaluate("const r=__residents.get('sloth');r.settings.mode='auto';r.model.setMode()")
         self.step(.01);self.assertFalse(self.page.locator('#items button').first.is_disabled())
         before=self.record()['coins'];self.page.locator('#items button').first.click();self.settle()
-        self.assertEqual(self.record()['coins'],before-50)
+        self.assertEqual(self.record()['coins'],before-30)

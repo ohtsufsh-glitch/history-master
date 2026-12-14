@@ -215,8 +215,8 @@ class FormalPetUI(formal.FormalPetTest):
         frame.locator('#shop-save-retry').click()
         expect(frame.locator('#shop-coins')).to_have_text('1,234,565,890枚')
         frame.locator('[data-item="meal"]').click()
-        expect(coins).to_have_text('1,234,565,840枚')
-        self.assertEqual(self.ledger()['balance'], 1234565840)
+        expect(coins).to_have_text('1,234,565,860枚')
+        self.assertEqual(self.ledger()['balance'], 1234565860)
 
         self.page.evaluate("""async () => {
           await runnerTransaction(['reviewEvents'], (tx, d) => {
@@ -225,7 +225,7 @@ class FormalPetUI(formal.FormalPetTest):
           });
           formalPet.frame.contentWindow.dispatchEvent(new Event('formal-resume'));
         }""")
-        expect(coins).to_have_text('1,234,565,842枚')
+        expect(coins).to_have_text('1,234,565,862枚')
         self.page.evaluate("navigateHome('test')")
         self.page.locator('#open-pet').click()
         expect(self.page.locator('#pet-host-status')).to_contain_text('無料')

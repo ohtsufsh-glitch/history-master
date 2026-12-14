@@ -1,8 +1,8 @@
-import { reveal } from './gift-opening.js?v=1.7.96';
+import { reveal } from './gift-opening.js?v=1.7.97';
 // Parent-only persistence contract. No trial database or development authority.
-import { observe, settle } from './gift-clock.js?v=1.7.96';
-import { levelFromPoints } from './gifts.js?v=1.7.96';
-import { GIFTS } from './gift-config.js?v=1.7.96';
+import { observe, settle } from './gift-clock.js?v=1.7.97';
+import { levelFromPoints } from './gifts.js?v=1.7.97';
+import { GIFTS } from './gift-config.js?v=1.7.97';
 export const STORES=['petGiftStates','petGiftDiscoveries','petGiftResults'];
 // Formal care and committed gift time share a monotonic floor. Never draw the
 // skipped interval when importing a future care clock or returning from rollback.
