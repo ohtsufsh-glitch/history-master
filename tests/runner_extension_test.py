@@ -272,17 +272,53 @@ class RunnerDynamicTest(unittest.TestCase):
         self.addCleanup(lambda:self.assert_isolated(p,e,r))
         return p
     def test_clear_and_individual_input_windows_30_60_120(self):
-        rows=self.model().evaluate("""plans=>cases.flatMap(stage=>[30,60,120].map(hz=>{
+        self.assert_clear_and_individual_input_windows(['T01','T03','T04'])
+
+    def assert_clear_and_individual_input_windows(self, stage_ids):
+        rows=self.model().evaluate("""({plans,ids})=>cases.filter(s=>ids.includes(s.stageId)).flatMap(stage=>[30,60,120].map(hz=>{
           const inputs=plans[stage.stageId],r=trial(stage,inputs,hz),windows=inputs.map((t,i)=>{
             const good=v=>{const a=inputs.slice();a[i]=v;const r=trial(stage,a,hz);return r.reason==='clear'&&r.lives===2&&r.jumps.every(j=>j.ok);};
             let lo=t,hi=t;for(let n=1;n<=hz*.7&&good(t-n/hz);n++)lo=t-n/hz;
             for(let n=1;n<=hz*.7&&good(t+n/hz);n++)hi=t+n/hz;
-            return {t,lo,hi,width:hi-lo};});return {id:stage.stageId,hz,r,windows};}))""",DYNAMIC_INPUTS)
+            return {t,lo,hi,width:hi-lo};});return {id:stage.stageId,hz,r,windows};}))""",dict(plans=DYNAMIC_INPUTS,ids=stage_ids))
         for row in rows:
             self.assertEqual((row['r']['reason'],row['r']['lives']),('clear',2),row)
             self.assertTrue(all(j['ok'] for j in row['r']['jumps']),row)
             for w in row['windows']: self.assertGreaterEqual(w['width']+1e-8,.2,(row['id'],row['hz'],w))
         Path('/tmp/runner211-windows.json').write_text(json.dumps(rows,indent=2))
+    def test_t04_opposite_neighbours_sequential_wave_and_mistakes(self):
+        p=self.model()
+        self.assertTrue(p.evaluate("""()=>{
+          const m=runnerModel,s=m.createRunnerState(cases[2]),[a,b,...rest]=s.spikes,wave=rest.slice(0,3);
+          const near=(a,b)=>{if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)>1e-8)throw Error('motion relationship '+a+'/'+b);};
+          near(a.period,b.period);near(a.height,b.height);near(a.amplitude,b.amplitude);
+          near(Math.cos(b.phase-a.phase),-1);
+          const h=(spike,t)=>{s.elapsed=t;return 470-m.spikeCenter(s,spike).y;};
+          // Sample a complete cycle at matching elapsed times, including turning points.
+          for(let i=0;i<=24;i++){
+            const t=i*a.period/24;near(h(a,t)+h(b,t),2*a.height);
+            const va=h(a,t+.0001)-h(a,t-.0001),vb=h(b,t+.0001)-h(b,t-.0001);
+            near(va,-vb);if(Math.abs(va)>1e-8&&va*vb>=0)throw Error('same direction');
+          }
+          near(h(a,3),40);near(h(b,5.4),160);
+          wave.forEach((spike,i)=>near(h(spike,6.5+i*1.6),[40,145,145][i]));
+          const delay=.8;
+          for(let i=1;i<wave.length;i++){
+            const prev=wave[i-1],next=wave[i];near(prev.period,2.4);near(next.period,prev.period);
+            near(next.height,prev.height);near(next.amplitude,prev.amplitude);
+            near(next.phase-prev.phase,-2*Math.PI/3);
+            if(next.x<=prev.x)throw Error('wave order');
+            for(let n=0;n<=24;n++)near(h(next,n*.1+delay),h(prev,n*.1));
+          }
+          // Peaks travel left to right at 7.7, 8.5, 9.3 seconds.
+          wave.forEach((spike,i)=>near(h(spike,7.7+i*delay),180));
+          return true;
+        }"""))
+        rows=p.evaluate("""plans=>[30,60,120].flatMap(hz=>plans.map((_,i)=>{
+          const inputs=plans.filter((_,j)=>j!==i);return {hz,omitted:i,r:trial(cases[2],inputs,hz)};
+        }))""",DYNAMIC_INPUTS['T04'])
+        for row in rows: self.assertLess(row['r']['lives'],2,row)
+
     def test_representative_mistakes_and_visible_warning(self):
         p=self.model()
         rows=p.evaluate("""()=>[
