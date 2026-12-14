@@ -129,6 +129,7 @@ class PetPriceHistoryTest(unittest.TestCase):
 
             # Re-enter using the new parent and iframe on the same saved DB.
             self.page = current
+            current.bring_to_front()
             current.reload()
             self.ready()
             self.assertEqual(current.evaluate('[APP_VERSION,db.version]'), ['v1.7.97', 12])
@@ -173,6 +174,7 @@ class PetPriceHistoryTest(unittest.TestCase):
             self.assertIn('保存データ・取引が不正', rejected)
             self.assertEqual(current.evaluate('snapshotAllStores()'), before)
             old.close()
+            current.bring_to_front()
             self.assert_ui_home_reload(1490)
             mixed_backup = self.export(mixed_path)
 
