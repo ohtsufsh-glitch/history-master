@@ -1,6 +1,8 @@
-import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.96';
-import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.96';
+import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.97';
+import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.97';
 export const emptyState = (profile, epoch = crypto.randomUUID()) => ({schemaVersion:1, profile, epoch, selectedPetId:null, pets:{}});
+// v1.7.96 and earlier prices are valid only for saved student purchases.
+const legacyItemPrices = Object.freeze({meal:50, snack:80, feast:150, ball:80, plush:120});
 const profiles = ['student','test'], ids = ['shiba','sloth','bear'];
 const fields = (v, keys) => v && typeof v==='object' && !Array.isArray(v) && Object.keys(v).sort().join()===keys.sort().join();
 const fail = () => { throw new TrialDataError('正式ペットの保存データ・取引が不正です。'); };
@@ -16,11 +18,15 @@ export function price(profile, action, itemId) {
   if(action==='buy' && !item)fail();
   return profile==='test'||action==='adopt-free'?0:action==='adopt'?PET_PRICE:item.cost;
 }
+function validSavedAmount({profile, action, itemId, amount}) {
+  return amount===price(profile,action,itemId) ||
+    (profile==='student' && action==='buy' && Object.hasOwn(legacyItemPrices,itemId) && amount===legacyItemPrices[itemId]);
+}
 export function validateData(states, transactions, spends, otherIds) {
   const stateMap=new Map(), txMap=new Map(), owned=new Map();
   for(const s of states) {validateState(s);if(stateMap.has(s.profile))fail();stateMap.set(s.profile,s);}
   for(const t of transactions) {
-    if(!fields(t,['id','profile','game','action','petId','itemId','at','amount']) || typeof t.id!=='string' || !t.id.length || t.id.length>100 || txMap.has(t.id) || otherIds.has(t.id) || !profiles.includes(t.profile) || t.game!=='pet' || !ids.includes(t.petId) || !['adopt-free','adopt','buy'].includes(t.action) || typeof t.at!=='string' || !Number.isFinite(Date.parse(t.at)) || new Date(t.at).toISOString()!==t.at || (t.action!=='buy'&&t.itemId!==null) || t.amount!==price(t.profile,t.action,t.itemId))fail();
+    if(!fields(t,['id','profile','game','action','petId','itemId','at','amount']) || typeof t.id!=='string' || !t.id.length || t.id.length>100 || txMap.has(t.id) || otherIds.has(t.id) || !profiles.includes(t.profile) || t.game!=='pet' || !ids.includes(t.petId) || !['adopt-free','adopt','buy'].includes(t.action) || typeof t.at!=='string' || !Number.isFinite(Date.parse(t.at)) || new Date(t.at).toISOString()!==t.at || (t.action!=='buy'&&t.itemId!==null) || !validSavedAmount(t))fail();
     if(!stateMap.get(t.profile)?.pets[t.petId])fail();
     txMap.set(t.id,t);
     if(t.action!=='buy') { const key=t.profile+':'+t.petId;if(owned.has(key))fail();owned.set(key,t); }

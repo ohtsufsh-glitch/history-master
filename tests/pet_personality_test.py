@@ -56,7 +56,7 @@ class PersonalityTest(unittest.TestCase):
             self.step(.1)
             self.assertEqual(self.page.evaluate("(id)=>__residents.get(id).model.state",id),'pet')
             self.step(4)
-            for kind,state,cost in [('food','eat',50),('toy','play',80)]:
+            for kind,state,cost in [('food','eat',30),('toy','play',40)]:
                 self.page.evaluate("(id)=>__residents.get(id).model.enter('sleep')",id);self.step(.01)
                 before=self.record()
                 self.assertFalse(self.page.locator('#'+kind).is_disabled())

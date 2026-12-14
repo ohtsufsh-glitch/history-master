@@ -56,9 +56,9 @@ class CareBrowserTest(unittest.TestCase):
         self.assertEqual(self.points(),'0 / 40 Pt')
         self.assertEqual(self.page.locator('#coins').inner_text(),'120枚')
         self.shop()
-        self.assertEqual(self.page.locator('#items section p').first.inner_text(),'50枚')
+        self.assertEqual(self.page.locator('#items section p').first.inner_text(),'30枚')
         self.purchase_item(double=True)
-        self.assertEqual(self.page.locator('#coins').inner_text(),'70枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'90枚')
         self.assertEqual(self.points(),'3 / 40 Pt')
         self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'eat')
         self.assertTrue(self.page.locator('#mode').is_disabled())
@@ -71,7 +71,7 @@ class CareBrowserTest(unittest.TestCase):
         self.page.evaluate("async ()=>{await (await import('/pet/storage.js?v=1.7.75')).transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
         self.shop('toy');self.purchase_item()
         self.assertEqual(self.page.locator('#room').get_attribute('data-state'),'play')
-        self.assertEqual(self.page.locator('#coins').inner_text(),'990枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'1050枚')
         self.step(1);self.assertTrue(self.page.locator('#toy').is_disabled())
         self.assertTrue(self.page.locator('#item-prop').is_visible())
         self.step(2);self.assertFalse(self.page.locator('#toy').is_disabled())
@@ -79,7 +79,7 @@ class CareBrowserTest(unittest.TestCase):
     def test_reset_lifecycle_and_reload(self):
         self.shop();self.purchase_item();self.step(4)
         self.page.locator('#reset').evaluate('e=>e.click()')
-        self.assertEqual(self.page.locator('#coins').inner_text(),'70枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'90枚')
         self.page.once('dialog',lambda d:d.dismiss())
         self.page.locator('#care-reset').click();self.settle();self.assertEqual(self.points(),'3 / 40 Pt')
         self.page.once('dialog',lambda d:d.accept())
@@ -122,8 +122,8 @@ class CareBrowserTest(unittest.TestCase):
 
     def test_level_notification_insufficient_and_jump_guard(self):
         self.page.emulate_media(reduced_motion='reduce')
-        self.page.evaluate("async ()=>{const {transact}=await import('/pet/storage.js?v=1.7.75');for(let i=0;i<2;i++)await transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
-        for i in range(26):
+        self.page.evaluate("async ()=>{const {transact}=await import('/pet/storage.js?v=1.7.75');await transact('grant')}");self.page.evaluate('window.dispatchEvent(new Event("focus"))');self.settle();self.step(.01)
+        for i in range(28):
             self.shop('toy'); self.purchase_item(); self.step(3)
             if i==7:
                 self.assertIn('Lv.2になったよ',self.page.locator('#growth').inner_text())
@@ -134,11 +134,11 @@ class CareBrowserTest(unittest.TestCase):
                 total,needed = (5,55) if i == 8 else (5,70)
                 self.assertEqual(self.points(),f'{total} / {needed} Pt')
                 self.assertAlmostEqual(self.page.locator('#friendship').evaluate('e=>e.value'),total/needed)
-        self.assertEqual(self.page.locator('#coins').inner_text(),'40枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'0枚')
         before=self.points(); self.shop('toy');self.assertTrue(self.buy().is_disabled())
         self.assertIn('足りません',self.page.locator('.item-reason').first.inner_text())
         self.assertEqual(self.points(),before)
-        self.assertEqual(self.page.locator('#coins').inner_text(),'40枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'0枚')
         self.page.locator('#shop-cancel').click()
         self.page.emulate_media(reduced_motion='no-preference')
         for _ in range(500):
@@ -226,7 +226,7 @@ class CareBrowserTest(unittest.TestCase):
             self.step(duration)
             self.assertTrue(prop.is_hidden())
             self.assertIsNone(prop.get_attribute('data-item'))
-        self.assertEqual(self.page.locator('#coins').inner_text(),'640枚')
+        self.assertEqual(self.page.locator('#coins').inner_text(),'890枚')
 
     def test_props_cancel_insufficient_and_lifecycle(self):
         self.fund()
@@ -251,9 +251,9 @@ class CareBrowserTest(unittest.TestCase):
         self.settle()
         self.page.once('dialog',lambda d:d.accept());self.page.locator('[data-adopt="shiba"]').click();self.settle()
         self.page.wait_for_function('!document.querySelector("#stroke").disabled',polling=10)
-        self.fund();self.fund()
+        self.fund()
         prop=self.page.locator('.item-prop')
-        for _ in range(26):
+        for _ in range(28):
             self.shop('toy');self.purchase_item()
             before=prop.get_attribute('style');self.step(.2)
             self.assertEqual(prop.get_attribute('style'),before)

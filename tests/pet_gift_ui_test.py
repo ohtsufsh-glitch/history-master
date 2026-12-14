@@ -108,7 +108,15 @@ class GiftUIReviewTest(unittest.TestCase):
     def purchase_error(self,mode):
         self.start(mode)
         coins=self.ui.locator('#coins').inner_text()
+        if mode == 'trial':
+            self.ui.locator('#toy').click()
+            for item, cost in [('ball', 40), ('plush', 60)]:
+                expect(self.ui.locator(f'[data-item={item}]').locator('..').locator('p').first).to_have_text(f'{cost}枚')
+            self.ui.locator('#shop-cancel').click()
         self.ui.locator('#food').click()
+        if mode == 'trial':
+            for item, cost in [('meal', 30), ('snack', 40), ('feast', 60)]:
+                expect(self.ui.locator(f'[data-item={item}]').locator('..').locator('p').first).to_have_text(f'{cost}枚')
         expect(self.ui.locator('#shop-save-retry')).to_be_hidden()
         self.realm.evaluate('window.uiFailWrite=true')
         self.ui.locator('[data-item="meal"]').click()
@@ -135,7 +143,7 @@ class GiftUIReviewTest(unittest.TestCase):
         expect(self.ui.locator('[data-item="meal"]')).to_be_enabled()
         self.ui.locator('[data-item="meal"]').click()
         expect(self.ui.locator('#shop')).to_be_hidden()
-        remaining = int(coins.removesuffix('枚').replace(',', '')) - 50
+        remaining = int(coins.removesuffix('枚').replace(',', '')) - 30
         self.assertEqual(self.ui.locator('#coins').inner_text(),
                          f'{remaining:,}枚' if mode == 'formal' else f'{remaining}枚')
         expect(self.ui.locator('#save-retry')).to_be_hidden()

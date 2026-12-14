@@ -9,6 +9,7 @@ on:
       - 'tests/test_game_reset_test.py'
       - 'tests/game_reset_review_test.py'
       - 'tests/pet_formal_test.py'
+      - 'tests/pet_price_history_test.py'
       - 'tests/pet_formal_ui_test.py'
       - 'tests/pet_gift_formal_test.py'
       - 'tests/pet_gift_review_test.py'
@@ -113,6 +114,7 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
           PYTHONPATH=tests python -m unittest -v game_reset_review_test test_game_reset_test
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
+          python -m unittest discover -s tests -p 'pet_price_history_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase1_test.py' -v
           python -m unittest discover -s tests -p 'pet_care_test.py' -v
           python -m unittest discover -s tests -p 'pet_storage_test.py' -v
@@ -205,6 +207,7 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
           PYTHONPATH=tests python -m unittest -v game_reset_review_test test_game_reset_test
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
+          python -m unittest discover -s tests -p 'pet_price_history_test.py' -v
           python -m unittest discover -s tests -p 'pet_q90_test.py' -v
           python -m unittest discover -s tests -p 'pet_delivery_test.py' -v
           python scripts/pet_image_hashes.py
