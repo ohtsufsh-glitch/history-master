@@ -107,6 +107,7 @@ jobs:
           if-no-files-found: error
       - name: Pet assets, deterministic behavior, browser and version regressions
         run: |
+          python -m unittest discover -s tests -p 'pet_price_history_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_trial_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
@@ -114,7 +115,6 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
           PYTHONPATH=tests python -m unittest -v game_reset_review_test test_game_reset_test
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
-          python -m unittest discover -s tests -p 'pet_price_history_test.py' -v
           python -m unittest discover -s tests -p 'pet_phase1_test.py' -v
           python -m unittest discover -s tests -p 'pet_care_test.py' -v
           python -m unittest discover -s tests -p 'pet_storage_test.py' -v
@@ -200,6 +200,7 @@ jobs:
         env:
           PET_BROWSER: webkit
         run: |
+          python -m unittest discover -s tests -p 'pet_price_history_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_trial_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_formal_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
@@ -207,7 +208,6 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
           PYTHONPATH=tests python -m unittest -v game_reset_review_test test_game_reset_test
           python -m unittest discover -s tests -p 'pet_formal_test.py' -v
-          python -m unittest discover -s tests -p 'pet_price_history_test.py' -v
           python -m unittest discover -s tests -p 'pet_q90_test.py' -v
           python -m unittest discover -s tests -p 'pet_delivery_test.py' -v
           python scripts/pet_image_hashes.py

@@ -162,17 +162,17 @@ class PetPriceHistoryTest(unittest.TestCase):
                 records = {record['id']: record for record in mixed[key]}
                 self.assertEqual([records[row['id']] for row in old_backup['data'][store]], old_backup['data'][store])
 
-            # A tab which already loaded the old code rejects the new price. Its
-            # attempted purchase rolls back, including any gift clock writes.
+            # A tab which already loaded the old code rejects the new price.
+            # Switching tabs can independently update the gift heartbeat.
             old.bring_to_front()
-            before = current.evaluate('snapshotAllStores()')
+            before = self.ledger()
             rejected = old.evaluate("""async()=>{try {
               await connectFormalPet(formalPet.frame.contentWindow)
                 .transact('buy','meal',Date.now(),Date.now(),'shiba',crypto.randomUUID());
               return null;
             } catch(error) {return error.message;}}""")
             self.assertIn('保存データ・取引が不正', rejected)
-            self.assertEqual(current.evaluate('snapshotAllStores()'), before)
+            self.assertEqual(self.ledger(), before)
             old.close()
             current.bring_to_front()
             self.assert_ui_home_reload(1490)
