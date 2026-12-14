@@ -1,6 +1,7 @@
 """Price migration through the deployed parent, iframe, DB and backup UI."""
 import json
 import mimetypes
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,6 +12,7 @@ from playwright.sync_api import expect
 import pet_formal_test
 from plush_test import ROOT
 
+APP_VERSION = re.search(r'const APP_VERSION = "(v[\d.]+)";', (ROOT / 'index.html').read_text())[1]
 BASE = '69025711fd2a18a65499605078120be92540c770'
 ITEMS = [
     ('meal', 'food', 50, 30, 3),
@@ -132,7 +134,7 @@ class PetPriceHistoryTest(unittest.TestCase):
             current.bring_to_front()
             current.reload()
             self.ready()
-            self.assertEqual(current.evaluate('[APP_VERSION,db.version]'), ['v1.7.97', 12])
+            self.assertEqual(current.evaluate('[APP_VERSION,db.version]'), [APP_VERSION, 12])
             self.enter_pet('student')
             expect(self.ui.locator('#stroke')).to_be_enabled()
             self.assert_preserved(old_backup['data'], current.evaluate('snapshotAllStores()'), restored=False)
