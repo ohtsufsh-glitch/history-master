@@ -1,6 +1,6 @@
-import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.98";
-import { STAGES, getStage } from "./stages.js?v=1.7.98";
-import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.98";
+import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.99";
+import { STAGES, getStage } from "./stages.js?v=1.7.99";
+import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.99";
 
 // 正式な30コイン課金を導入する際は必ずfalseにするか、試遊入口を削除する。
 // この無料入口は権限検証の代わりにはならない。課金・保存処理とは接続しない。
@@ -67,7 +67,7 @@ function loadCharacterImages(cache, id, redraw) {
 }
 const OBSTACLE_WIDTH = 80;
 // 元画像の下端2pxは透明。実体の底面Y=464を地面に合わせる。
-const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.98", width: OBSTACLE_WIDTH,
+const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.99", width: OBSTACLE_WIDTH,
   height: OBSTACLE_WIDTH * 466 / 640, feetRatio: 464 / 466 });
 const PLATFORM = Object.freeze({ width: 190, thickness: 32, height: 80, footHalfWidth: 20 });
 const BIRD_RADIUS = 28; // 輪郭を含む円。描画と当たり判定で共有。
@@ -107,6 +107,7 @@ function createRunnerState(course = COURSE, characterId = course?.characterId ??
     holes: (stage.holes ?? []).map(hole => ({...hole})),
     holeFailure: stage.holeFailure ?? "recover",
     crumbling: stage.crumbling ?? [],
+    lifts: (stage.lifts ?? []).map(lift => ({...lift})),
     spikes: (stage.spikes ?? []).map(spike => ({...spike})),
     routeWarnings: (stage.routeWarnings ?? []).map(route => ({...route})),
     fallingRocks: (stage.fallingRocks ?? []).map(rock => ({...rock})),
@@ -126,10 +127,42 @@ function createRunnerState(course = COURSE, characterId = course?.characterId ??
   return state;
 }
 
-function platformBounds(object) {
+function liftFor(state, object) {
+  return state?.lifts?.find(lift => lift.id === object.id);
+}
+
+function liftHeight(lift, elapsed) {
+  const range = lift.maxHeight - lift.minHeight;
+  const travel = Math.max(0, elapsed - lift.startTime) * lift.speed;
+  if (lift.mode === "cycle") {
+    return lift.maxHeight - Math.abs(range - travel % (2 * range));
+  }
+  const offset = Math.min(range, travel);
+  return lift.mode === "fall" ? lift.maxHeight - offset : lift.minHeight + offset;
+}
+
+// 始動・停止・折り返しの間では、リフト上面は等速で動く。
+function* liftSegments(lift, start, end) {
+  const leg = (lift.maxHeight - lift.minHeight) / lift.speed;
+  let from = start;
+  let index = Math.max(0, Math.floor((start - lift.startTime) / leg) + 1);
+  while (index <= 1 || lift.mode === "cycle") {
+    const boundary = lift.startTime + index * leg;
+    if (boundary >= end) break;
+    if (boundary > from + PHYSICS_EPSILON) {
+      yield [from, boundary];
+      from = boundary;
+    }
+    index++;
+  }
+  yield [from, end];
+}
+
+function platformBounds(object, state, elapsed = state?.elapsed) {
   const width = object.width ?? PLATFORM.width;
   const thickness = object.thickness ?? PLATFORM.thickness;
-  const top = GROUND_Y - (object.height ?? PLATFORM.height);
+  const lift = liftFor(state, object);
+  const top = GROUND_Y - (lift ? liftHeight(lift, elapsed) : (object.height ?? PLATFORM.height));
   return { left: object.x - width / 2, right: object.x + width / 2,
     top, bottom: top + thickness, width, thickness };
 }
@@ -179,7 +212,7 @@ function advanceMotion(state, seconds) {
     if (state.supportId !== null) {
       const platform = state.objects.find(object => object.type === "platform" && object.id === state.supportId);
       if (platform && overlapsPlatform(platform, platform.x + state.speed * remaining)) {
-        const bounds = platformBounds(platform);
+        const bounds = platformBounds(platform, state);
         state.feetY = bounds.top;
         const untilEdge = (bounds.right + state.speed * remaining -
           (CHARACTER_X - PLATFORM.footHalfWidth)) / state.speed;
@@ -195,6 +228,9 @@ function advanceMotion(state, seconds) {
           state.objects = state.objects.filter(o => o.id !== platform.id);
         }
         remaining = Math.max(0, remaining - Math.max(0, untilRelease));
+        if (liftFor(state, platform)) {
+          state.feetY = platformBounds(platform, state, state.elapsed - remaining).top;
+        }
       }
       state.supportId = null;
       state.airAction = "fall";
@@ -205,14 +241,7 @@ function advanceMotion(state, seconds) {
     const startY = state.feetY, velocity = state.velocityY;
     const endY = startY + velocity * remaining + state.jump.gravity * remaining * remaining / 2;
     let landing = null;
-    function considerSurface(top, id, platform = null) {
-      // 上面とほぼ同じ高さの頂点では、丸め誤差による小さな負値を0に戻す。
-      const discriminant = velocity * velocity + 2 * state.jump.gravity * (top - startY);
-      if (discriminant < -2 * state.jump.gravity * PHYSICS_EPSILON) return;
-      // 下降側の根のみ。1ステップ内で頂点をまたぐ場合も取りこぼさない。
-      const crossing = (-velocity + Math.sqrt(Math.max(0, discriminant))) / state.jump.gravity;
-      if (crossing < -PHYSICS_EPSILON || crossing > remaining + PHYSICS_EPSILON) return;
-      const time = Math.max(0, Math.min(remaining, crossing));
+    function considerLanding(top, id, platform, time) {
       const distance = state.distance - state.speed * (remaining - time);
       if (id === "ground" && groundHoleAt(state, distance)) return;
       if (platform) {
@@ -223,9 +252,42 @@ function advanceMotion(state, seconds) {
       }
       if (!landing || time < landing.time) landing = { time, top, id };
     }
+    function considerSurface(top, id, platform = null) {
+      // 上面とほぼ同じ高さの頂点では、丸め誤差による小さな負値を0に戻す。
+      const discriminant = velocity * velocity + 2 * state.jump.gravity * (top - startY);
+      if (discriminant < -2 * state.jump.gravity * PHYSICS_EPSILON) return;
+      // 下降側の根のみ。1ステップ内で頂点をまたぐ場合も取りこぼさない。
+      const crossing = (-velocity + Math.sqrt(Math.max(0, discriminant))) / state.jump.gravity;
+      if (crossing < -PHYSICS_EPSILON || crossing > remaining + PHYSICS_EPSILON) return;
+      const time = Math.max(0, Math.min(remaining, crossing));
+      considerLanding(top, id, platform, time);
+    }
     considerSurface(GROUND_Y, "ground");
     for (const object of state.objects) {
-      if (object.type === "platform") considerSurface(platformBounds(object).top, object.id, object);
+      if (object.type !== "platform") continue;
+      const lift = liftFor(state, object);
+      if (!lift) {
+        considerSurface(platformBounds(object).top, object.id, object);
+        continue;
+      }
+      const start = state.elapsed - remaining;
+      const gravity = state.jump.gravity;
+      for (const [from, to] of liftSegments(lift, start, state.elapsed)) {
+        const offset = from - start;
+        if (landing && offset >= landing.time) break;
+        const duration = to - from;
+        const top = GROUND_Y - liftHeight(lift, from);
+        const surfaceVelocity = (GROUND_Y - liftHeight(lift, to) - top) / duration;
+        const relativeY = startY + velocity * offset + gravity * offset ** 2 / 2 - top;
+        const relativeVelocity = velocity + gravity * offset - surfaceVelocity;
+        const discriminant = relativeVelocity ** 2 - 2 * gravity * relativeY;
+        // 相対座標で上から下へ横切る根だけを採用。接するだけの二重根は除く。
+        if (discriminant <= 0) continue;
+        const crossing = (-relativeVelocity + Math.sqrt(discriminant)) / gravity;
+        if (crossing < -PHYSICS_EPSILON || crossing > duration + PHYSICS_EPSILON) continue;
+        const time = offset + Math.max(0, Math.min(duration, crossing));
+        considerLanding(GROUND_Y - liftHeight(lift, start + time), object.id, object, time);
+      }
     }
     if (!landing) {
       state.feetY = endY;
@@ -251,7 +313,7 @@ function shadowY(state) {
   let surface = GROUND_Y;
   for (const object of state.objects) {
     if (object.type !== "platform" || !overlapsPlatform(object)) continue;
-    const top = platformBounds(object).top;
+    const top = platformBounds(object, state).top;
     if (top >= state.feetY - PHYSICS_EPSILON) surface = Math.min(surface, top);
   }
   return surface;
@@ -825,7 +887,7 @@ function crumbleProgress(state, object) {
 }
 
 function drawPlatform(context, object, state) {
-  const { left, top, width, thickness } = platformBounds(object);
+  const { left, top, width, thickness } = platformBounds(object, state);
   const progress = crumbleProgress(state, object);
   context.fillStyle = progress === null ? "#79c9d4" : progress > .65 ? "#ed9962" : "#e4bc85";
   context.fillRect(left, top, width, thickness);
@@ -834,6 +896,19 @@ function drawPlatform(context, object, state) {
   context.strokeStyle = progress === null ? "#397b85" : "#65402c";
   context.lineWidth = 2;
   context.strokeRect(left + 1, top + 1, width - 2, thickness - 2);
+  if (liftFor(state, object)) {
+    // 上下の山形を上面の帯と分け、色に頼らず固定足場と区別する。
+    for (let x = left + 22; x < left + width - 10; x += 44) {
+      context.beginPath();
+      context.moveTo(x - 6, top + 16);
+      context.lineTo(x, top + 10);
+      context.lineTo(x + 6, top + 16);
+      context.moveTo(x - 6, top + 21);
+      context.lineTo(x, top + 27);
+      context.lineTo(x + 6, top + 21);
+      context.stroke();
+    }
+  }
   if (progress !== null) {
     context.lineWidth = state.supportId === object.id ? 4 : 3;
     for (let x = left + 20; x < left + width - 10; x += 44) {
@@ -1443,7 +1518,7 @@ function restoreRunner(play) {
     const e=expected[i];return Object.keys(o).length===Object.keys(e).length&&Object.keys(e).every(k=>k==='x'?Math.abs(o.x-e.x)<1e-6:o[k]===e[k]);
   }))throw new Error('コース状態が不正です。');
   if(s.hitPoint!==null && (!s.hitPoint||Object.keys(s.hitPoint).sort().join(',')!=='distance,x,y'||!Object.values(s.hitPoint).every(Number.isFinite)))throw new Error('衝撃状態が不正です。');
-  if(s.supportId!==null && s.supportId!=='ground' && !s.objects.some(o=>o.id===s.supportId&&o.type==='platform'&&overlapsPlatform(o)&&Math.abs(platformBounds(o).top-s.feetY)<1e-6))throw new Error('足場状態が不正です。');
+  if(s.supportId!==null && s.supportId!=='ground' && !s.objects.some(o=>o.id===s.supportId&&o.type==='platform'&&overlapsPlatform(o)&&Math.abs(platformBounds(o,state,s.elapsed).top-s.feetY)<1e-6))throw new Error('足場状態が不正です。');
   if(s.supportId==='ground'&&(s.feetY!==GROUND_Y||s.velocityY!==0||groundHoleAt(state,s.distance)))throw new Error('接地状態が不正です。');
   const crumble=state.crumbling.find(p=>p.id===s.supportId);
   if(crumble && (s.landingUntil<CHARACTER_SET.landingSeconds ||
