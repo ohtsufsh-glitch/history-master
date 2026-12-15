@@ -1,4 +1,4 @@
-import { STAGES } from "./stages.js?v=1.7.100";
+import { STAGES } from "./stages.js?v=1.7.101";
 
 // S07_course_design_draft_v1.json の stage に表示名と難易度を追加。
 const S07 = {

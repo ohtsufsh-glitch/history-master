@@ -1,7 +1,7 @@
-import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.100";
-import { STAGES, getStage } from "./stages.js?v=1.7.100";
-import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.100";
-import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.100";
+import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.101";
+import { STAGES, getStage } from "./stages.js?v=1.7.101";
+import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.101";
+import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.101";
 
 // 正式な30コイン課金を導入する際は必ずfalseにするか、試遊入口を削除する。
 // この無料入口は権限検証の代わりにはならない。課金・保存処理とは接続しない。
@@ -68,7 +68,7 @@ function loadCharacterImages(cache, id, redraw) {
 }
 const OBSTACLE_WIDTH = 80;
 // 元画像の下端2pxは透明。実体の底面Y=464を地面に合わせる。
-const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.100", width: OBSTACLE_WIDTH,
+const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.101", width: OBSTACLE_WIDTH,
   height: OBSTACLE_WIDTH * 466 / 640, feetRatio: 464 / 466 });
 const PLATFORM = Object.freeze({ width: 190, thickness: 32, height: 80, footHalfWidth: 20 });
 const BIRD_RADIUS = 28; // 輪郭を含む円。描画と当たり判定で共有。
@@ -119,7 +119,7 @@ function createRunnerState(course = COURSE, characterId = course?.characterId ??
     mode: "ready", lives: character.initialLives, invincibleRemaining: 0, distance: 0, animationTime: 0,
     feetY: GROUND_Y, velocityY: 0, supportId: "ground", jumpOriginY: GROUND_Y, airAction: null,
     landingUntil: 0,
-    collectedStarIds: [], elapsed: 0, score: 0, reason: null, objects: [], nextSpawn: 0,
+    collectedStarIds: [], elapsed: 0, score: 0, reason: null, collisionType: null, objects: [], nextSpawn: 0,
     course: stage.course.map(entry => ({ ...entry })).sort((a, b) => a.at - b.at) };
   // 開始画面内にある早期イベントも、購入直後から通常のsnapshot v2として保存する。
   // 旧コースには負のatがなく、旧版の初期snapshotは変化しない。
@@ -410,6 +410,7 @@ function recoverFromHole(state) {
   if (state.lives === 0) {
     state.mode = "finished";
     state.reason = "collision"; // 保存済みの終了形式（gameover）を維持。
+    state.collisionType = "hole";
     return;
   }
   // 後方への巻き戻しはしない。穴の直後へ移し、次の入力まで安全な地面を確保。
@@ -462,6 +463,7 @@ function updateRunner(state, seconds) {
       state.lives = 0;
       state.mode = "finished";
       state.reason = "collision";
+      state.collisionType = "hole";
       return; // 終了したサブステップではスターもゴールも処理しない。
     }
     if (state.feetY >= WORLD.height + 100) {
@@ -469,15 +471,17 @@ function updateRunner(state, seconds) {
       if (state.mode === "finished") return;
       invincible = true;
     }
-    if (!invincible && (state.objects.some(object =>
-      (object.type === "obstacle" || object.type === "wall") && touchesObject(state, object)) ||
-      state.birds.some(bird => touchesBird(state, bird)) ||
-      state.spikes.some(spike => touchesSpike(state, spike)) ||
-      state.fallingRocks.some(rock => touchesFallingRock(state, rock)))) {
+    const collisionType = !invincible && (state.objects.find(object =>
+      (object.type === "obstacle" || object.type === "wall") && touchesObject(state, object))?.type ||
+      (state.birds.some(bird => touchesBird(state, bird)) && "bird") ||
+      (state.spikes.some(spike => touchesSpike(state, spike)) && "spike") ||
+      (state.fallingRocks.some(rock => touchesFallingRock(state, rock)) && "fallingRock"));
+    if (collisionType) {
       state.lives = Math.max(0, state.lives - 1);
       if (state.lives === 0) {
         state.mode = "finished";
         state.reason = "collision";
+        state.collisionType = collisionType;
         return;
       }
       // 同じプレイ・サブステップを継続する。位置・ジャンプ・足場・得点は戻さない。
@@ -1094,6 +1098,19 @@ function isFatalHoleFall(state) {
     state.holeFailure === "fatal" && state.feetY > GROUND_Y + PHYSICS_EPSILON;
 }
 
+// 最後の残機を失った原因だけを表示する。snapshotには含めない。
+const COLLISION_MESSAGES = new Map([
+  ["obstacle", "トゲ岩にぶつかったよ。"],
+  ["bird", "鳥にぶつかったよ。"],
+  ["spike", "トゲにぶつかったよ。"],
+  ["fallingRock", "落下岩にぶつかったよ。"],
+  ["wall", "壁にぶつかったよ。"],
+  ["hole", "穴に落ちてしまった！"],
+]);
+function collisionMessage(type) {
+  return COLLISION_MESSAGES.get(type) ?? "障害物にぶつかったよ。";
+}
+
 function initializeRunner(session = null) {
   const canvas = document.getElementById("runner-canvas");
   const stage = document.getElementById("runner-stage");
@@ -1253,7 +1270,7 @@ function initializeRunner(session = null) {
     if (!hideResult) {
       document.getElementById("runner-result-title").textContent = state.reason === "clear" ? "クリア！" : "ゲームオーバー";
       document.getElementById("runner-result-message").textContent = state.reason === "clear" ?
-        "ゴールまで走りきったよ！" : isFatalHoleFall(state) ? "穴に落ちてしまった！もう一度挑戦しよう！" : "トゲ岩にぶつかったよ。もう一度挑戦しよう！";
+        "ゴールまで走りきったよ！" : collisionMessage(state.collisionType) + "もう一度挑戦しよう！";
       document.getElementById("runner-result-score").textContent = state.score;
       document.getElementById("runner-result-progress").textContent = progress;
       result.dataset.reason=state.reason;
@@ -1261,7 +1278,18 @@ function initializeRunner(session = null) {
         const view=session.view,r=view.result;
         const confirmed=r&&!view.dirty&&!view.error&&view.savedPlay?.status==='finished';
         document.getElementById('runner-result-title').textContent=confirmed?(r.play.result.reason==='retire'?'リタイアしました':r.play.result.reason==='clear'?'クリア！':'ゲームオーバー'):'結果を保存中…';
-        document.getElementById('runner-result-message').textContent=confirmed?(r.play.result.reason==='retire'?'途中の得点は最高記録にはなりません。ステージやキャラクターを選び直せます。':isFatalHoleFall(state)?'穴に落ちてしまった！もう一度挑戦しよう！':'保存しました。下のボタンで再挑戦！'):view.error?'保存できませんでした。追加コインなしで最後の保存から再開できます。':'保存が終わるまで待ってね。';
+        const savedMessage = '保存しました。下のボタンで再挑戦！';
+        let message = view.error ? '保存できませんでした。追加コインなしで最後の保存から再開できます。' : '保存が終わるまで待ってね。';
+        if (confirmed) {
+          const {reason} = r.play.result;
+          message = savedMessage;
+          if (reason === 'retire') message = '途中の得点は最高記録にはなりません。ステージやキャラクターを選び直せます。';
+          if (reason === 'gameover') {
+            const sameResult = r.play.id === view.savedPlay.id && r.play.updatedAt === view.savedPlay.updatedAt;
+            message = collisionMessage(sameResult ? view.state.collisionType : null) + savedMessage;
+          }
+        }
+        document.getElementById('runner-result-message').textContent = message;
         if(view.error)document.getElementById('runner-result-title').textContent='まだ保存できていません';
         document.getElementById('runner-result-score').textContent=confirmed?r.play.score:state.score;
         document.getElementById('runner-result-record').textContent=confirmed?(r.stageRecord||r.characterRecord||''):'';

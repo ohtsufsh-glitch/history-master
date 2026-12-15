@@ -1,9 +1,9 @@
-import { reveal } from './gift-opening.js?v=1.7.100';
-import { initialRecord, reduceCare, selectedCare, TrialDataError } from './storage.js?v=1.7.100';
-import { levelFromPoints } from './gifts.js?v=1.7.100';
-import { advance, observe, settle } from './gift-clock.js?v=1.7.100';
-import { LEVELS, initialCare } from './care.js?v=1.7.100';
-import { GIFTS } from './gift-config.js?v=1.7.100';
+import { reveal } from './gift-opening.js?v=1.7.101';
+import { initialRecord, reduceCare, selectedCare, TrialDataError } from './storage.js?v=1.7.101';
+import { levelFromPoints } from './gifts.js?v=1.7.101';
+import { advance, observe, settle } from './gift-clock.js?v=1.7.101';
+import { LEVELS, initialCare } from './care.js?v=1.7.101';
+import { GIFTS } from './gift-config.js?v=1.7.101';
 
 export const DB_NAME = 'history-master-pet-gifts-trial-v1';
 export const DB_VERSION = 1;

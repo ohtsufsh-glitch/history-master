@@ -666,8 +666,8 @@
     .runner-retire-actions button { flex:1 1 10rem; min-height:48px; overflow-wrap:anywhere; }
     #runner-retire-confirm { color:#8b2438; border:2px solid #a94b5a; background:#fff; }
   </style>
-  <link rel="stylesheet" href="./runner/balance.css?v=1.7.100">
-  <link rel="stylesheet" href="./runner/selection.css?v=1.7.100">
+  <link rel="stylesheet" href="./runner/balance.css?v=1.7.101">
+  <link rel="stylesheet" href="./runner/selection.css?v=1.7.101">
 </head>
 <body>
 <!-- 立体的な金貨イラスト：ホーム・正解時に共用 -->
@@ -1074,11 +1074,11 @@
     <div class="manager-actions"><button id="feedback-save" class="primary" type="submit">保存する</button><button id="feedback-cancel" type="button">キャンセル</button></div>
   </form>
 </dialog>
-<script src="./question-images.js?v=1.7.100"></script>
+<script src="./question-images.js?v=1.7.101"></script>
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.100";
+const APP_VERSION = "v1.7.101";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -3458,7 +3458,7 @@ function summarizeRunnerPlays(records, who) {
 // C3-B 内部API。無料試遊のURL/選択UIからは呼ばない。
 let runnerModelPromise;
 function loadRunnerModel() {
-  return runnerModelPromise ||= import('./runner/game.js?v=1.7.100');
+  return runnerModelPromise ||= import('./runner/game.js?v=1.7.101');
 }
 function runnerTransaction(names, action, {mode='readwrite', keys={}}={}) {
   return new Promise((resolve,reject)=>{
@@ -3506,6 +3506,8 @@ async function purchaseRunnerPlay({profile:who,stageId,characterId,id=crypto.ran
     return play;
   });
 }
+// 今回の保存で生成した終了結果を、別タブの確定済み結果と区別するためのメモリ内情報。
+const locallySavedRunnerFinishes = new WeakSet();
 async function saveRunnerState(who,id,expectedUpdatedAt,snapshot) {
   const model=await loadRunnerModel();
   // 呼出側が待機中に変更しても保存内容を変えない。
@@ -3529,6 +3531,7 @@ async function saveRunnerState(who,id,expectedUpdatedAt,snapshot) {
     }
     validateRunnerPlays([candidate]);
     tx.objectStore('runnerPlays').put(candidate);
+    if(candidate.status==='finished')locallySavedRunnerFinishes.add(candidate);
     return candidate;
   },{keys:{runnerPlays:id}});
 }
@@ -3551,6 +3554,7 @@ async function openRunnerSession(who,id,{lifecycle=true}={}) {
   let pendingSnapshot=null, savingCheckpoint=null, retireFrom=null;
   // 確認状態はメモリ内だけ。snapshot v2のキーは増やさない。
   function acceptFinished(savedPlay) {
+    if(!locallySavedRunnerFinishes.has(savedPlay))state.collisionType=null;
     play=savedPlay;state.mode='finished';state.reason=play.result.reason==='gameover'?'collision':play.result.reason;
     state.score=play.score;state.lives=play.result.livesRemaining;
     if(state.reason==='clear')state.distance=state.goalDistance;
@@ -3908,7 +3912,7 @@ async function startFormalRunner(ctx,d,m) {
   const frame=current.frame;
   frame.title='わくわくランナー';frame.className='runner-formal-frame';
   frame.onload=()=>{if(formalRunner===current){frame.contentWindow.mountFormalRunner(current.bridge);choices();}};
-  frame.src='./runner/?embedded=1&v=1.7.100';
+  frame.src='./runner/?embedded=1&v=1.7.101';
   $('runner-frame-host').replaceChildren(frame);choices();
 }
 // Parent owns profile, database and the lifetime of each bridge closure.
@@ -3929,7 +3933,7 @@ async function renderFormalPet(ctx=viewContext()) {
   const session={frame,profile:who,epoch:existing?.epoch||null,owner:crypto.randomUUID(),active:true};formalPet=session;
   $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'';
   $('pet-host-status').hidden=who!=='test';
-  frame.src='./pet/formal.html?v=1.7.100';$('pet-frame-host').replaceChildren(frame);
+  frame.src='./pet/formal.html?v=1.7.101';$('pet-frame-host').replaceChildren(frame);
 }
 window.connectFormalPet = source => {
   const session=formalPet;
@@ -5674,8 +5678,8 @@ $("plush-detail-dialog").addEventListener("click",event=>{
 (async () => {
   try {
     $("app-version").textContent=`アプリバージョン：${APP_VERSION}`;
-    petContract = await import("./pet/formal.js?v=1.7.100");
-    giftContract = await import("./pet/gift-formal.js?v=1.7.100");
+    petContract = await import("./pet/formal.js?v=1.7.101");
+    giftContract = await import("./pet/gift-formal.js?v=1.7.101");
     await acquireAppLease();
     db = await openDatabase();
     populateManagementEras();
