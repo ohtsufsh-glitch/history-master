@@ -42,6 +42,70 @@ class RunnerFallUITest(unittest.TestCase):
         self.assertFalse(p.locator('#runner-toggle').is_disabled())
         self.assertEqual(e,[])
 
+    def test_collision_messages_follow_contact_priority_and_reset_on_retry(self):
+        cases = [
+            (['rock', 'wall', 'bird', 'spike', 'fallingRock'], 'トゲ岩にぶつかったよ。'),
+            (['wall', 'rock', 'bird'], '壁にぶつかったよ。'),
+            (['wall', 'movingBird', 'spike', 'fallingRock'], '鳥にぶつかったよ。'),
+            (['bird', 'spike', 'fallingRock'], '鳥にぶつかったよ。'),
+            (['spike', 'fallingRock'], 'トゲにぶつかったよ。'),
+            (['fallingRock'], '落下岩にぶつかったよ。'),
+            (['hole'], '穴に落ちてしまった！'),
+        ]
+        p, errors, _ = self.manual_runner(course=[], probe=True)
+        for contacts, message in cases:
+            with self.subTest(contacts=contacts):
+                self.toggle(p)
+                self.tap(p)
+                p.evaluate("""contacts => {
+                  const s = runnerJumpProbe.state;
+                  if (s.collisionType !== null || s.lives !== 2) throw Error('retry');
+                  const x = 186, worldX = s.distance;
+                  const bird = {x: worldX, height: 43};
+                  const hazards = {
+                    rock: {type: 'obstacle', x},
+                    wall: {type: 'wall', x, width: 40, height: 80},
+                    bird, movingBird: {...bird, amplitude: 10, period: 2},
+                    spike: {x: worldX, height: 43, amplitude: 0, period: 1, phase: 0},
+                    fallingRock: {x: worldX, height: 43, radius: 24,
+                                  warningTime: 0, fallStartTime: 0, fallDuration: 1},
+                  };
+                  const stagedHit = contacts.includes('movingBird');
+                  Object.assign(s, {feetY: 470, velocityY: 0, supportId: 'ground',
+                                    lives: stagedHit ? 2 : 1,
+                                    objects: contacts.filter(k => k === 'rock' || k === 'wall').map(k => hazards[k]),
+                                    birds: contacts.filter(k => k === 'bird' || k === 'movingBird').map(k => hazards[k]),
+                                    spikes: contacts.includes('spike') ? [hazards.spike] : [],
+                                    fallingRocks: contacts.includes('fallingRock') ? [hazards.fallingRock] : []});
+                  if (contacts.includes('hole')) Object.assign(s, {feetY: 640, supportId: null});
+                  runnerClock.advance(1);
+                  if (stagedHit) {
+                    if (s.lives !== 1 || s.collisionType !== null || s.invincibleRemaining <= 0)
+                      throw Error('nonfatal contact');
+                    Object.assign(s, {objects: [], invincibleRemaining: 0});
+                    runnerClock.advance(1);
+                  }
+                }""", contacts)
+                self.assertEqual(p.locator('#runner-result-message').inner_text(), message + 'もう一度挑戦しよう！')
+        self.assertEqual(errors, [])
+
+    def test_s07_preview_gameover_and_retry(self):
+        p, errors, _ = self.open_runner(setup=canvas.MANUAL_FRAMES)
+        p.goto(self.url + '?stagePreview=1')
+        p.locator('#runner-stage-cards [data-choice="S07"]').click()
+        self.toggle(p)
+        p.evaluate('runnerClock.step(0); runnerClock.advance(45000, 60)')
+        self.assertEqual(p.locator('#runner-result-title').inner_text(), 'ゲームオーバー')
+        self.assertIn(p.locator('#runner-result-message').inner_text(), [
+            cause + 'もう一度挑戦しよう！' for cause in (
+                '鳥にぶつかったよ。', 'トゲにぶつかったよ。', '落下岩にぶつかったよ。', '穴に落ちてしまった！')
+        ])
+        self.toggle(p)
+        self.assertTrue(p.locator('#runner-result').is_hidden())
+        self.assertEqual(p.locator('#runner-stage-select').input_value(), 'S07')
+        self.assertEqual(errors, [])
+
+
 class RunnerFallFormalTest(unittest.TestCase):
     setUpClass=classmethod(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
     tearDownClass=classmethod(phase1.RunnerPhase1CompatibilityTest.tearDownClass.__func__)
@@ -76,7 +140,8 @@ class RunnerFallFormalTest(unittest.TestCase):
         f.locator('body').evaluate('()=>runnerClock.advance(800,120)')
         self.assertFalse(f.locator('#runner-result').is_hidden())
         self.assertEqual(self.page.evaluate('JSON.stringify(formalRunner.session.view.state)'),frozen)
-        self.assertIn('穴に落ちてしまった！',f.locator('#runner-result-message').inner_text())
+        self.assertEqual(f.locator('#runner-result-message').inner_text(),
+                         '穴に落ちてしまった！保存しました。下のボタンで再挑戦！')
         play_id=self.page.evaluate('formalRunner.session.view.savedPlay.id')
         f.locator('#runner-toggle').dispatch_event('click')
         self.page.wait_for_function("formalRunner.session.view.state.mode==='running'")
@@ -115,7 +180,24 @@ class RunnerFallFormalTest(unittest.TestCase):
     def test_collision_result_is_immediate(self):
         f=self.start(stage='S01');self.finish();f.locator('body').evaluate('()=>runnerClock.step(0)')
         self.assertFalse(f.locator('#runner-result').is_hidden())
-        self.assertNotIn('穴',f.locator('#runner-result-message').inner_text())
+        self.assertEqual(f.locator('#runner-result-message').inner_text(),
+                         'トゲ岩にぶつかったよ。保存しました。下のボタンで再挑戦！')
+
+    def test_already_saved_gameover_uses_generic_message_even_with_identical_result(self):
+        f = self.start(stage='S01')
+        self.page.evaluate("""() => {
+          const save = saveRunnerState;
+          saveRunnerState = async (...args) => {
+            if (args[3].mode === 'finished') await save(...args);
+            return save(...args); // 別タブが先に確定した場合と同じ既存レコードの読取。
+          };
+        }""")
+        self.finish()
+        f.locator('body').evaluate('()=>runnerClock.step(0)')
+        self.assertEqual(f.locator('#runner-result-message').inner_text(),
+                         '障害物にぶつかったよ。保存しました。下のボタンで再挑戦！')
+        self.assertIsNone(self.page.evaluate('formalRunner.session.view.state.collisionType'))
+        self.assertEqual(self.page.evaluate("async () => (await readAll('coinSpends')).filter(p => p.id===formalRunner.session.view.savedPlay.id).length"), 1)
 
     def test_fall_phone_tablet_frames_and_optional_video(self):
         import subprocess
