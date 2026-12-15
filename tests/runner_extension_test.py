@@ -252,3 +252,170 @@ class RunnerExtensionFormalUITest(unittest.TestCase):
                 self.page.evaluate("async()=>{while(formalRunner.session.view.state.mode==='running')await formalRunner.bridge.advance(1/60);}")
                 self.assertEqual(self.page.evaluate('[formalRunner.session.view.savedPlay.stageVersion,formalRunner.session.view.savedPlay.score,formalRunner.session.view.savedPlay.result.reason]'),[8,100,'clear'])
                 self.assertEqual(self.page.evaluate("async()=>(await readAll('coinSpends')).filter(s=>s.id===formalRunner.session.view.savedPlay.id).map(s=>s.amount)"),[30])
+
+
+# Issue #211: test-only definitions; existing CI entry point also runs PR1 acceptance.
+from runner_vertical_test import TRIAL as DYNAMIC_TRIAL
+from runner_dynamic_cases import STAGES as DYNAMIC_STAGES, INPUTS as DYNAMIC_INPUTS
+
+class RunnerDynamicTest(unittest.TestCase):
+    setUpClass=classmethod(canvas.RunnerCanvasTest.setUpClass.__func__)
+    tearDownClass=classmethod(canvas.RunnerCanvasTest.tearDownClass.__func__)
+    model_runner=canvas.RunnerCanvasTest.model_runner
+    manual_runner=canvas.RunnerCanvasTest.manual_runner
+    open_runner=canvas.RunnerCanvasTest.open_runner
+    assert_geometry=canvas.RunnerCanvasTest.assert_geometry
+    assert_isolated=canvas.RunnerCanvasTest.assert_isolated
+    def model(self):
+        p,e,r=self.model_runner()
+        p.evaluate('data=>{window.cases=data;window.trial=('+DYNAMIC_TRIAL+');}',DYNAMIC_STAGES)
+        self.addCleanup(lambda:self.assert_isolated(p,e,r))
+        return p
+    def test_clear_and_individual_input_windows_30_60_120(self):
+        self.assert_clear_and_individual_input_windows(['T01','T03','T04'])
+
+    def assert_clear_and_individual_input_windows(self, stage_ids):
+        rows=self.model().evaluate("""({plans,ids})=>cases.filter(s=>ids.includes(s.stageId)).flatMap(stage=>[30,60,120].map(hz=>{
+          const inputs=plans[stage.stageId],r=trial(stage,inputs,hz),windows=inputs.map((t,i)=>{
+            const good=v=>{const a=inputs.slice();a[i]=v;const r=trial(stage,a,hz);return r.reason==='clear'&&r.lives===2&&r.jumps.every(j=>j.ok);};
+            let lo=t,hi=t;for(let n=1;n<=hz*.7&&good(t-n/hz);n++)lo=t-n/hz;
+            for(let n=1;n<=hz*.7&&good(t+n/hz);n++)hi=t+n/hz;
+            return {t,lo,hi,width:hi-lo};});return {id:stage.stageId,hz,r,windows};}))""",dict(plans=DYNAMIC_INPUTS,ids=stage_ids))
+        for row in rows:
+            self.assertEqual((row['r']['reason'],row['r']['lives']),('clear',2),row)
+            self.assertTrue(all(j['ok'] for j in row['r']['jumps']),row)
+            for w in row['windows']: self.assertGreaterEqual(w['width']+1e-8,.2,(row['id'],row['hz'],w))
+        Path('/tmp/runner211-windows.json').write_text(json.dumps(rows,indent=2))
+    def test_t04_opposite_neighbours_sequential_wave_and_mistakes(self):
+        p=self.model()
+        self.assertTrue(p.evaluate("""()=>{
+          const m=runnerModel,s=m.createRunnerState(cases[2]),[a,b,...rest]=s.spikes,wave=rest.slice(0,3);
+          const near=(a,b)=>{if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)>1e-8)throw Error('motion relationship '+a+'/'+b);};
+          near(a.period,b.period);near(a.height,b.height);near(a.amplitude,b.amplitude);
+          near(Math.cos(b.phase-a.phase),-1);
+          const h=(spike,t)=>{s.elapsed=t;return 470-m.spikeCenter(s,spike).y;};
+          // Sample a complete cycle at matching elapsed times, including turning points.
+          for(let i=0;i<=24;i++){
+            const t=i*a.period/24;near(h(a,t)+h(b,t),2*a.height);
+            const va=h(a,t+.0001)-h(a,t-.0001),vb=h(b,t+.0001)-h(b,t-.0001);
+            near(va,-vb);if(Math.abs(va)>1e-8&&va*vb>=0)throw Error('same direction');
+          }
+          near(h(a,3),40);near(h(b,5.4),160);
+          wave.forEach((spike,i)=>near(h(spike,6.5+i*1.6),[40,145,145][i]));
+          const delay=.8;
+          for(let i=1;i<wave.length;i++){
+            const prev=wave[i-1],next=wave[i];near(prev.period,2.4);near(next.period,prev.period);
+            near(next.height,prev.height);near(next.amplitude,prev.amplitude);
+            near(next.phase-prev.phase,-2*Math.PI/3);
+            if(next.x<=prev.x)throw Error('wave order');
+            for(let n=0;n<=24;n++)near(h(next,n*.1+delay),h(prev,n*.1));
+          }
+          // Peaks travel left to right at 7.7, 8.5, 9.3 seconds.
+          wave.forEach((spike,i)=>near(h(spike,7.7+i*delay),180));
+          return true;
+        }"""))
+        rows=p.evaluate("""plans=>[30,60,120].flatMap(hz=>plans.map((_,i)=>{
+          const inputs=plans.filter((_,j)=>j!==i);return {hz,omitted:i,r:trial(cases[2],inputs,hz)};
+        }))""",DYNAMIC_INPUTS['T04'])
+        for row in rows: self.assertLess(row['r']['lives'],2,row)
+
+    def test_representative_mistakes_and_visible_warning(self):
+        p=self.model()
+        rows=p.evaluate("""()=>[
+          trial(cases[0],[]),trial(cases[0],[2.55,5.55]),
+          trial(cases[1],[3.55,7.55]),trial(cases[1],[]),trial(cases[2],[])]""")
+        for r in rows: self.assertLess(r['lives'],2,r)
+        visible=p.evaluate("""()=>cases[1].fallingRocks.map(r=>{
+          const s=runnerModel.createRunnerState(cases[1]);s.mode='running';let visible=0;
+          while(s.elapsed<r.fallStartTime){const dt=Math.min(1/120,r.fallStartTime-s.elapsed),p=runnerModel.fallingRockPosition(s,r);
+            if(p.phase==='warning'&&p.x-32>=0&&p.x+32<=960)visible+=dt;runnerModel.updateRunner(s,dt);}return visible;})""")
+        for t in visible: self.assertGreaterEqual(t,1.49)
+    def test_position_drawing_legacy_bird_and_rock_boundaries(self):
+        self.assertTrue(self.model().evaluate("""()=>{
+          const m=runnerModel,s=m.createRunnerState(cases[1]),r=cases[1].fallingRocks[0];
+          const arcs=[],lines=[],ctx=new Proxy({arc(...a){arcs.push(a)},moveTo(...a){lines.push(a)}},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
+          for(const t of [0,2.1,3.6,3.975,4.35,10]){
+            s.elapsed=t;s.distance=r.x;const p=m.fallingRockPosition(s,r);arcs.length=0;m.drawFallingRock(ctx,s,r);
+            const expected=t<2.1?'hidden':t<3.6?'warning':t<4.35?'falling':'landed';
+            if(p.phase!==expected)throw Error('phase '+t);
+            if(expected==='hidden'&&arcs.length)throw Error('hidden drawing');
+            if(expected==='falling'||expected==='landed'){
+              if(arcs[0][0]!==p.x||arcs[0][1]!==p.y)throw Error('rock draw position');
+              // Put the character exactly at the collision boundary; this is a geometry unit test.
+              s.distance=r.x;s.feetY=p.y+43+r.radius+28;
+              if(!m.touchesFallingRock(s,r))throw Error('boundary');s.feetY+=.001;
+              if(m.touchesFallingRock(s,r))throw Error('outside');
+            }else {s.feetY=p.y+43;if(m.touchesFallingRock(s,r))throw Error('early collision');}
+          }
+          for(const speed of [undefined,0,120])for(const t of [0,.5,2.4]){
+            s.elapsed=t;s.distance=200*t;const b={x:960,height:100,speed};
+            const a=m.birdCenter(s,b),z=m.birdCenter(s,{...b,amplitude:0});
+            if(JSON.stringify(a)!==JSON.stringify(z)||a.x!==186+960-s.distance-(speed??0)*t||a.y!==370)throw Error('legacy');
+            const paint=b=>{arcs.length=0;lines.length=0;m.drawBird(ctx,s,b);return JSON.stringify([arcs,lines]);};
+            if(paint(b)!==paint({...b,amplitude:0}))throw Error('legacy drawing');
+          }
+          s.elapsed=1;s.distance=0;const b=cases[0].birds[0],p=m.birdCenter(s,b);s.distance=400;
+          const q=m.birdCenter(s,b);arcs.length=0;m.drawBird(ctx,s,b);
+          if(arcs[0][0]!==q.x||arcs[0][1]!==q.y||p.y!==470-b.height-b.amplitude*Math.sin(2*Math.PI/b.period+b.phase))throw Error('bird draw');
+          // Real Canvas catches clipping/paint errors that a call recorder cannot detect.
+          const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;
+          const real=canvas.getContext('2d');s.elapsed=1;s.distance=400;
+          const paint=b=>{real.clearRect(0,0,960,540);m.drawBird(real,s,b);return canvas.toDataURL();};
+          const plain={...b,amplitude:0};
+          if(paint(plain)!==paint({...plain,amplitude:undefined})||paint(b)===paint(plain))throw Error('real bird paint');
+          const center=m.birdCenter(s,b);paint(b);
+          if(real.getImageData(center.x,center.y,1,1).data[3]===0)throw Error('clipped bird');
+          return true;
+        }"""))
+    def test_test_only_restore_pause_retry_and_next_step(self):
+        p=self.model()
+        # Replace the stage lookup only in a test-served module. Production restore/getStage stay unchanged.
+        source=(canvas.ROOT/'runner/game.js').read_text().replace('const stage=getStage(play.stageId,play.stageVersion);',
+            'const stage=globalThis.dynamicTestStages.find(s=>s.stageId===play.stageId&&s.stageVersion===play.stageVersion) ?? getStage(play.stageId,play.stageVersion);')
+        p.route('**/runner/dynamic-test.js',lambda route:route.fulfill(status=200,content_type='text/javascript',body=source))
+        p.evaluate("p=>globalThis.dynamicTestInputs=p",DYNAMIC_INPUTS)
+        self.assertTrue(p.evaluate("""async()=>{
+          globalThis.dynamicTestStages=cases;
+          const m=await import('./dynamic-test.js'),original=runnerModel;
+          for(const stage of cases){const s=m.createRunnerState(stage);s.mode='running';
+            let n=0;const plans=globalThis.dynamicTestInputs[stage.stageId];
+            for(const target of [1,2.5,3.6,4,4.5,7.5,8.3]){
+              while(s.elapsed<target-1e-9){if(n<plans.length&&s.elapsed+1e-9>=plans[n]){m.startJump(s);n++;}m.updateRunner(s,Math.min(1/120,target-s.elapsed));}
+              const play={stageId:stage.stageId,stageVersion:1,characterId:'shiba',score:s.score,snapshot:m.snapshotRunner(s)};
+              try{original.restoreRunner(play);throw Error('unknown stage accepted');}catch(e){if(e.message==='unknown stage accepted')throw e;}
+              const r=m.restoreRunner(play);s.mode='paused';const before=JSON.stringify(s);m.updateRunner(s,100);
+              if(JSON.stringify(s)!==before)throw Error('pause');
+              m.resumeRunner(s);m.resumeRunner(r);m.updateRunner(s,.01);m.updateRunner(r,.01);
+              if(JSON.stringify(s)!==JSON.stringify(r))throw Error('next step '+stage.stageId);
+              const bad=structuredClone(play);bad.snapshot.extra=1;
+              try{m.restoreRunner(bad);throw Error('extra accepted');}catch(e){if(e.message==='extra accepted')throw e;}
+            }
+            const retry=m.createRunnerState(s),fresh=m.createRunnerState(stage);
+            if(JSON.stringify(retry)!==JSON.stringify(fresh))throw Error('retry');
+          }return true;
+        }"""))
+
+    def test_all_published_definitions_unchanged(self):
+        import hashlib
+        self.assertEqual(hashlib.sha256((canvas.ROOT/'runner/stages.js').read_bytes()).hexdigest(),
+                         'a630bf206cf89047acd6e5cb748a74864b2bf89e652cbad801d0559c418f1a2a')
+
+    def test_touch_warning_hide_resume_and_rotation(self):
+        for width,height in [(390,844),(844,390),(1024,768)]:
+            p,e,r=self.open_runner(width,height,setup=canvas.MANUAL_FRAMES,course=DYNAMIC_STAGES[1],probe=True)
+            self.addCleanup(lambda p=p,e=e,r=r:self.assert_isolated(p,e,r))
+            p.evaluate('runnerClock.step(0)');p.locator('#runner-toggle').click()
+            p.evaluate('runnerClock.step(0);runnerClock.advance(2500)')
+            p.locator('#runner-toggle').click()
+            image=p.locator('#runner-canvas').evaluate('c=>c.toDataURL()')
+            p.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));runnerClock.step(10000);
+              Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'));runnerClock.step(20000);}""")
+            self.assertEqual(p.locator('#runner-canvas').evaluate('c=>c.toDataURL()'),image)
+            self.assertEqual(p.locator('#runner-toggle').inner_text(),'再開')
+            p.locator('#runner-toggle').click();p.evaluate('runnerClock.step(20000)')
+            p.locator('#runner-jump').dispatch_event('pointerdown',dict(isPrimary=True,button=0,pointerType='touch'))
+            self.assertEqual(p.evaluate('runnerJumpProbe.calls'),1)
+            self.assertAlmostEqual(p.evaluate('runnerJumpProbe.state.elapsed'),2.5)
+            p.evaluate("dispatchEvent(new Event('orientationchange'));runnerClock.step(30000)")
+            self.assertEqual(p.locator('#runner-toggle').inner_text(),'再開')
+            self.assertAlmostEqual(p.evaluate('runnerJumpProbe.state.elapsed'),2.5)

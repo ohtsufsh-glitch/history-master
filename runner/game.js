@@ -1,6 +1,6 @@
-import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.97";
-import { STAGES, getStage } from "./stages.js?v=1.7.97";
-import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.97";
+import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.98";
+import { STAGES, getStage } from "./stages.js?v=1.7.98";
+import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.98";
 
 // 正式な30コイン課金を導入する際は必ずfalseにするか、試遊入口を削除する。
 // この無料入口は権限検証の代わりにはならない。課金・保存処理とは接続しない。
@@ -67,7 +67,7 @@ function loadCharacterImages(cache, id, redraw) {
 }
 const OBSTACLE_WIDTH = 80;
 // 元画像の下端2pxは透明。実体の底面Y=464を地面に合わせる。
-const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.97", width: OBSTACLE_WIDTH,
+const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.98", width: OBSTACLE_WIDTH,
   height: OBSTACLE_WIDTH * 466 / 640, feetRatio: 464 / 466 });
 const PLATFORM = Object.freeze({ width: 190, thickness: 32, height: 80, footHalfWidth: 20 });
 const BIRD_RADIUS = 28; // 輪郭を含む円。描画と当たり判定で共有。
@@ -109,6 +109,7 @@ function createRunnerState(course = COURSE, characterId = course?.characterId ??
     crumbling: stage.crumbling ?? [],
     spikes: (stage.spikes ?? []).map(spike => ({...spike})),
     routeWarnings: (stage.routeWarnings ?? []).map(route => ({...route})),
+    fallingRocks: (stage.fallingRocks ?? []).map(rock => ({...rock})),
     birds: (stage.birds ?? []).map(bird => ({...bird})), goalDistance: stage.goalDistance,
     characterId: character.characterId, speed: character.speed, jump: character.jump,
     initialLives: character.initialLives, airJumpsRemaining: character.airJumps,
@@ -262,7 +263,25 @@ function characterCenter(state) {
 
 // speed欠損は旧静止鳥。定義ごとの世界速度(40/120)と既存elapsedだけから再生成する。
 function birdCenter(state, bird) {
-  return {x: CHARACTER_X + bird.x - state.distance - (bird.speed ?? 0) * state.elapsed, y: GROUND_Y - bird.height};
+  const height = bird.height + (bird.amplitude ?
+    bird.amplitude * Math.sin(2 * Math.PI * state.elapsed / bird.period + (bird.phase ?? 0)) : 0);
+  return {x: CHARACTER_X + bird.x - state.distance - (bird.speed ?? 0) * state.elapsed, y: GROUND_Y - height};
+}
+
+// 絶対ゲーム内時刻から再生成。着地後も同じ円を残し、追加の保存状態は持たない。
+function fallingRockPosition(state, rock) {
+  const t = state.elapsed;
+  const phase = t < rock.warningTime ? "hidden" : t < rock.fallStartTime ? "warning" :
+    t < rock.fallStartTime + rock.fallDuration ? "falling" : "landed";
+  const u = Math.max(0, Math.min(1, (t - rock.fallStartTime) / rock.fallDuration));
+  return {x: CHARACTER_X + rock.x - state.distance,
+    y: GROUND_Y - (rock.height - (rock.height - rock.radius) * u * u), phase};
+}
+function touchesFallingRock(state, rock) {
+  const p = fallingRockPosition(state, rock);
+  if (p.phase === "hidden" || p.phase === "warning") return false;
+  const c = characterCenter(state);
+  return Math.hypot(c.x - p.x, c.y - p.y) <= COLLISION.characterRadius + rock.radius;
 }
 
 // 位置は定義とelapsedだけから再計算。描画・衝突・再開で同じ関数を使う。
@@ -390,7 +409,8 @@ function updateRunner(state, seconds) {
     if (!invincible && (state.objects.some(object =>
       (object.type === "obstacle" || object.type === "wall") && touchesObject(state, object)) ||
       state.birds.some(bird => touchesBird(state, bird)) ||
-      state.spikes.some(spike => touchesSpike(state, spike)))) {
+      state.spikes.some(spike => touchesSpike(state, spike)) ||
+      state.fallingRocks.some(rock => touchesFallingRock(state, rock)))) {
       state.lives = Math.max(0, state.lives - 1);
       if (state.lives === 0) {
         state.mode = "finished";
@@ -683,6 +703,14 @@ function drawBird(context, state, bird) {
   context.arc(x, y, BIRD_RADIUS - 2, 0, Math.PI * 2);
   context.fill(); context.stroke();
   context.clip(); // 羽ばたき中も実体が衝突円の外へはみ出さない。
+  if (bird.amplitude) {
+    // 上下の白い山形で動く鳥を識別。輪郭の内側なので衝突円は不変。
+    context.strokeStyle = "#fff"; context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(x - 6, y - 18); context.lineTo(x, y - 23); context.lineTo(x + 6, y - 18);
+    context.moveTo(x - 6, y + 18); context.lineTo(x, y + 23); context.lineTo(x + 6, y + 18);
+    context.stroke();
+  }
   if ((bird.speed ?? 0) > 0) {
     // 左端のくちばし・左を見る目・後方の羽で進行方向を示す。版2の正面顔は維持。
     context.fillStyle = "#fff2ce";
@@ -726,6 +754,35 @@ function drawBird(context, state, bird) {
   context.fillStyle = "#ffbb38";
   context.beginPath(); context.moveTo(x - 6, y); context.lineTo(x + 6, y);
   context.lineTo(x, y + 7); context.closePath(); context.fill();
+  context.restore();
+}
+
+function drawFallingRock(context, state, rock) {
+  const {x, y, phase} = fallingRockPosition(state, rock);
+  if (phase === "hidden" || x + rock.radius < 0 || x - rock.radius > WORLD.width) return;
+  context.save();
+  if (phase === "warning") {
+    // 落下地点を示す破線と「!」。秒数に応じて縮む輪で接近を伝える。
+    const remaining = (rock.fallStartTime - state.elapsed) / (rock.fallStartTime - rock.warningTime);
+    context.strokeStyle = "#713b22"; context.lineWidth = 3;
+    context.setLineDash([8, 6]);
+    context.beginPath(); context.moveTo(x, GROUND_Y - rock.height + 34);
+    context.lineTo(x, GROUND_Y - 8); context.stroke(); context.setLineDash([]);
+    context.fillStyle = "#fff3bd";
+    context.beginPath(); context.arc(x, GROUND_Y - rock.height, 29, 0, Math.PI * 2); context.fill();
+    context.beginPath(); context.arc(x, GROUND_Y - rock.height, 32, -Math.PI / 2,
+      -Math.PI / 2 + Math.PI * 2 * remaining); context.stroke();
+    context.fillStyle = "#542b19"; context.font = "bold 38px sans-serif"; context.textAlign = "center";
+    context.fillText("!", x, GROUND_Y - rock.height + 14);
+    context.beginPath(); context.moveTo(x - rock.radius, GROUND_Y - 7);
+    context.lineTo(x + rock.radius, GROUND_Y - 7); context.stroke();
+  } else {
+    context.fillStyle = "#796f65"; context.strokeStyle = "#352f29"; context.lineWidth = 3;
+    context.beginPath(); context.arc(x, y, rock.radius - 1.5, 0, Math.PI * 2);
+    context.fill(); context.stroke();
+    context.beginPath(); context.moveTo(x - 10, y - 12); context.lineTo(x + 3, y - 4);
+    context.lineTo(x - 2, y + 12); context.stroke();
+  }
   context.restore();
 }
 
@@ -897,6 +954,7 @@ function renderScene(context, canvas, state, characterImages, obstacleImage) {
   drawObjects(context, state, obstacleImage);
   for (const spike of state.spikes) drawSpike(context, state, spike);
   for (const bird of state.birds) drawBird(context, state, bird);
+  for (const rock of state.fallingRocks) drawFallingRock(context, state, rock);
   drawGoal(context, state);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const hitProgress = 1 - state.hitFeedbackRemaining / HIT_FEEDBACK_SECONDS;
@@ -1400,4 +1458,5 @@ export {snapshotRunner,restoreRunner,STAGES,getStage};
 // コースとゲーム状態はDOMから独立。配置の差し替えや決定的なルール検証に使う。
 export { ANIMATION_SETS, loadCharacterImages, drawCharacter, describeCharacter, selectionItems, renderSelectionCards, CHARACTERS, getCharacter, COURSE, COLLISION, CHARACTER_X, SPAWN_X, CHARACTER_IMAGE, CHARACTER_SET, OBSTACLE_IMAGE, PLATFORM, GROUND_Y, JUMP, COURSE_LENGTH, SCROLL_SPEED,
   createRunnerState, updateRunner, resumeRunner, startJump, progressPercent, goalX, characterCenter, characterPose,
+  fallingRockPosition, touchesFallingRock, drawFallingRock,
   spikeCenter, touchesSpike, SPIKE_RADIUS, drawSpike, drawBird, drawRouteWarnings, platformBounds, wallBounds, birdCenter, touchesBird, BIRD_RADIUS, characterBob, shadowY, crumbleProgress, drawPlatform };
