@@ -1,0 +1,54 @@
+name: Issue 211 WebKit reset diagnosis
+on:
+  push:
+    branches: [diagnostics/issue-211-webkit-reset]
+    paths: [.github/workflows/issue-211-webkit-reset.yml]
+permissions:
+  contents: read
+jobs:
+  reset:
+    name: WebKit reset (${{ matrix.revision }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - revision: main
+            sha: d0889d06acf87548fc3c325c22b083061ad1f093
+          - revision: pr-212
+            sha: ad9678f1d4af540754b7326c1d7881c3735b9d6e
+    env:
+      PET_BROWSER: webkit
+      PYTHONPATH: tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CI browser and verify revision
+        env:
+          EXPECTED_SHA: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          sed -n '/^const APP_VERSION = /p' index.html
+          python -m pip install 'playwright==1.66.0' pillow
+          python -m playwright install --with-deps webkit
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import playwright
+          manifest = Path(playwright.__file__).parent / "driver/package/browsers.json"
+          browser = next(b for b in json.loads(manifest.read_text())["browsers"] if b["name"] == "webkit")
+          print(browser)
+          assert browser["revision"] == "2405", browser
+          PY
+      - name: Original single test
+        id: single
+        run: python -m unittest -v test_game_reset_test.GameResetTest.test_other_tab_refusal_and_stale_save
+      - name: Original 14 tests in CI order if the single test passes
+        if: steps.single.outcome == 'success'
+        run: python -m unittest -v game_reset_review_test test_game_reset_test
