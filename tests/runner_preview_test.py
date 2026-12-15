@@ -71,10 +71,11 @@ class RunnerPreviewTest(unittest.TestCase):
         page.locator(f'#runner-stage-cards [data-choice="{stage_id}"]').click()
         self.settle(page)
 
-    def assert_fresh(self, page, stage_id):
+    def assert_fresh(self, page, stage_id, goal_distance=None):
         state = self.state(page)
         self.assertEqual(state['stageId'], stage_id)
-        self.assertEqual(state['goalDistance'], EXPECTED[stage_id]['length'])
+        self.assertEqual(state['goalDistance'], goal_distance if goal_distance is not None
+                         else EXPECTED[stage_id]['length'])
         self.assertEqual(state['mode'], 'ready')
         self.assertEqual((state['lives'], state['invincibleRemaining']), (2, 0))
         self.assert_hearts(page, 2)
@@ -162,26 +163,33 @@ class RunnerPreviewTest(unittest.TestCase):
         self.assert_fresh(page, 'S01')
         options = select.locator('option')
         self.assertEqual(options.count(), 7)
-        self.assertIn('S07 天空の大冒険（試作版） ｜ 難易度 7', options.nth(6).inner_text())
-        for difficulty, stage_id in enumerate(EXPECTED, 1):
+        extended = {'S05': (8000, 4, 21, 1), 'S06': (9000, 5, 24, 1), 'S07': (9000, 0, 18, 0)}
+        for difficulty, stage_id in enumerate((*EXPECTED, 'S07'), 1):
             with self.subTest(stage=stage_id):
-                expected = EXPECTED[stage_id]
+                if stage_id in extended:
+                    length, rocks, platforms, walls = extended[stage_id]
+                else:
+                    expected = EXPECTED[stage_id]
+                    length = expected['length']
+                    rocks, platforms = len(expected['rocks']), len(expected['platforms'])
+                    walls = len(DESIGN[stage_id]['walls'])
+                name = '天空の大冒険（試作版）' if stage_id == 'S07' else EXPECTED_NAMES[stage_id]
                 text = options.nth(difficulty - 1).inner_text()
                 self.assertIn(stage_id, text)
-                self.assertIn(EXPECTED_NAMES[stage_id], text)
+                self.assertIn(name, text)
                 self.assertRegex(text, rf'難易度\s*{difficulty}')
-                self.assertIn(f'{expected["length"] // 200}秒', text)
-                self.assertRegex(text, rf'トゲ岩\s*{len(expected["rocks"])}')
-                self.assertRegex(text, rf'足場\s*{len(expected["platforms"])}')
-                self.assertRegex(text, rf'壁\s*{len(DESIGN[stage_id]["walls"])}')
+                self.assertIn(f'{length // 200}秒', text)
+                self.assertRegex(text, rf'トゲ岩\s*{rocks}個')
+                self.assertRegex(text, rf'足場\s*{platforms}個')
+                self.assertRegex(text, rf'壁\s*{walls}個')
                 self.select_stage(page, stage_id)
-                self.assert_fresh(page, stage_id)
+                self.assert_fresh(page, stage_id, length)
                 details = page.locator('#runner-stage-details').inner_text()
-                self.assertIn(EXPECTED_NAMES[stage_id], details)
-                self.assertIn(f'{expected["length"] // 200}秒', details)
-                definition = page.evaluate("""async id =>
-                    (await import('./stages.js')).STAGES.find(stage=>stage.stageId===id)
-                """, stage_id)
+                self.assertIn(name, details)
+                self.assertIn(f'{length // 200}秒', details)
+                definition = page.evaluate("""async ({id, version}) =>
+                    (await import('./preview-stages.js?v=' + version)).PREVIEW_STAGES.find(s=>s.stageId===id)
+                """, dict(id=stage_id, version=canvas.APP_ASSET_VERSION))
                 self.assertEqual(self.state(page)['course'], definition['course'])
         self.assert_isolated(page, errors, requests)
 
