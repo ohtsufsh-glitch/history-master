@@ -1,6 +1,7 @@
-import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.99";
-import { STAGES, getStage } from "./stages.js?v=1.7.99";
-import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.99";
+import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.100";
+import { STAGES, getStage } from "./stages.js?v=1.7.100";
+import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.100";
+import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.100";
 
 // 正式な30コイン課金を導入する際は必ずfalseにするか、試遊入口を削除する。
 // この無料入口は権限検証の代わりにはならない。課金・保存処理とは接続しない。
@@ -67,7 +68,7 @@ function loadCharacterImages(cache, id, redraw) {
 }
 const OBSTACLE_WIDTH = 80;
 // 元画像の下端2pxは透明。実体の底面Y=464を地面に合わせる。
-const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.99", width: OBSTACLE_WIDTH,
+const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.100", width: OBSTACLE_WIDTH,
   height: OBSTACLE_WIDTH * 466 / 640, feetRatio: 464 / 466 });
 const PLATFORM = Object.freeze({ width: 190, thickness: 32, height: 80, footHalfWidth: 20 });
 const BIRD_RADIUS = 28; // 輪郭を含む円。描画と当たり判定で共有。
@@ -1131,7 +1132,7 @@ function initializeRunner(session = null) {
     return;
   }
 
-  let state = session ? session.view.state : isStagePreview ? createRunnerState(STAGES[0]) : createRunnerState();
+  let state = session ? session.view.state : isStagePreview ? createRunnerState(PREVIEW_STAGES[0]) : createRunnerState();
   let controlBusy=false, stopped=false;
   // この画面で観測した終了遷移だけ再生する。保存済み終了状態では再生しない。
   let observedMode=state.mode, fall=null, fallTimestamp=null;
@@ -1157,14 +1158,14 @@ function initializeRunner(session = null) {
       `トゲ岩 ${count("obstacle")}個・足場 ${count("platform")}個・壁 ${count("wall")}個`;
   }
   if (isStagePreview) {
-    for (const definition of STAGES) {
+    for (const definition of PREVIEW_STAGES) {
       const option = document.createElement("option");
       option.value = definition.stageId;
       option.textContent = describeStage(definition);
       stageSelect.append(option);
     }
     stageSelect.value = state.stageId;
-    stageDetails.textContent = describeStage(STAGES[0]);
+    stageDetails.textContent = describeStage(PREVIEW_STAGES[0]);
     for (const definition of CHARACTERS) {
       const option = document.createElement("option");
       option.value = definition.characterId;
@@ -1194,15 +1195,16 @@ function initializeRunner(session = null) {
     loadCharacterImages(characterImages, state.characterId, requestRedraw);
     canvas.setAttribute("aria-label", `地面を走る${definition.name}とトゲ岩、乗れる足場、スター、ゴールの旗。` +
       "走行中にタップするとジャンプします。旗のラインを通過するとクリアです。");
+    if (!isStagePreview) return;
     for (const option of stageSelect.options) {
-      option.textContent = describeStage(STAGES.find(definition => definition.stageId === option.value));
+      option.textContent = describeStage(PREVIEW_STAGES.find(definition => definition.stageId === option.value));
     }
-    stageDetails.textContent = describeStage(STAGES.find(definition => definition.stageId === state.stageId));
+    stageDetails.textContent = describeStage(PREVIEW_STAGES.find(definition => definition.stageId === state.stageId));
   }
 
   function updatePreviewCards() {
     if (!isStagePreview) return;
-    const items=selectionItems(STAGES,CHARACTERS,STAGES.map(s=>s.stageId),true);
+    const items=selectionItems(PREVIEW_STAGES,CHARACTERS,PREVIEW_STAGES.map(s=>s.stageId),true);
     for(const [kind,select] of [["stage",stageSelect],["character",characterSelect]]) {
       renderSelectionCards(document.getElementById(`runner-${kind}-cards`),items[kind==="stage"?"stages":"characters"],select.value,select.disabled,id=>{
         select.value=id; select.dispatchEvent(new Event("change"));
@@ -1361,7 +1363,7 @@ function initializeRunner(session = null) {
   }
 
   stageSelect?.addEventListener("change", () => {
-    const selected = STAGES.find(definition => definition.stageId === stageSelect.value);
+    const selected = PREVIEW_STAGES.find(definition => definition.stageId === stageSelect.value);
     if (!isStagePreview || !active || document.hidden || fall ||
         (state.mode !== "ready" && state.mode !== "finished") || !selected) {
       stageSelect.value = state.stageId ?? "";
@@ -1386,7 +1388,8 @@ function initializeRunner(session = null) {
     if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
     pendingFrame = null;
     previousTimestamp = null;
-    state = createRunnerState(state, selected.characterId);
+    state = createRunnerState(
+      PREVIEW_STAGES.find(definition => definition.stageId === state.stageId), selected.characterId);
     updateCharacterDetails();
     updateControls();
     requestRedraw();

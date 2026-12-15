@@ -184,7 +184,7 @@ class DeliveryVersionTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         version = bump.find_version((root / 'index.html').read_text())["version"][1:]
         refs = []
-        for name in ['index.html', 'runner/index.html', 'runner/game.js',
+        for name in ['index.html', 'runner/index.html', 'runner/game.js', 'runner/preview-stages.js',
                      'pet/index.html', 'pet/pet.js', 'pet/storage.js', 'pet/formal.js', 'pet/formal.html',
                      'pet/gifts.js', 'pet/gift-config.js', 'pet/gift-trial.html',
                      'pet/gift-ui.js', 'pet/gift-storage.js', 'pet/gift-clock.js', 'pet/gift-formal.js']:
@@ -192,9 +192,12 @@ class DeliveryVersionTest(unittest.TestCase):
             self.assertTrue(values, name)
             self.assertTrue(all(value == version for value in values), (name, values, version))
             refs.extend(values)
-        # The formal pet header also loads the shared mini-game balance stylesheet.
-        self.assertEqual(len(refs), 80)
+        # Include both the preview module import and its versioned stage dependency.
+        self.assertEqual(len(refs), 82)
+        self.assertIn(f'./preview-stages.js?v={version}', (root / 'runner/game.js').read_text())
+        self.assertIn(f'./stages.js?v={version}', (root / 'runner/preview-stages.js').read_text())
         self.assertIn(f'../runner/balance.css?v={version}', (root / 'pet/formal.html').read_text())
+        self.assertTrue(check.is_app_path('runner/preview-stages.js'))
         self.assertTrue(check.is_app_path('pet/storage.js'))
         for name in ['pet/gift-trial.html','pet/gift-clock.js','pet/gift-storage.js','pet/gift-ui.js','pet/gift-trial.css']:
             self.assertTrue(check.is_app_path(name), name)

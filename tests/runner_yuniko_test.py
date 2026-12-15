@@ -129,7 +129,7 @@ class RunnerYunikoTest(unittest.TestCase):
         page, _, _ = self.preview_runner()
         # 隔離テストだけで初期キャラを差し替える。本番入口・URL・所持データは追加しない。
         source = (canvas.ROOT / 'runner/game.js').read_text()
-        source = source.replace('createRunnerState(STAGES[0])', 'createRunnerState(STAGES[0],"secret_yuniko")')
+        source = source.replace('createRunnerState(PREVIEW_STAGES[0])', 'createRunnerState(PREVIEW_STAGES[0],"secret_yuniko")')
         source = source.replace('function updateControls() {', 'function updateControls() { window.runnerPreviewState = state;')
         page.route('**/runner/game.js*', lambda route: route.fulfill(status=200,content_type='text/javascript',body=source))
         errors=[]
