@@ -558,9 +558,11 @@ class RunnerLiftTest(unittest.TestCase):
         }""", dict(stages=LIFT_STAGES, plans=LIFT_INPUTS)))
 
     def test_lift_canvas_touch_hide_resume_rotation_and_retry(self):
+        # A short UI run reaches retry without replaying the full model route.
+        course = {**LIFT_STAGES[0], 'goalDistance': 630}
         for width, height in [(390,844), (844,390), (1024,768)]:
             p, errors, requests = self.open_runner(width, height, setup=canvas.MANUAL_FRAMES,
-                                                   course=LIFT_STAGES[0], probe=True)
+                                                   course=course, probe=True)
             self.addCleanup(lambda p=p,e=errors,r=requests: self.assert_isolated(p,e,r))
             toggle = p.locator('#runner-toggle')
             jump = p.locator('#runner-jump')
@@ -592,8 +594,11 @@ class RunnerLiftTest(unittest.TestCase):
             p.evaluate('runnerClock.advance(1000)')
             self.assertLess(p.evaluate('runnerJumpProbe.state.elapsed'), 2.86)
             toggle.click()
-            p.evaluate('runnerClock.advance(8000)')
-            toggle.click()
+            p.evaluate('runnerClock.advance(500,30)')
+            self.assertEqual(toggle.inner_text(), 'もう一度')
+            # The manual frame clock owns the transition. Trigger the real retry handler
+            # without relying on Playwright's animation-frame stability polling.
+            toggle.dispatch_event('click')
             jump.dispatch_event('pointerdown', dict(isPrimary=True, button=0, pointerType='touch'))
             self.assertEqual(p.evaluate('runnerJumpProbe.state.elapsed'), 0)
             self.assertEqual(p.evaluate('runnerJumpProbe.state.lifts.length'), 3)
