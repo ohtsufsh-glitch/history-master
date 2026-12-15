@@ -6,6 +6,7 @@ import unittest
 import runner_canvas_test as canvas
 import runner_phase1_test as phase1
 from runner_extension_cases import INPUTS, V7_INPUTS, HISTORICAL
+from runner_lift_cases import LIFT_STAGES, LIFT_INPUTS
 BASE=json.loads((Path(__file__).parent/'fixtures/runner85-extension-base.json').read_text())
 PROBE=(Path(__file__).parent/'runner_extension_probe.js').read_text()
 FOLDER=Path('docs/screenshots/runner-85-extension')
@@ -419,3 +420,185 @@ class RunnerDynamicTest(unittest.TestCase):
             p.evaluate("dispatchEvent(new Event('orientationchange'));runnerClock.step(30000)")
             self.assertEqual(p.locator('#runner-toggle').inner_text(),'再開')
             self.assertAlmostEqual(p.evaluate('runnerJumpProbe.state.elapsed'),2.5)
+
+
+class RunnerLiftTest(unittest.TestCase):
+    setUpClass = classmethod(canvas.RunnerCanvasTest.setUpClass.__func__)
+    tearDownClass = classmethod(canvas.RunnerCanvasTest.tearDownClass.__func__)
+    model_runner = canvas.RunnerCanvasTest.model_runner
+    manual_runner = canvas.RunnerCanvasTest.manual_runner
+    open_runner = canvas.RunnerCanvasTest.open_runner
+    assert_isolated = canvas.RunnerCanvasTest.assert_isolated
+    assert_geometry = canvas.RunnerCanvasTest.assert_geometry
+
+    def model(self):
+        p, errors, requests = self.model_runner()
+        self.addCleanup(lambda: self.assert_isolated(p, errors, requests))
+        p.evaluate('()=>{' + PROBE + ';window.probe=extensionProbe(runnerModel);}')
+        return p
+
+    def test_routes_and_input_windows(self):
+        rows = self.model().evaluate("""({stages,plans})=>stages.flatMap(stage=>[30,60,120].map(hz=>{
+          const m=runnerModel, inputs=plans[stage.stageId], supports=[...stage.lifts,...stage.crumbling].map(l=>l.id);
+          const good=r=>r.reason==='clear'&&r.lives===2&&r.score===20&&
+            r.jumps.length===inputs.length&&r.jumps.every(j=>j.ok)&&
+            JSON.stringify(r.landings.filter(l=>l.support!=='ground').map(l=>l.support))===JSON.stringify(supports)&&
+            r.collapses.length===stage.crumbling.length;
+          let peak=0;
+          const baseline=probe.run(stage,inputs,hz,s=>{peak=Math.max(peak,m.GROUND_Y-s.feetY);});
+          if(!good(baseline)||peak>m.GROUND_Y-m.CHARACTER_SET.maxSize)throw Error(JSON.stringify({baseline,peak}));
+          const windows=inputs.map((t,i)=>{
+            const passes=v=>{const a=inputs.slice();a[i]=v;return a.every((v,j)=>!j||v>a[j-1])&&good(probe.run(stage,a,hz));};
+            let lo=t,hi=t;
+            for(let n=1;n<=hz*.7&&passes(t-n/hz);n++)lo=t-n/hz;
+            for(let n=1;n<=hz*.7&&passes(t+n/hz);n++)hi=t+n/hz;
+            return {t,lo,hi,width:hi-lo};
+          });
+          const without=probe.run({...stage,lifts:[],course:stage.course.filter(e=>e.type!=='platform'),
+            crumbling:[]},inputs,hz);
+          if(without.score!==0)throw Error('high stars reachable without platforms');
+          if(stage.stageId==='T02'){
+            for(const lift of stage.lifts){
+              const contact=baseline.landings.find(l=>l.support===lift.id);
+              const stop=lift.startTime+(lift.maxHeight-lift.minHeight)/lift.speed;
+              if(!(contact.t>lift.startTime&&contact.t<stop))throw Error('landing outside first moving leg');
+            }
+          }else{
+            if(baseline.jumps[1].support!==stage.lifts[0].id||baseline.jumps[2].support!==stage.lifts[1].id)
+              throw Error('transfer bypass');
+            if(probe.run(stage,inputs.slice(0,-1),hz).lives>=2)throw Error('bird bypass');
+          }
+          return {id:stage.stageId,hz,windows};
+        }))""", dict(stages=LIFT_STAGES, plans=LIFT_INPUTS))
+        for row in rows:
+            for window in row['windows']:
+                self.assertGreaterEqual(window['width'] + 1e-8, .20, row)
+        capture('lift-windows.json', rows)
+
+    def test_turn_landing_and_release_inside_single_substep(self):
+        self.assertTrue(self.model().evaluate("""()=>{
+          const m=runnerModel;
+          const near=(a,b)=>{if(Math.abs(a-b)>1e-8)throw Error(a+' != '+b);};
+          const setup=(feetY,velocityY)=>{
+            const s=m.createRunnerState({goalDistance:1000,
+              course:[{at:-3.61,type:'platform',width:320}],
+              lifts:[{id:0,mode:'cycle',minHeight:100,maxHeight:180,startTime:0,speed:160}]});
+            s.mode='running';m.updateRunner(s,.498);
+            Object.assign(s,{feetY,velocityY,supportId:null});
+            return s;
+          };
+          // At .5 the top reverses at y=290. These contacts bracket that instant.
+          for(const [feet,velocity,land] of [[290.12,0,true],[288.9,280,true],[289.94,0,false],[295,-40,false]]){
+            const s=setup(feet,velocity);
+            m.updateRunner(s,.008);
+            if((s.supportId===0)!==land)throw Error('relative crossing '+feet);
+            if(land){near(s.feetY,290+.006*160);near(s.velocityY,0);}
+          }
+          const s=setup(0,0),o=s.objects[0],g=s.jump.gravity;
+          s.supportId=0;s.feetY=m.platformBounds(o,s).top;
+          o.x=m.CHARACTER_X-m.PLATFORM.footHalfWidth-o.width/2+s.speed*.004;
+          const jump=structuredClone(s);
+          if(!m.startJump(jump))throw Error('jump');
+          near(jump.jumpOriginY,s.feetY);near(jump.velocityY,-s.jump.initialVelocity);
+          m.updateRunner(s,.008);
+          if(s.supportId!==null||s.airAction!=='fall')throw Error('edge release');
+          near(s.jumpOriginY,290+.002*160);
+          near(s.velocityY,g*.004);
+          near(s.feetY,s.jumpOriginY+g*.004**2/2);
+          return true;
+        }"""))
+
+    def test_restore_and_next_step_from_lift_air_and_edge(self):
+        p = self.model()
+        signature = 'const stage=getStage(play.stageId,play.stageVersion);'
+        source = (canvas.ROOT / 'runner/game.js').read_text()
+        self.assertIn(signature, source)
+        source = source.replace(signature, '''const stage=globalThis.liftTestStages.find(
+          s=>s.stageId===play.stageId&&s.stageVersion===play.stageVersion) ?? getStage(play.stageId,play.stageVersion);''')
+        p.route('**/runner/lift-test.js', lambda route: route.fulfill(
+            status=200, content_type='text/javascript', body=source))
+        self.assertTrue(p.evaluate("""async({stages,plans})=>{
+          globalThis.liftTestStages=stages;
+          const m=await import('./lift-test.js'),snapshot=s=>JSON.stringify(m.snapshotRunner(s));
+          const reject=(fn,play,msg)=>{try{fn(play);}catch(e){if(!e.message.includes(msg))throw e;return;}throw Error('accepted '+msg);};
+          for(const stage of stages){
+            if(runnerModel.getStage(stage.stageId,1))throw Error('test stage registered');
+            const seen=new Set();
+            probe.run(stage,plans[stage.stageId],120,s=>{
+              const type=typeof s.supportId==='number'&&s.lifts.some(l=>l.id===s.supportId)?'lift':
+                s.supportId===null?s.airAction:null;
+              if(!type||seen.has(type)||type==='fall'&&s.jumpOriginY===m.GROUND_Y)return;
+              seen.add(type);
+              const play={stageId:stage.stageId,stageVersion:1,characterId:'shiba',score:s.score,snapshot:m.snapshotRunner(s)};
+              reject(runnerModel.restoreRunner,play,'正確に再開');
+              if('lifts' in play.snapshot)throw Error('lift serialized');
+              const r=m.restoreRunner(play), original=structuredClone(s);
+              original.mode='paused';
+              if(snapshot(r)!==snapshot(original))throw Error('snapshot restore');
+              m.updateRunner(r,20);
+              if(snapshot(r)!==snapshot(original))throw Error('paused time advanced');
+              m.resumeRunner(r);m.resumeRunner(original);
+              m.updateRunner(r,.013);m.updateRunner(original,.013);
+              if(snapshot(r)!==snapshot(original))throw Error('next step '+type);
+              const bad=structuredClone(play);bad.snapshot.objects[0].liftHeight=100;
+              reject(m.restoreRunner,bad,'コース状態');
+              if(type==='lift'){
+                const o=s.objects.find(o=>o.id===s.supportId);
+                if(Math.abs(m.shadowY(s)-s.feetY)>1e-8)throw Error('shadow height');
+                const bad=structuredClone(play);bad.snapshot.elapsed+=.1;
+                reject(m.restoreRunner,bad,'足場状態');
+                if(Math.abs(m.platformBounds(o,s).top-s.feetY)>1e-8)throw Error('support height');
+              }
+              if(snapshot(m.createRunnerState(s))!==snapshot(m.createRunnerState(stage)))
+                throw Error('retry snapshot');
+            });
+            if(seen.size!==3)throw Error('missing state '+stage.stageId+' '+[...seen]);
+          }
+          return true;
+        }""", dict(stages=LIFT_STAGES, plans=LIFT_INPUTS)))
+
+    def test_lift_canvas_touch_hide_resume_rotation_and_retry(self):
+        # A short UI run reaches retry without replaying the full model route.
+        course = {**LIFT_STAGES[0], 'goalDistance': 630}
+        for width, height in [(390,844), (844,390), (1024,768)]:
+            p, errors, requests = self.open_runner(width, height, setup=canvas.MANUAL_FRAMES,
+                                                   course=course, probe=True)
+            self.addCleanup(lambda p=p,e=errors,r=requests: self.assert_isolated(p,e,r))
+            toggle = p.locator('#runner-toggle')
+            jump = p.locator('#runner-jump')
+            p.evaluate('runnerClock.step(0)')
+            self.assert_geometry(p)
+            toggle.click()
+            p.evaluate('runnerClock.step(0);runnerClock.advance(1550)')
+            jump.dispatch_event('pointerdown', dict(isPrimary=True, button=0, pointerType='touch'))
+            p.evaluate('runnerClock.advance(1000)')
+            self.assertAlmostEqual(p.evaluate('runnerJumpProbe.state.elapsed'), 2.55)
+            self.assertEqual(p.evaluate('runnerJumpProbe.state.supportId'), 0)
+            self.assertAlmostEqual(p.evaluate('runnerClock.snapshot().platforms.find(p=>p.x<186&&p.x+p.width>186).y'),
+                                   p.evaluate('runnerJumpProbe.state.feetY'))
+            toggle.click()
+            p.evaluate('runnerClock.advance(1000)')
+            self.assertAlmostEqual(p.evaluate('runnerJumpProbe.state.elapsed'), 2.55)
+            toggle.click()
+            p.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+              document.dispatchEvent(new Event('visibilitychange'));runnerClock.advance(3000);
+              delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));runnerClock.advance(3000);}""")
+            self.assertAlmostEqual(p.evaluate('runnerJumpProbe.state.elapsed'), 2.55)
+            toggle.click()
+            p.evaluate('runnerClock.advance(300);dispatchEvent(new Event("orientationchange"))')
+            self.assertEqual(toggle.inner_text(), '再開')
+            self.assertGreater(p.evaluate('runnerJumpProbe.state.elapsed'), 2.55)
+            p.set_viewport_size(dict(width=height, height=width))
+            p.evaluate('async()=>{await runnerClock.settle();runnerClock.advance(30);}')
+            self.assert_geometry(p)
+            p.evaluate('runnerClock.advance(1000)')
+            self.assertLess(p.evaluate('runnerJumpProbe.state.elapsed'), 2.86)
+            toggle.click()
+            p.evaluate('runnerClock.advance(500,30)')
+            self.assertEqual(toggle.inner_text(), 'もう一度')
+            # The manual frame clock owns the transition. Trigger the real retry handler
+            # without relying on Playwright's animation-frame stability polling.
+            toggle.dispatch_event('click')
+            jump.dispatch_event('pointerdown', dict(isPrimary=True, button=0, pointerType='touch'))
+            self.assertEqual(p.evaluate('runnerJumpProbe.state.elapsed'), 0)
+            self.assertEqual(p.evaluate('runnerJumpProbe.state.lifts.length'), 3)
