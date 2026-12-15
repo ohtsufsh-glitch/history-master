@@ -1,4 +1,4 @@
-name: Issue 211 WebKit reset diagnosis
+name: Issue 213 WebKit reset diagnosis
 on:
   push:
     branches: [diagnostics/issue-211-webkit-reset]
@@ -6,49 +6,85 @@ on:
 permissions:
   contents: read
 jobs:
-  reset:
+  pet-webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     name: WebKit reset (${{ matrix.revision }})
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
           - revision: main
             sha: d0889d06acf87548fc3c325c22b083061ad1f093
+            version: v1.7.97
           - revision: pr-212
             sha: ad9678f1d4af540754b7326c1d7881c3735b9d6e
-    env:
-      PET_BROWSER: webkit
-      PYTHONPATH: tests
+            version: v1.7.98
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+          sparse-checkout: diagnostics/issue-213
+          path: diagnostic-source
+      - name: Stage the observer outside the tested checkout
+        run: |
+          cp -R diagnostic-source/diagnostics/issue-213 "$RUNNER_TEMP/issue-213"
+          rm -rf diagnostic-source
+      - uses: actions/checkout@v4
+        with:
           ref: ${{ matrix.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install CI browser and verify revision
+      - run: pip install 'playwright==1.66.0' pillow
+      - run: python -m playwright install --with-deps webkit
+      - name: Verify revision and browser
         env:
           EXPECTED_SHA: ${{ matrix.sha }}
+          EXPECTED_VERSION: ${{ matrix.version }}
         run: |
+          cat /etc/os-release
+          python --version
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-          sed -n '/^const APP_VERSION = /p' index.html
-          python -m pip install 'playwright==1.66.0' pillow
-          python -m playwright install --with-deps webkit
+          grep -Fx "const APP_VERSION = \"$EXPECTED_VERSION\";" index.html
           python - <<'PY'
           import json
+          from importlib.metadata import version
           from pathlib import Path
           import playwright
+          assert version("playwright") == "1.66.0"
+          print("Playwright", version("playwright"), "Pillow", version("pillow"))
           manifest = Path(playwright.__file__).parent / "driver/package/browsers.json"
           browser = next(b for b in json.loads(manifest.read_text())["browsers"] if b["name"] == "webkit")
           print(browser)
           assert browser["revision"] == "2405", browser
           PY
-      - name: Original single test
-        id: single
-        run: python -m unittest -v test_game_reset_test.GameResetTest.test_other_tab_refusal_and_stale_save
-      - name: Original 14 tests in CI order if the single test passes
-        if: steps.single.outcome == 'success'
-        run: python -m unittest -v game_reset_review_test test_game_reset_test
+      - name: Formal title, balance and point notification geometry
+        env:
+          PYTHONPATH: tests
+          PET_BROWSER: webkit
+          BASE_SHA: d0889d06acf87548fc3c325c22b083061ad1f093
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/pet-ui-base" "$BASE_SHA"
+          export PET_UI_CAPTURES="$RUNNER_TEMP/pet-formal-ui"
+          PET_UI_BASE="$RUNNER_TEMP/pet-ui-base" python -m unittest -v pet_formal_ui_test.FormalPetUI.test_growth_slot
+          python -m unittest -v pet_formal_ui_test.FormalPetUI.test_growth_slot pet_formal_ui_test.FormalPetUI.test_title_and_balance_lifecycle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet-formal-ui-webkit
+          path: ${{ runner.temp }}/pet-formal-ui
+          if-no-files-found: error
+      - name: WebKit approved images, retries, adoption, care and storage
+        env:
+          PET_BROWSER: webkit
+        run: |
+          python -m unittest discover -s tests -p 'pet_price_history_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_trial_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_formal_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_ui_test.py' -v
+          python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
+          PYTHONPATH="tests:$RUNNER_TEMP/issue-213" python -m unittest -v game_reset_review_test test_game_reset_test
