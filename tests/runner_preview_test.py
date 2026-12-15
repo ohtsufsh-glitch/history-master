@@ -152,7 +152,7 @@ class RunnerPreviewTest(unittest.TestCase):
                 self.assertEqual(page.locator('#runner-result-title').inner_text(), 'ゲームオーバー')
                 self.assert_isolated(page, errors, requests)
 
-    def test_all_six_options_show_metadata_and_select_actual_courses(self):
+    def test_preview_options_show_metadata_and_select_actual_courses(self):
         page, errors, requests = self.preview_runner()
         self.assertTrue(page.locator('#runner-preview').is_visible())
         self.assertIn('試遊モード・無料・記録されません', page.locator('body').inner_text())
@@ -161,7 +161,8 @@ class RunnerPreviewTest(unittest.TestCase):
         self.assertFalse(select.is_disabled())
         self.assert_fresh(page, 'S01')
         options = select.locator('option')
-        self.assertEqual(options.count(), 6)
+        self.assertEqual(options.count(), 7)
+        self.assertIn('S07 天空の大冒険（試作版） ｜ 難易度 7', options.nth(6).inner_text())
         for difficulty, stage_id in enumerate(EXPECTED, 1):
             with self.subTest(stage=stage_id):
                 expected = EXPECTED[stage_id]

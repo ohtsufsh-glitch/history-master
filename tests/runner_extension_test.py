@@ -39,6 +39,31 @@ class RunnerExtensionPhysicsTest(unittest.TestCase):
           }return rows;
         }""",dict(traces=BASE['traces'],plans=V7_INPUTS))
         self.assertEqual(rows,BASE['traces']);capture('v7-traces.json',rows)
+    def test_s07_preview_clear_30_60_120(self):
+        p = self.model()
+        # S07_course_design_draft_v1.json の test.inputTimesSeconds。
+        inputs = [1.55, 3.15, 5.35, 6.55, 8.08, 9.45, 10.55, 12.4, 13.55, 16.05,
+                  17.05, 18.25, 19.45, 20.65, 22.05, 23.55, 25.05, 26.58, 27.95, 29.05,
+                  30.75, 32.25, 33.7, 35.05, 36.58, 37.95, 39.05, 40.65, 42.05, 43.2]
+        rows = p.evaluate("""async ({inputs, version}) => {
+          const {PREVIEW_STAGES} = await import('./preview-stages.js?v=' + version);
+          const stage = PREVIEW_STAGES.find(s => s.stageId === 'S07');
+          if (runnerModel.getStage(stage.stageId, stage.stageVersion)) throw Error('正式コースにS07');
+          return [30, 60, 120].map(hz => {
+            const r = probe.run(stage, inputs, hz);
+            const landed = new Set(r.landings.map(l => l.support).filter(id => id !== 'ground'));
+            return {hz, reason: r.reason, distance: r.distance, score: r.score, lives: r.lives,
+              hits: r.hits.length, jumps: r.jumps.length, successful: r.jumps.filter(j => j.ok).length,
+              stars: r.stars.flatMap(s => s.ids).length, platforms: landed.size,
+              lifts: stage.lifts.filter(l => landed.has(l.id)).length};
+          });
+        }""", dict(inputs=inputs, version=canvas.APP_ASSET_VERSION))
+        for row in rows:
+            with self.subTest(hz=row['hz']):
+                self.assertEqual(row, dict(hz=row['hz'], reason='clear', distance=9000, score=100,
+                                           lives=2, hits=0, jumps=30, successful=30, stars=10,
+                                           platforms=18, lifts=7))
+
     def test_v8_full_clear_all_stars_30_60_120(self):
         p=self.model();rows=p.evaluate("""plans=>['S05','S06'].flatMap(id=>[30,60,120].map(hz=>{
           const stage=runnerModel.getStage(id,8);if(stage.course.filter(e=>e.type==='star').length!==10)throw Error('stars');
