@@ -1,5 +1,5 @@
-import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.101';
-import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.101';
+import { initialCare, elapse, strokeCare, purchase, ITEMS, PET_PRICE } from './care.js?v=1.7.102';
+import { validateRecord, selectedCare, TrialDataError } from './storage.js?v=1.7.102';
 export const emptyState = (profile, epoch = crypto.randomUUID()) => ({schemaVersion:1, profile, epoch, selectedPetId:null, pets:{}});
 // v1.7.96 and earlier prices are valid only for saved student purchases.
 const legacyItemPrices = Object.freeze({meal:50, snack:80, feast:150, ball:80, plush:120});

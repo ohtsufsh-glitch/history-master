@@ -162,9 +162,11 @@ class RunnerPreviewTest(unittest.TestCase):
         self.assertFalse(select.is_disabled())
         self.assert_fresh(page, 'S01')
         options = select.locator('option')
-        self.assertEqual(options.count(), 7)
-        extended = {'S05': (8000, 4, 21, 1), 'S06': (9000, 5, 24, 1), 'S07': (9000, 0, 18, 0)}
-        for difficulty, stage_id in enumerate((*EXPECTED, 'S07'), 1):
+        self.assertEqual(options.count(), 8)
+        extended = {'S05': (8000, 4, 21, 1), 'S06': (9000, 5, 24, 1), 'S07': (9000, 0, 18, 0),
+                    'S08': (10000, 3, 18, 2)}
+        names = {**EXPECTED_NAMES, 'S07': '天空の大冒険（試作版）', 'S08': '伝説のマスターコース（試作版）'}
+        for difficulty, stage_id in enumerate((*EXPECTED, 'S07', 'S08'), 1):
             with self.subTest(stage=stage_id):
                 if stage_id in extended:
                     length, rocks, platforms, walls = extended[stage_id]
@@ -173,7 +175,7 @@ class RunnerPreviewTest(unittest.TestCase):
                     length = expected['length']
                     rocks, platforms = len(expected['rocks']), len(expected['platforms'])
                     walls = len(DESIGN[stage_id]['walls'])
-                name = '天空の大冒険（試作版）' if stage_id == 'S07' else EXPECTED_NAMES[stage_id]
+                name = names[stage_id]
                 text = options.nth(difficulty - 1).inner_text()
                 self.assertIn(stage_id, text)
                 self.assertIn(name, text)
@@ -477,45 +479,104 @@ class RunnerPreviewTest(unittest.TestCase):
                 self.assertTrue(select.is_disabled())
                 self.assert_isolated(page, errors, requests)
 
+    def test_s08_early_warning_touch_and_high_route(self):
+        for width, height in ((390, 844), (844, 390), (1024, 768)):
+            with self.subTest(width=width, height=height):
+                page, errors, requests = self.preview_runner(width=width, height=height)
+                self.select_stage(page, 'S08')
+                for character in ('goldfish', 'shiba'):
+                    page.locator(f'#runner-character-cards [data-choice="{character}"]').click()
+                    self.settle(page)
+                    self.assertEqual(self.state(page)['characterId'], character)
+
+                def touch(selector):
+                    box = page.locator(selector).bounding_box()
+                    self.assertGreaterEqual(box['width'], 44)
+                    self.assertGreaterEqual(box['height'], 44)
+                    page.touchscreen.tap(box['x'] + box['width']/2, box['y'] + box['height']/2)
+
+                page.locator('#runner-toggle').scroll_into_view_if_needed()
+                touch('#runner-toggle')
+                page.evaluate('runnerClock.step(0); runnerClock.advance(100, 120)')
+                # 最初の警告の黄色の円を、実際に出力されたCanvasの画素で確認。
+                warning = """() => {
+                  const canvas = document.querySelector('#runner-canvas');
+                  const context = canvas.getContext('2d');
+                  const {fallingRocks: [rock], distance} = runnerPreviewState;
+                  const point = context.getTransform().transformPoint({
+                    x: 186 + rock.x - distance + 15, y: 470 - rock.height
+                  });
+                  const pixel = context.getImageData(Math.round(point.x), Math.round(point.y), 1, 1).data;
+                  return {rgb: [...pixel].slice(0, 3), inBounds: point.x > 0 && point.y > 0 &&
+                    point.x < canvas.width && point.y < canvas.height};
+                }"""
+                self.assertNotEqual(page.evaluate(warning)['rgb'], [255, 243, 189])
+                page.evaluate('runnerClock.advance(25, 120)')
+                self.assertEqual(page.evaluate(warning), {'rgb': [255, 243, 189], 'inBounds': True})
+                now = 125
+                for target in (3050, 4250, 5450, 6550, 8080, 9450, 10750):
+                    page.evaluate('ms => runnerClock.advance(ms, 120)', target - now)
+                    page.locator('#runner-jump').scroll_into_view_if_needed()
+                    touch('#runner-jump')
+                    self.assertIsNone(self.state(page)['supportId'])
+                    now = target
+                page.evaluate('runnerClock.advance(300, 120)')
+                state = self.state(page)
+                self.assertLess(state['feetY'], 180)
+                sprite = self.snapshot(page)['sprite']
+                self.assertGreaterEqual(sprite['y'], 0)
+                self.assertLess(sprite['y'] + sprite['height'], 540)
+                touch('#runner-toggle')
+                paused = self.state(page)
+                self.assertEqual(paused['mode'], 'paused')
+                page.evaluate('runnerClock.advance(1000, 120)')
+                self.assertEqual(self.state(page), paused)
+                touch('#runner-toggle')
+                page.evaluate('runnerClock.advance(150, 120)')
+                self.assertGreater(self.state(page)['distance'], paused['distance'])
+                self.assert_isolated(page, errors, requests)
+
     def test_rotation_app_switch_and_bfcache_keep_stage_and_wait_for_resume(self):
-        page, errors, requests = self.preview_runner()
-        self.select_stage(page, 'S06')
-        self.toggle(page)
-        page.evaluate('runnerClock.step(0)')
-        page.evaluate('runnerClock.advance(2000,120)')
-        self.tap(page)
-        page.evaluate('runnerClock.advance(225,120)')
-        before = self.state(page)
-        page.set_viewport_size({'width': 844, 'height': 390})
-        page.evaluate("window.dispatchEvent(new Event('orientationchange'))")
-        self.settle(page)
-        before['mode'] = 'paused'
-        self.assertEqual(self.state(page), before)
-        page.evaluate("""() => {
-          Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
-          document.dispatchEvent(new Event('visibilitychange'));
-          window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
-        }""")
-        paused = self.state(page)
-        self.assertEqual(paused['mode'], 'paused')
-        self.assertEqual(paused['stageId'], 'S06')
-        page.evaluate('runnerClock.advance(10000,120)')
-        self.assertEqual(self.state(page), paused)
-        page.evaluate("""() => {
-          delete document.hidden;
-          document.dispatchEvent(new Event('visibilitychange'));
-          window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
-        }""")
-        self.settle(page)
-        self.assertEqual(self.state(page), paused)
-        self.assertTrue(page.locator('#runner-stage-select').is_disabled())
-        self.assertEqual(page.locator('#runner-toggle').inner_text(), '再開')
-        self.toggle(page)
-        page.evaluate('runnerClock.step(runnerClock.snapshot().now)')
-        self.assertEqual(self.state(page)['distance'], paused['distance'])
-        page.evaluate('runnerClock.advance(100,120)')
-        self.assertAlmostEqual(self.state(page)['distance'], paused['distance'] + 20, delta=1e-6)
-        self.assert_isolated(page, errors, requests)
+        for stage_id, jump_ms in (('S06', 2000), ('S08', 3050)):
+            with self.subTest(stage=stage_id):
+                page, errors, requests = self.preview_runner()
+                self.select_stage(page, stage_id)
+                self.toggle(page)
+                page.evaluate('runnerClock.step(0)')
+                page.evaluate('ms => runnerClock.advance(ms, 120)', jump_ms)
+                self.tap(page)
+                page.evaluate('runnerClock.advance(225,120)')
+                before = self.state(page)
+                page.set_viewport_size({'width': 844, 'height': 390})
+                page.evaluate("window.dispatchEvent(new Event('orientationchange'))")
+                self.settle(page)
+                before['mode'] = 'paused'
+                self.assertEqual(self.state(page), before)
+                page.evaluate("""() => {
+                  Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+                  document.dispatchEvent(new Event('visibilitychange'));
+                  window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+                }""")
+                paused = self.state(page)
+                self.assertEqual(paused['mode'], 'paused')
+                self.assertEqual(paused['stageId'], stage_id)
+                page.evaluate('runnerClock.advance(10000,120)')
+                self.assertEqual(self.state(page), paused)
+                page.evaluate("""() => {
+                  delete document.hidden;
+                  document.dispatchEvent(new Event('visibilitychange'));
+                  window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+                }""")
+                self.settle(page)
+                self.assertEqual(self.state(page), paused)
+                self.assertTrue(page.locator('#runner-stage-select').is_disabled())
+                self.assertEqual(page.locator('#runner-toggle').inner_text(), '再開')
+                self.toggle(page)
+                page.evaluate('runnerClock.step(runnerClock.snapshot().now)')
+                self.assertEqual(self.state(page)['distance'], paused['distance'])
+                page.evaluate('runnerClock.advance(100,120)')
+                self.assertAlmostEqual(self.state(page)['distance'], paused['distance'] + 20, delta=1e-6)
+                self.assert_isolated(page, errors, requests)
 
     def test_ready_and_finished_restore_stage_selection_after_app_switch(self):
         for finished in (False, True):

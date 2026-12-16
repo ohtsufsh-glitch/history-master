@@ -1,5 +1,6 @@
 """Issue #98: 正式画面・入力・保存の統合。合成データのみ。"""
 import unittest
+from runner_canvas_test import MANUAL_FRAMES
 from runner_session_test import RunnerSessionTest
 from runner_difficulty_cases import SOLUTIONS as LEGACY_SOLUTIONS
 from runner_density_test import INPUTS
@@ -109,6 +110,90 @@ class RunnerIntegrationTest(unittest.TestCase):
             else:self.assertTrue(demo.locator('#runner-toggle').is_disabled())
             demo.close()
         self.assertEqual(self.page.evaluate("async()=>(await readAll('coinSpends')).length"),0)
+
+    def test_preview_only_stages_preserve_both_profiles_and_reject_formal_use(self):
+        parent = self.page
+        parent.evaluate('plushInstall(plushFixture())')
+        self.enter()
+        parent.wait_for_function('formalRunner?.bridge')
+        self.assertEqual(parent.locator('#formal-stage option').evaluate_all(
+            'options => options.map(option => option.value)'),
+            ['S01', 'S02', 'S03', 'S04', 'S05', 'S06'])
+        parent.evaluate("""async () => {
+          const stages = ['S07', 'S08'];
+          const {PREVIEW_STAGES} = await import('./runner/preview-stages.js');
+          for (const id of stages) {
+            const stage = PREVIEW_STAGES.find(stage => stage.stageId === id);
+            if (m.getStage(id, 1) || formalRunner.select(id, 'shiba') ||
+                !await rejected(() => buy({stageId: id}))) throw Error('formal use: ' + id);
+            const snapshot = m.snapshotRunner(m.createRunnerState(stage));
+            if (!await rejected(() => m.restoreRunner({stageId:id, stageVersion:1,
+                characterId:'shiba', score:0, snapshot}))) throw Error('restored: ' + id);
+          }
+          for (const [profile, score] of [['student', 80], ['test', 100]]) {
+            const at = new Date().toISOString(), id = crypto.randomUUID();
+            await runnerTransaction(['runnerPlays', 'coinSpends'], tx => {
+              tx.objectStore('runnerPlays').add({id, profile, game:'runner', schemaVersion:1,
+                stageId:'S01', stageVersion:1, characterId:'shiba', startedAt:at, updatedAt:at,
+                status:'finished', score, result:{reason:'clear', at, livesRemaining:2}});
+              tx.objectStore('coinSpends').add({id, profile, game:'runner', at,
+                amount: profile === 'student' ? 30 : 0});
+            });
+          }
+          window.previewIsolationSnapshot = async () => {
+            const data = await snapshotAllStores();
+            return {data, profiles:['student','test'].map(profile => ({
+              ...summarizeRunnerPlays(data.runnerPlays, profile),
+              balance:availableCoins(data.coinEvents, data.reviewEvents, data.coinSpends, profile)
+            }))};
+          };
+        }""")
+        # 両プロフィールに購入済み途中プレイを用意する。
+        parent.evaluate("""async () => {
+          for (const profile of ['student','test']) await buy({profile, stageId:'S02'});
+          const backup = {backupFormat:BACKUP_FORMAT, backupVersion:BACKUP_VERSION,
+            data:await snapshotAllStores()};
+          validateBackup(backup);
+          for (const id of ['S07','S08']) {
+            const invalid = structuredClone(backup);
+            invalid.data.runnerPlays.find(p => p.status === 'active').stageId = id;
+            if (!await rejected(() => validateBackup(invalid))) throw Error('backup accepted: ' + id);
+          }
+          window.runnerApiCalls = [];
+          const purchase = purchaseRunnerPlay, save = saveRunnerState;
+          purchaseRunnerPlay = (...args) => { runnerApiCalls.push('purchase'); return purchase(...args); };
+          saveRunnerState = (...args) => { runnerApiCalls.push('save'); return save(...args); };
+        }""")
+        before = parent.evaluate('previewIsolationSnapshot()')
+        self.assertEqual({p['profile'] for p in before['data']['runnerPlays'] if p['status'] == 'active'},
+                         {'student', 'test'})
+
+        demo = self.context.new_page()
+        demo.set_default_timeout(5000)
+        demo.add_init_script(MANUAL_FRAMES)
+        demo.add_init_script("""for (const name of ['indexedDB', 'localStorage', 'sessionStorage']) {
+          Object.defineProperty(window, name, {get() { throw Error('preview storage: ' + name); }});
+        }""")
+        errors, calls = [], []
+        demo.on('pageerror', lambda error: errors.append(str(error)))
+        demo.on('request', lambda r: calls.append(r.url) if r.resource_type in ('fetch', 'xhr') else None)
+        url = self.url.rsplit('/', 1)[0] + '/runner/'
+        for id in ('S07', 'S08'):
+            demo.goto(url + '?stagePreview=1')
+            demo.locator(f'#runner-stage-cards [data-choice="{id}"]').click()
+            demo.locator('#runner-toggle').dispatch_event('click')
+            demo.evaluate('runnerClock.step(0); runnerClock.advance(2000, 60)')
+            demo.locator('#runner-jump').dispatch_event('click')
+            demo.evaluate('runnerClock.advance(50000, 60)')
+            self.assertTrue(demo.locator('#runner-result').is_visible())
+            demo.locator('#runner-toggle').dispatch_event('click')
+            self.assertTrue(demo.locator('#runner-result').is_hidden())
+        demo.goto(url + '?embedded=1&stagePreview=1&playId=anything')
+        self.assertTrue(demo.locator('#runner-toggle').is_disabled())
+        self.assertTrue(demo.locator('#runner-preview').is_hidden())
+        demo.close()
+        self.assertEqual((errors, calls, parent.evaluate('runnerApiCalls')), ([], [], []))
+        self.assertEqual(parent.evaluate('previewIsolationSnapshot()'), before)
 
     def test_secret_restore_recheck_and_insufficient_balance(self):
         self.enter()

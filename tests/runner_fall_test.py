@@ -105,6 +105,29 @@ class RunnerFallUITest(unittest.TestCase):
         self.assertEqual(p.locator('#runner-stage-select').input_value(), 'S07')
         self.assertEqual(errors, [])
 
+    def test_s08_omitted_jump_shows_hole_message_and_allows_retry(self):
+        p, errors, requests = self.open_runner(setup=canvas.MANUAL_FRAMES)
+        p.goto(self.url + '?stagePreview=1')
+        p.locator('#runner-stage-cards [data-choice="S08"]').click()
+        self.toggle(p)
+        p.evaluate('runnerClock.step(0)')
+        # 添付攻略の最初の3入力。6.55秒のジャンプを省略すると最初の穴に落ちる。
+        now = 0
+        for target in (3050, 4250, 5450):
+            p.evaluate('ms => runnerClock.advance(ms, 60)', target - now)
+            self.tap(p)
+            now = target
+        p.evaluate('runnerClock.advance(3500, 60)')
+        self.assertEqual(p.locator('#runner-result-title').inner_text(), 'ゲームオーバー')
+        self.assertEqual(p.locator('#runner-result-message').inner_text(),
+                         '穴に落ちてしまった！もう一度挑戦しよう！')
+        self.toggle(p)
+        self.assertTrue(p.locator('#runner-result').is_hidden())
+        self.assertEqual(p.locator('#runner-stage-select').input_value(), 'S08')
+        self.assertEqual(p.locator('#runner-lives').get_attribute('aria-label'),
+                         'ハートはあと2個（全部で2個）')
+        canvas.RunnerCanvasTest.assert_isolated(self, p, errors, requests)
+
 
 class RunnerFallFormalTest(unittest.TestCase):
     setUpClass=classmethod(phase1.RunnerPhase1CompatibilityTest.setUpClass.__func__)
