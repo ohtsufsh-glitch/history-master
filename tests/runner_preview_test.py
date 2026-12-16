@@ -507,16 +507,17 @@ class RunnerPreviewTest(unittest.TestCase):
                     x: 186 + rock.x - distance + 15, y: 470 - rock.height
                   });
                   const pixel = context.getImageData(Math.round(point.x), Math.round(point.y), 1, 1).data;
-                  return {rgb: [...pixel].slice(0, 3), inBounds: point.x > 0 && point.y > 0 &&
-                    point.x < canvas.width && point.y < canvas.height};
+                  const box = canvas.getBoundingClientRect();
+                  const x = box.left + point.x * box.width / canvas.width;
+                  const y = box.top + point.y * box.height / canvas.height;
+                  return {rgb: [...pixel].slice(0, 3), visible: document.elementFromPoint(x, y) === canvas};
                 }"""
                 self.assertNotEqual(page.evaluate(warning)['rgb'], [255, 243, 189])
                 page.evaluate('runnerClock.advance(25, 120)')
-                self.assertEqual(page.evaluate(warning), {'rgb': [255, 243, 189], 'inBounds': True})
+                self.assertEqual(page.evaluate(warning), {'rgb': [255, 243, 189], 'visible': True})
                 now = 125
                 for target in (3050, 4250, 5450, 6550, 8080, 9450, 10750):
                     page.evaluate('ms => runnerClock.advance(ms, 120)', target - now)
-                    page.locator('#runner-jump').scroll_into_view_if_needed()
                     touch('#runner-jump')
                     self.assertIsNone(self.state(page)['supportId'])
                     now = target
