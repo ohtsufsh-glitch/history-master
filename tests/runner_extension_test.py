@@ -39,30 +39,56 @@ class RunnerExtensionPhysicsTest(unittest.TestCase):
           }return rows;
         }""",dict(traces=BASE['traces'],plans=V7_INPUTS))
         self.assertEqual(rows,BASE['traces']);capture('v7-traces.json',rows)
-    def test_s07_preview_clear_30_60_120(self):
+    def test_preview_clear_30_60_120(self):
         p = self.model()
-        # S07_course_design_draft_v1.json の test.inputTimesSeconds。
-        inputs = [1.55, 3.15, 5.35, 6.55, 8.08, 9.45, 10.55, 12.4, 13.55, 16.05,
-                  17.05, 18.25, 19.45, 20.65, 22.05, 23.55, 25.05, 26.58, 27.95, 29.05,
-                  30.75, 32.25, 33.7, 35.05, 36.58, 37.95, 39.05, 40.65, 42.05, 43.2]
-        rows = p.evaluate("""async ({inputs, version}) => {
+        # S07/S08_course_design_draft_v1.json の test.inputTimesSeconds。
+        plans = {
+            'S07': [1.55, 3.15, 5.35, 6.55, 8.08, 9.45, 10.55, 12.4, 13.55, 16.05,
+                    17.05, 18.25, 19.45, 20.65, 22.05, 23.55, 25.05, 26.58, 27.95, 29.05,
+                    30.75, 32.25, 33.7, 35.05, 36.58, 37.95, 39.05, 40.65, 42.05, 43.2],
+            'S08': [3.05, 4.25, 5.45, 6.55, 8.08, 9.45, 10.75, 12.15, 13.55, 14.65,
+                    15.95, 17.05, 18.25, 19.45, 20.65, 22.05, 23.55, 25.15, 26.55,
+                    28.05, 29.58, 30.95, 32.05, 33.65, 35.1, 36.35, 37.55, 39.58,
+                    40.95, 42.25, 43.65, 45.15, 46.65, 47.9],
+        }
+        rows = p.evaluate("""async ({plans, version}) => {
           const {PREVIEW_STAGES} = await import('./preview-stages.js?v=' + version);
-          const stage = PREVIEW_STAGES.find(s => s.stageId === 'S07');
-          if (runnerModel.getStage(stage.stageId, stage.stageVersion)) throw Error('正式コースにS07');
-          return [30, 60, 120].map(hz => {
-            const r = probe.run(stage, inputs, hz);
-            const landed = new Set(r.landings.map(l => l.support).filter(id => id !== 'ground'));
-            return {hz, reason: r.reason, distance: r.distance, score: r.score, lives: r.lives,
-              hits: r.hits.length, jumps: r.jumps.length, successful: r.jumps.filter(j => j.ok).length,
-              stars: r.stars.flatMap(s => s.ids).length, platforms: landed.size,
-              lifts: stage.lifts.filter(l => landed.has(l.id)).length};
+          return Object.entries(plans).flatMap(([id, inputs]) => {
+            const {name, difficulty, ...stage} = PREVIEW_STAGES.find(s => s.stageId === id);
+            if (runnerModel.getStage(id, stage.stageVersion)) throw Error('正式コースに' + id);
+            if (id === 'S08') {
+              let hash = 2166136261;
+              for (const c of JSON.stringify(stage)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+              if ((hash >>> 0).toString(16) !== '4b5161b8') throw Error('S08 stage hash');
+            }
+            return [30, 60, 120].map(hz => {
+              const r = probe.run(PREVIEW_STAGES.find(s => s.stageId === id), inputs, hz);
+              const supports = r.landings.map(l => l.support);
+              const platforms = supports.filter(support => support !== 'ground');
+              const lifts = stage.lifts.filter(l => platforms.includes(l.id));
+              return {id, hz, reason: r.reason, distance: r.distance, score: r.score, lives: r.lives,
+                hits: r.hits.length, jumps: r.jumps.length, successful: r.jumps.filter(j => j.ok).length,
+                stars: r.stars.flatMap(s => s.ids).length, platforms: new Set(platforms).size,
+                landings: platforms.length, lifts: lifts.length, supports: supports.join(','),
+                takeoffs: r.jumps.map(j => j.support).join(',')};
+            });
           });
-        }""", dict(inputs=inputs, version=canvas.APP_ASSET_VERSION))
+        }""", dict(plans=plans, version=canvas.APP_ASSET_VERSION))
         for row in rows:
-            with self.subTest(hz=row['hz']):
-                self.assertEqual(row, dict(hz=row['hz'], reason='clear', distance=9000, score=100,
-                                           lives=2, hits=0, jumps=30, successful=30, stars=10,
-                                           platforms=18, lifts=7))
+            id, hz = row.pop('id'), row.pop('hz')
+            with self.subTest(id=id, hz=hz):
+                supports, takeoffs = row.pop('supports'), row.pop('takeoffs')
+                if id == 'S08':
+                    for chain in ('1,2,5', '24,25,26'):
+                        self.assertIn(f',{chain},', f',{supports},')
+                        self.assertIn(f',{chain},', f',{takeoffs},')
+                    self.assertEqual(row['landings'], 18)
+                del row['landings']
+                s08 = id == 'S08'
+                self.assertEqual(row, dict(reason='clear', distance=10000 if s08 else 9000,
+                                           score=100, lives=2, hits=0, jumps=len(plans[id]),
+                                           successful=len(plans[id]), stars=10,
+                                           platforms=18, lifts=8 if s08 else 7))
 
     def test_v8_full_clear_all_stars_30_60_120(self):
         p=self.model();rows=p.evaluate("""plans=>['S05','S06'].flatMap(id=>[30,60,120].map(hz=>{
