@@ -1,0 +1,85 @@
+name: Runner preview
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/runner-preview.yml'
+      - 'index.html'
+      - 'runner/**'
+      - 'assets/plush/**'
+      - 'tests/runner_preview_test.py'
+      - 'tests/runner_canvas_test.py'
+      - 'tests/runner_density_test.py'
+      - 'tests/runner_phase1_test.py'
+      - 'tests/runner_extension_cases.py'
+      - 'tests/runner_balance_cases.py'
+      - 'tests/plush_test.py'
+      - 'tests/runner_session_test.py'
+      - 'tests/runner_difficulty_cases.py'
+      - 'tests/fixtures/runner85-density-base.json'
+      - 'tests/fixtures/runner85-v1.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Runner preview (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    env:
+      HISTORY_MASTER_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright and the selected browser
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps "$HISTORY_MASTER_ENGINE"
+      - name: Verify and record the canvas fixture environment
+        env:
+          PYTHONPATH: tests
+        run: |
+          git rev-parse HEAD
+          python -u - <<'PY'
+          from importlib.metadata import version
+          import os
+          import platform
+
+          from playwright.sync_api import sync_playwright
+          from runner_canvas_test import RunnerCanvasTest
+
+          engine = os.environ["HISTORY_MASTER_ENGINE"]
+          # Use the Playwright installation even if system Chromium is on PATH.
+          with sync_playwright() as playwright:
+              executable = getattr(playwright, engine).executable_path
+          os.environ["HISTORY_MASTER_BROWSER"] = executable
+
+          print(f"Python {platform.python_version()}")
+          print(f"Playwright {version('playwright')}")
+          print(f"Browser executable: {executable}")
+
+          RunnerCanvasTest.setUpClass()
+          try:
+              browser = RunnerCanvasTest.browser
+              if browser.browser_type.name != engine:
+                  raise RuntimeError(f"Expected {engine}, got {browser.browser_type.name}")
+              print(f"{browser.browser_type.name} {browser.version}")
+          finally:
+              RunnerCanvasTest.tearDownClass()
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              print(f"HISTORY_MASTER_BROWSER={executable}", file=env_file)
+          PY
+      - name: Run preview tests
+        run: python -u -X faulthandler -m unittest discover -s tests -p 'runner_preview_test.py' -v
