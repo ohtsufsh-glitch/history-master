@@ -6,44 +6,24 @@ on:
 permissions:
   contents: read
 jobs:
-  pet-webkit:
+  targeted:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    name: WebKit reset (${{ matrix.revision }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - revision: main
-            sha: d0889d06acf87548fc3c325c22b083061ad1f093
-            version: v1.7.97
-          - revision: pr-212
-            sha: ad9678f1d4af540754b7326c1d7881c3735b9d6e
-            version: v1.7.98
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-          sparse-checkout: diagnostics/issue-213
-          path: diagnostic-source
-      - name: Stage the observer outside the tested checkout
-        run: |
-          cp -R diagnostic-source/diagnostics/issue-213 "$RUNNER_TEMP/issue-213"
-          rm -rf diagnostic-source
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.sha }}
+          ref: 7226a0966736fa50994fce6e9df0345952abce64
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install 'playwright==1.66.0' pillow
+      - run: pip install 'playwright==1.66.0' 'pillow==13.0.0'
       - run: python -m playwright install --with-deps webkit
       - name: Verify revision and browser
         env:
-          EXPECTED_SHA: ${{ matrix.sha }}
-          EXPECTED_VERSION: ${{ matrix.version }}
+          EXPECTED_SHA: 7226a0966736fa50994fce6e9df0345952abce64
+          EXPECTED_VERSION: v1.7.102
         run: |
           cat /etc/os-release
           python --version
@@ -61,11 +41,370 @@ jobs:
           print(browser)
           assert browser["revision"] == "2405", browser
           PY
+      - name: Stage diagnostic observer
+        run: |
+          mkdir -p "$RUNNER_TEMP/issue-213"
+          cat > "$RUNNER_TEMP/issue-213/locks.js" <<'JS'
+          (() => {
+            if (window.top !== window || !navigator.locks) return;
+            const target = 'history-master-sample-v1:maintenance';
+            const manager = navigator.locks;
+            const request = manager.request.bind(manager);
+            const now = () => performance.timeOrigin + performance.now();
+            const events = [];
+            const record = (event, details = {}) => events.push({epochMs: now(), event, ...details});
+            const relevant = entries => entries.filter(lock => lock.name === target)
+              .map(({name, mode, clientId}) => ({name, mode, clientId}));
+            function recordSnapshot(event, snapshot, details = {}) {
+              record(event, {...details, held: relevant(snapshot.held), pending: relevant(snapshot.pending)});
+            }
+            function observeSnapshot(event, id) {
+              const requestedAt = now();
+              manager.query().then(snapshot => recordSnapshot(event, snapshot, {id, requestedAt}),
+                error => record('query rejected', {eventName: event, id, error: error.name}));
+            }
+            window.issue213Trace = {events, recordSnapshot};
+            let sequence = 0;
+            let waitHookInstalled = false;
+            manager.request = function (name, options, callback) {
+              if (name !== target || typeof callback !== 'function') {
+                return Reflect.apply(request, null, arguments);
+              }
+              const id = ++sequence;
+              const mode = options.mode || 'exclusive';
+              const lease = leaseSequence;
+              record('request', {id, mode, lease, ifAvailable: !!options.ifAvailable});
+              const task = request(name, options, lock => {
+                record('callback', {id, mode, lease, granted: !!lock});
+                if (mode === 'exclusive') observeSnapshot('exclusive callback snapshot', id);
+                const result = callback(lock);
+                if (mode === 'shared' && typeof releaseAppLease === 'function' && lease === leaseSequence) {
+                  const release = releaseAppLease;
+                  releaseAppLease = () => {
+                    record('releaseAppLease started', {id, lease});
+                    release();
+                    record('releaseAppLease returned', {id, lease});
+                  };
+                  if (!waitHookInstalled) {
+                    const wait = waitForLeaseRelease;
+                    waitForLeaseRelease = function (leaseTask) {
+                      leaseTask.then(() => record('appLeaseTask fulfilled', {lease: leaseSequence}),
+                        error => record('appLeaseTask rejected', {error: error.name}));
+                      return wait(leaseTask);
+                    };
+                    waitHookInstalled = true;
+                  }
+                  if (id === 1) observeSnapshot('initial shared snapshot', id);
+                }
+                return result;
+              });
+              task.then(() => record('request fulfilled', {id, mode, lease}),
+                error => record('request rejected', {id, mode, lease, error: error.name}));
+              return task;
+            };
+          })();
+          JS
+          cat > "$RUNNER_TEMP/issue-213/sitecustomize.py" <<'PY'
+          """Trace the original #213 test without editing its source."""
+          import json
+          from pathlib import Path
+          from time import time_ns
+          from unittest import TestCase
+          from unittest.mock import patch
+          
+          from playwright.sync_api import Browser, Page
+          
+          TARGET = "test_game_reset_test.GameResetTest.test_other_tab_refusal_and_stale_save"
+          PREDICATE = (
+              "async()=>{const q=await navigator.locks.query();"
+              "return q.held.filter(l=>l.name===maintenanceLock).length===1}"
+          )
+          TRACED_PREDICATE = """async()=> {
+              const q=await navigator.locks.query();
+              const ready=q.held.filter(l=>l.name===maintenanceLock).length===1;
+              if (ready) window.issue213Trace.recordSnapshot('wait condition satisfied', q);
+              return ready;
+          }"""
+          TRACE = Path(__file__).with_name("locks.js").read_text()
+          original_run = TestCase.run
+          
+          
+          def run(test, result=None):
+              if test.id() != TARGET:
+                  return original_run(test, result)
+          
+              new_context = Browser.new_context
+              close = Page.close
+              wait = Page.wait_for_function
+              teardown = test.tearDown
+              reset = test.reset
+              pages = []
+              events = []
+              predicate_observed = False
+          
+              def record(event, **details):
+                  events.append(dict(event=event, epochMs=time_ns() / 1e6, **details))
+          
+              def collect(page, tab):
+                  try:
+                      trace = page.evaluate("window.issue213Trace?.events ?? []")
+                      events.extend(dict(entry, tab=tab) for entry in trace)
+                  except Exception as error:
+                      record("trace collection failed", tab=tab, error=type(error).__name__)
+          
+              def traced_context(browser, *args, **kwargs):
+                  context = new_context(browser, *args, **kwargs)
+                  context.add_init_script(TRACE)
+                  context.on("page", pages.append)
+                  return context
+          
+              def traced_close(page, *args, **kwargs):
+                  if len(pages) == 2 and page is pages[1]:
+                      collect(page, "other")
+                      record("other.close started")
+                      value = close(page, *args, **kwargs)
+                      record("other.close returned")
+                      return value
+                  return close(page, *args, **kwargs)
+          
+              def traced_wait(page, expression, *args, **kwargs):
+                  nonlocal predicate_observed
+                  if expression == PREDICATE:
+                      predicate_observed = True
+                      expression = TRACED_PREDICATE
+                  return wait(page, expression, *args, **kwargs)
+          
+              def traced_reset(game):
+                  status = reset(game)
+                  record("reset status", status=status)
+                  return status
+          
+              def traced_teardown():
+                  if pages:
+                      collect(pages[0], "self")
+                  if not predicate_observed:
+                      record("wait predicate not reached or unmatched")
+                  for entry in sorted(events, key=lambda entry: entry["epochMs"]):
+                      print("issue213 " + json.dumps(entry, ensure_ascii=False))
+                  teardown()
+          
+              with patch.object(Browser, "new_context", traced_context), \
+                   patch.object(Page, "close", traced_close), \
+                   patch.object(Page, "wait_for_function", traced_wait), \
+                   patch.object(test, "reset", traced_reset), \
+                   patch.object(test, "tearDown", traced_teardown):
+                  return original_run(test, result)
+          
+          
+          TestCase.run = run
+          PY
+          PYTHONPATH="$RUNNER_TEMP/issue-213" python -c 'import sitecustomize; assert sitecustomize.TestCase.run is sitecustomize.run'
+      - name: Original targeted unittest
+        env:
+          PET_BROWSER: webkit
+        shell: bash
+        run: |
+          PYTHONPATH="tests:$RUNNER_TEMP/issue-213" python -m unittest -v test_game_reset_test.GameResetTest.test_other_tab_refusal_and_stale_save 2>&1 | tee "$RUNNER_TEMP/issue-213-targeted.log"
+          grep -F '"event": "wait condition satisfied"' "$RUNNER_TEMP/issue-213-targeted.log"
+  formal-prefix:
+    needs: targeted
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7226a0966736fa50994fce6e9df0345952abce64
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'playwright==1.66.0' 'pillow==13.0.0'
+      - run: python -m playwright install --with-deps webkit
+      - name: Verify revision and browser
+        env:
+          EXPECTED_SHA: 7226a0966736fa50994fce6e9df0345952abce64
+          EXPECTED_VERSION: v1.7.102
+        run: |
+          cat /etc/os-release
+          python --version
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          grep -Fx "const APP_VERSION = \"$EXPECTED_VERSION\";" index.html
+          python - <<'PY'
+          import json
+          from importlib.metadata import version
+          from pathlib import Path
+          import playwright
+          assert version("playwright") == "1.66.0"
+          print("Playwright", version("playwright"), "Pillow", version("pillow"))
+          manifest = Path(playwright.__file__).parent / "driver/package/browsers.json"
+          browser = next(b for b in json.loads(manifest.read_text())["browsers"] if b["name"] == "webkit")
+          print(browser)
+          assert browser["revision"] == "2405", browser
+          PY
+      - name: Stage diagnostic observer
+        run: |
+          mkdir -p "$RUNNER_TEMP/issue-213"
+          cat > "$RUNNER_TEMP/issue-213/locks.js" <<'JS'
+          (() => {
+            if (window.top !== window || !navigator.locks) return;
+            const target = 'history-master-sample-v1:maintenance';
+            const manager = navigator.locks;
+            const request = manager.request.bind(manager);
+            const now = () => performance.timeOrigin + performance.now();
+            const events = [];
+            const record = (event, details = {}) => events.push({epochMs: now(), event, ...details});
+            const relevant = entries => entries.filter(lock => lock.name === target)
+              .map(({name, mode, clientId}) => ({name, mode, clientId}));
+            function recordSnapshot(event, snapshot, details = {}) {
+              record(event, {...details, held: relevant(snapshot.held), pending: relevant(snapshot.pending)});
+            }
+            function observeSnapshot(event, id) {
+              const requestedAt = now();
+              manager.query().then(snapshot => recordSnapshot(event, snapshot, {id, requestedAt}),
+                error => record('query rejected', {eventName: event, id, error: error.name}));
+            }
+            window.issue213Trace = {events, recordSnapshot};
+            let sequence = 0;
+            let waitHookInstalled = false;
+            manager.request = function (name, options, callback) {
+              if (name !== target || typeof callback !== 'function') {
+                return Reflect.apply(request, null, arguments);
+              }
+              const id = ++sequence;
+              const mode = options.mode || 'exclusive';
+              const lease = leaseSequence;
+              record('request', {id, mode, lease, ifAvailable: !!options.ifAvailable});
+              const task = request(name, options, lock => {
+                record('callback', {id, mode, lease, granted: !!lock});
+                if (mode === 'exclusive') observeSnapshot('exclusive callback snapshot', id);
+                const result = callback(lock);
+                if (mode === 'shared' && typeof releaseAppLease === 'function' && lease === leaseSequence) {
+                  const release = releaseAppLease;
+                  releaseAppLease = () => {
+                    record('releaseAppLease started', {id, lease});
+                    release();
+                    record('releaseAppLease returned', {id, lease});
+                  };
+                  if (!waitHookInstalled) {
+                    const wait = waitForLeaseRelease;
+                    waitForLeaseRelease = function (leaseTask) {
+                      leaseTask.then(() => record('appLeaseTask fulfilled', {lease: leaseSequence}),
+                        error => record('appLeaseTask rejected', {error: error.name}));
+                      return wait(leaseTask);
+                    };
+                    waitHookInstalled = true;
+                  }
+                  if (id === 1) observeSnapshot('initial shared snapshot', id);
+                }
+                return result;
+              });
+              task.then(() => record('request fulfilled', {id, mode, lease}),
+                error => record('request rejected', {id, mode, lease, error: error.name}));
+              return task;
+            };
+          })();
+          JS
+          cat > "$RUNNER_TEMP/issue-213/sitecustomize.py" <<'PY'
+          """Trace the original #213 test without editing its source."""
+          import json
+          from pathlib import Path
+          from time import time_ns
+          from unittest import TestCase
+          from unittest.mock import patch
+          
+          from playwright.sync_api import Browser, Page
+          
+          TARGET = "test_game_reset_test.GameResetTest.test_other_tab_refusal_and_stale_save"
+          PREDICATE = (
+              "async()=>{const q=await navigator.locks.query();"
+              "return q.held.filter(l=>l.name===maintenanceLock).length===1}"
+          )
+          TRACED_PREDICATE = """async()=> {
+              const q=await navigator.locks.query();
+              const ready=q.held.filter(l=>l.name===maintenanceLock).length===1;
+              if (ready) window.issue213Trace.recordSnapshot('wait condition satisfied', q);
+              return ready;
+          }"""
+          TRACE = Path(__file__).with_name("locks.js").read_text()
+          original_run = TestCase.run
+          
+          
+          def run(test, result=None):
+              if test.id() != TARGET:
+                  return original_run(test, result)
+          
+              new_context = Browser.new_context
+              close = Page.close
+              wait = Page.wait_for_function
+              teardown = test.tearDown
+              reset = test.reset
+              pages = []
+              events = []
+              predicate_observed = False
+          
+              def record(event, **details):
+                  events.append(dict(event=event, epochMs=time_ns() / 1e6, **details))
+          
+              def collect(page, tab):
+                  try:
+                      trace = page.evaluate("window.issue213Trace?.events ?? []")
+                      events.extend(dict(entry, tab=tab) for entry in trace)
+                  except Exception as error:
+                      record("trace collection failed", tab=tab, error=type(error).__name__)
+          
+              def traced_context(browser, *args, **kwargs):
+                  context = new_context(browser, *args, **kwargs)
+                  context.add_init_script(TRACE)
+                  context.on("page", pages.append)
+                  return context
+          
+              def traced_close(page, *args, **kwargs):
+                  if len(pages) == 2 and page is pages[1]:
+                      collect(page, "other")
+                      record("other.close started")
+                      value = close(page, *args, **kwargs)
+                      record("other.close returned")
+                      return value
+                  return close(page, *args, **kwargs)
+          
+              def traced_wait(page, expression, *args, **kwargs):
+                  nonlocal predicate_observed
+                  if expression == PREDICATE:
+                      predicate_observed = True
+                      expression = TRACED_PREDICATE
+                  return wait(page, expression, *args, **kwargs)
+          
+              def traced_reset(game):
+                  status = reset(game)
+                  record("reset status", status=status)
+                  return status
+          
+              def traced_teardown():
+                  if pages:
+                      collect(pages[0], "self")
+                  if not predicate_observed:
+                      record("wait predicate not reached or unmatched")
+                  for entry in sorted(events, key=lambda entry: entry["epochMs"]):
+                      print("issue213 " + json.dumps(entry, ensure_ascii=False))
+                  teardown()
+          
+              with patch.object(Browser, "new_context", traced_context), \
+                   patch.object(Page, "close", traced_close), \
+                   patch.object(Page, "wait_for_function", traced_wait), \
+                   patch.object(test, "reset", traced_reset), \
+                   patch.object(test, "tearDown", traced_teardown):
+                  return original_run(test, result)
+          
+          
+          TestCase.run = run
+          PY
+          PYTHONPATH="$RUNNER_TEMP/issue-213" python -c 'import sitecustomize; assert sitecustomize.TestCase.run is sitecustomize.run'
       - name: Formal title, balance and point notification geometry
         env:
           PYTHONPATH: tests
           PET_BROWSER: webkit
-          BASE_SHA: d0889d06acf87548fc3c325c22b083061ad1f093
+          BASE_SHA: b15bd5933601adc7b5b4ecb1a4ded54197e4999d
         run: |
           git worktree add --detach "$RUNNER_TEMP/pet-ui-base" "$BASE_SHA"
           export PET_UI_CAPTURES="$RUNNER_TEMP/pet-formal-ui"
@@ -87,4 +426,4 @@ jobs:
           python -m unittest discover -s tests -p 'pet_gift_review_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_ui_test.py' -v
           python -m unittest discover -s tests -p 'pet_gift_receipt_test.py' -v
-          PYTHONPATH="tests:$RUNNER_TEMP/issue-213" python -m unittest -v game_reset_review_test test_game_reset_test
+          PYTHONPATH="tests:$RUNNER_TEMP/issue-213" python -m unittest -v game_reset_review_test test_game_reset_test.GameResetTest.test_cancel_normal_mode_nonzero_and_rollback test_game_reset_test.GameResetTest.test_navigation_double_click_and_refresh_failure test_game_reset_test.GameResetTest.test_other_tab_refusal_and_stale_save
