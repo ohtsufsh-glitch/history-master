@@ -5,16 +5,32 @@ HISTORY_MASTER_ENGINE=webkit でも実行できる。実機Safariの確認は別
 """
 
 import unittest
+from typing import NamedTuple
 
 import runner_canvas_test as canvas
-from runner_difficulty_cases import EXPECTED_NAMES
-from runner_density_test import LATEST_INPUTS as INPUTS
-SOLUTIONS = {id:{p:times for p in ('clear','perfect')} for id,times in INPUTS.items()}
-DESIGN = {id:dict(walls=list(range(n))) for id,n in zip(INPUTS,[0,4,2,2,5,5])}
-EXPECTED = {id:dict(length=length,rocks=[0]*rocks,platforms=[0]*platforms)
-    for id,length,rocks,platforms in [('S01',4000,6,0),('S02',5000,14,2),('S03',6000,6,4),
-        ('S04',7000,11,6),('S05',7200,6,16),('S06',8000,5,19)]}
+from runner_density_test import LATEST_INPUTS
 
+
+class PreviewStage(NamedTuple):
+    name: str
+    difficulty: int
+    goal_distance: int
+    rocks: int
+    platforms: int
+    walls: int
+
+
+# 現行試遊版の独立した期待値。過去版の互換性検証用データは別に保持する。
+EXPECTED = {
+    'S01': PreviewStage('はじめての草原', 1, 4000, 6, 0, 0),
+    'S02': PreviewStage('トゲ岩の道', 2, 5000, 14, 2, 4),
+    'S03': PreviewStage('スターへの挑戦', 3, 6000, 6, 4, 2),
+    'S04': PreviewStage('空中の足場', 4, 7000, 11, 6, 2),
+    'S05': PreviewStage('トゲ岩と足場', 5, 8000, 4, 21, 1),
+    'S06': PreviewStage('マスターコース', 6, 9000, 5, 24, 1),
+    'S07': PreviewStage('天空の大冒険（試作版）', 7, 9000, 0, 18, 0),
+    'S08': PreviewStage('伝説のマスターコース（試作版）', 8, 10000, 3, 18, 2),
+}
 
 
 class RunnerPreviewTest(unittest.TestCase):
@@ -71,11 +87,10 @@ class RunnerPreviewTest(unittest.TestCase):
         page.locator(f'#runner-stage-cards [data-choice="{stage_id}"]').click()
         self.settle(page)
 
-    def assert_fresh(self, page, stage_id, goal_distance=None):
+    def assert_fresh(self, page, stage_id):
         state = self.state(page)
         self.assertEqual(state['stageId'], stage_id)
-        self.assertEqual(state['goalDistance'], goal_distance if goal_distance is not None
-                         else EXPECTED[stage_id]['length'])
+        self.assertEqual(state['goalDistance'], EXPECTED[stage_id].goal_distance)
         self.assertEqual(state['mode'], 'ready')
         self.assertEqual((state['lives'], state['invincibleRemaining']), (2, 0))
         self.assert_hearts(page, 2)
@@ -162,33 +177,23 @@ class RunnerPreviewTest(unittest.TestCase):
         self.assertFalse(select.is_disabled())
         self.assert_fresh(page, 'S01')
         options = select.locator('option')
-        self.assertEqual(options.count(), 8)
-        extended = {'S05': (8000, 4, 21, 1), 'S06': (9000, 5, 24, 1), 'S07': (9000, 0, 18, 0),
-                    'S08': (10000, 3, 18, 2)}
-        names = {**EXPECTED_NAMES, 'S07': '天空の大冒険（試作版）', 'S08': '伝説のマスターコース（試作版）'}
-        for difficulty, stage_id in enumerate((*EXPECTED, 'S07', 'S08'), 1):
+        self.assertEqual(options.count(), len(EXPECTED))
+        for index, (stage_id, expected) in enumerate(EXPECTED.items()):
             with self.subTest(stage=stage_id):
-                if stage_id in extended:
-                    length, rocks, platforms, walls = extended[stage_id]
-                else:
-                    expected = EXPECTED[stage_id]
-                    length = expected['length']
-                    rocks, platforms = len(expected['rocks']), len(expected['platforms'])
-                    walls = len(DESIGN[stage_id]['walls'])
-                name = names[stage_id]
-                text = options.nth(difficulty - 1).inner_text()
+                seconds = expected.goal_distance // 200
+                text = options.nth(index).inner_text()
                 self.assertIn(stage_id, text)
-                self.assertIn(name, text)
-                self.assertRegex(text, rf'難易度\s*{difficulty}')
-                self.assertIn(f'{length // 200}秒', text)
-                self.assertRegex(text, rf'トゲ岩\s*{rocks}個')
-                self.assertRegex(text, rf'足場\s*{platforms}個')
-                self.assertRegex(text, rf'壁\s*{walls}個')
+                self.assertIn(expected.name, text)
+                self.assertRegex(text, rf'難易度\s*{expected.difficulty}')
+                self.assertIn(f'{seconds}秒', text)
+                self.assertRegex(text, rf'トゲ岩\s*{expected.rocks}個')
+                self.assertRegex(text, rf'足場\s*{expected.platforms}個')
+                self.assertRegex(text, rf'壁\s*{expected.walls}個')
                 self.select_stage(page, stage_id)
-                self.assert_fresh(page, stage_id, length)
+                self.assert_fresh(page, stage_id)
                 details = page.locator('#runner-stage-details').inner_text()
-                self.assertIn(name, details)
-                self.assertIn(f'{length // 200}秒', details)
+                self.assertIn(expected.name, details)
+                self.assertIn(f'{seconds}秒', details)
                 definition = page.evaluate("""async ({id, version}) =>
                     (await import('./preview-stages.js?v=' + version)).PREVIEW_STAGES.find(s=>s.stageId===id)
                 """, dict(id=stage_id, version=canvas.APP_ASSET_VERSION))
@@ -236,10 +241,13 @@ class RunnerPreviewTest(unittest.TestCase):
     def test_running_and_paused_reject_changes_and_retry_keeps_stage(self):
         page, errors, requests = self.preview_runner()
         self.select_stage(page, 'S05')
+        initial = self.state(page)
         select = page.locator('#runner-stage-select')
         self.toggle(page)
         page.evaluate('runnerClock.step(0)')
-        page.evaluate('runnerClock.advance(6000,60)')
+        # 現行S05の先頭のトゲ岩に当たる前に、走行中の変更拒否を検証する。
+        page.evaluate('runnerClock.advance(1000,60)')
+        self.assertEqual(self.state(page)['mode'], 'running')
         self.assertTrue(select.is_disabled())
         # disabled属性だけでなく、遅延したchangeイベントも走行中は拒否する。
         select.evaluate("s=>{s.value='S02';s.dispatchEvent(new Event('change',{bubbles:true}));}")
@@ -261,8 +269,11 @@ class RunnerPreviewTest(unittest.TestCase):
         page.evaluate('runnerClock.step(runnerClock.snapshot().now)')
         retried = self.state(page)
         self.assertEqual((retried['stageId'], retried['mode']), ('S05', 'running'))
+        self.assertEqual(retried['goalDistance'], EXPECTED['S05'].goal_distance)
         self.assertEqual((retried['distance'], retried['elapsed'], retried['score'],
-                          retried['animationTime'], retried['objects']), (0, 0, 0, 0, []))
+                          retried['animationTime']), (0, 0, 0, 0))
+        self.assertEqual(retried['objects'], initial['objects'])
+        self.assertEqual(retried['nextSpawn'], initial['nextSpawn'])
         self.assertIsNone(retried['reason'])
         self.assertEqual((retried['lives'], retried['invincibleRemaining']), (2, 0))
         self.assertTrue(page.locator('#runner-result').is_hidden())
@@ -274,6 +285,7 @@ class RunnerPreviewTest(unittest.TestCase):
             for hz in (60, 120):
                 with self.subTest(suffix=suffix, hz=hz):
                     page, errors, requests = self.preview_runner(suffix)
+                    initial = self.state(page)
                     self.assert_hearts(page, 2)
                     self.toggle(page)
                     page.evaluate('runnerClock.step(0)')
@@ -371,7 +383,9 @@ class RunnerPreviewTest(unittest.TestCase):
                     self.assertEqual((retried['mode'], retried['lives'], retried['invincibleRemaining']), ('running', 2, 0))
                     self.assertEqual(retried['hitFeedbackRemaining'], 0)
                     self.assertIsNone(retried['hitPoint'])
-                    self.assertEqual((retried['distance'], retried['elapsed'], retried['score'], retried['objects']), (0,0,0,[]))
+                    self.assertEqual((retried['distance'], retried['elapsed'], retried['score']), (0, 0, 0))
+                    self.assertEqual(retried['objects'], initial['objects'] if suffix else [])
+                    self.assertEqual(retried['nextSpawn'], initial['nextSpawn'])
                     self.assertEqual(retried['stageId'], hit['stageId'])
                     self.assert_hearts(page, 2)
                     self.assert_isolated(page, errors, requests)
@@ -381,6 +395,7 @@ class RunnerPreviewTest(unittest.TestCase):
         for suffix in ('', '?stagePreview=1'):
             with self.subTest(suffix=suffix):
                 page, errors, requests = self.preview_runner(suffix)
+                initial = self.state(page)
                 self.toggle(page)
                 page.evaluate('runnerClock.step(0)')
                 # ゴール判定の直前を作り、実際のRAFとボタンによる終了・再挑戦を検証する。
@@ -399,13 +414,17 @@ class RunnerPreviewTest(unittest.TestCase):
                 retried = self.state(page)
                 self.assertEqual((retried['mode'], retried['lives'], retried['invincibleRemaining']),
                                  ('running', 2, 0))
-                self.assertEqual((retried['distance'], retried['score'], retried['objects']), (0, 0, []))
+                self.assertEqual((retried['distance'], retried['score']), (0, 0))
+                self.assertEqual(retried['objects'], initial['objects'] if suffix else [])
+                self.assertEqual(retried['nextSpawn'], initial['nextSpawn'])
                 self.assertEqual(retried['stageId'], cleared['stageId'])
                 self.assert_hearts(page, 2)
                 self.assert_isolated(page, errors, requests)
 
-    def test_all_selected_stages_score_100_with_controls_at_60_and_120_hz(self):
-        for stage_id, expected in EXPECTED.items():
+    def test_s01_to_s06_score_100_without_damage_at_60_and_120_hz(self):
+        for stage_id in ('S01', 'S02', 'S03', 'S04', 'S05', 'S06'):
+            goal_distance = EXPECTED[stage_id].goal_distance
+            goal_seconds = goal_distance / 200
             for hz in (60, 120):
                 with self.subTest(stage=stage_id, hz=hz):
                     page, errors, requests = self.preview_runner()
@@ -413,18 +432,19 @@ class RunnerPreviewTest(unittest.TestCase):
                     self.toggle(page)
                     page.evaluate('runnerClock.step(0)')
                     now = 0
-                    for seconds in SOLUTIONS[stage_id]['perfect']:
+                    for seconds in LATEST_INPUTS[stage_id]:
                         target = seconds * 1000
                         page.evaluate('args=>runnerClock.advance(...args)', [target - now, hz])
                         self.tap(page)
                         now = target
                     page.evaluate('args=>runnerClock.advance(...args)',
-                                  [expected['length'] / 200 * 1000 - now, hz])
+                                  [goal_seconds * 1000 - now, hz])
                     state = self.state(page)
                     self.assertEqual((state['stageId'], state['mode'], state['reason'], state['score']),
                                      (stage_id, 'finished', 'clear', 100))
-                    self.assertAlmostEqual(state['distance'], expected['length'], delta=1e-6)
-                    self.assertAlmostEqual(state['elapsed'], expected['length'] / 200, delta=1e-6)
+                    self.assertAlmostEqual(state['distance'], goal_distance, delta=1e-6)
+                    self.assertAlmostEqual(state['elapsed'], goal_seconds, delta=1e-6)
+                    self.assertEqual((state['lives'], state['invincibleRemaining']), (2, 0))
                     self.assertEqual(page.locator('#runner-result-title').inner_text(), 'クリア！')
                     self.assertEqual(page.locator('#runner-result-score').inner_text(), '100')
                     self.assertEqual(page.locator('#runner-progress').inner_text(), '100')
@@ -462,6 +482,7 @@ class RunnerPreviewTest(unittest.TestCase):
                     box = select.bounding_box()
                     self.assertGreaterEqual(box['x'], 0)
                     self.assertLessEqual(box['x'] + box['width'], width)
+                self.select_stage(page, 'S06')
                 # 実タッチ入力で開始・ジャンプ・停止。RAFは決定的な時刻で進める。
                 def touch_button(selector):
                     button = page.locator(selector)
