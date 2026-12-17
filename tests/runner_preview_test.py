@@ -539,6 +539,8 @@ class RunnerPreviewTest(unittest.TestCase):
                 now = 125
                 for target in (3050, 4250, 5450, 6550, 8080, 9450, 10750):
                     page.evaluate('ms => runnerClock.advance(ms, 120)', target - now)
+                    # ゲーム内時刻を進めず、連続描画後のブラウザの描画を待つ。
+                    page.evaluate('runnerClock.settle()')
                     touch('#runner-jump')
                     self.assertIsNone(self.state(page)['supportId'])
                     now = target
