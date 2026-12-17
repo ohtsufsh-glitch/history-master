@@ -1,0 +1,74 @@
+name: WebKit S08 diagnosis
+
+on:
+  push:
+    branches:
+      - 'codex/223-webkit-s08-diagnosis'
+    paths:
+      - '.github/workflows/webkit-s08-diagnosis.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnosis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HISTORY_MASTER_ENGINE: webkit
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright and the selected browser
+        run: |
+          python -m pip install playwright==1.66.0
+          python -m playwright install --with-deps "$HISTORY_MASTER_ENGINE"
+      - name: Verify and record the canvas fixture environment
+        env:
+          PYTHONPATH: tests
+        run: |
+          git rev-parse HEAD
+          python -u - <<'PY'
+          from importlib.metadata import version
+          import os
+          import platform
+
+          from playwright.sync_api import sync_playwright
+          from runner_canvas_test import RunnerCanvasTest
+
+          engine = os.environ["HISTORY_MASTER_ENGINE"]
+          # Use the Playwright installation even if system Chromium is on PATH.
+          with sync_playwright() as playwright:
+              executable = getattr(playwright, engine).executable_path
+          os.environ["HISTORY_MASTER_BROWSER"] = executable
+
+          print(f"Python {platform.python_version()}")
+          print(f"Playwright {version('playwright')}")
+          print(f"Browser executable: {executable}")
+
+          RunnerCanvasTest.setUpClass()
+          try:
+              browser = RunnerCanvasTest.browser
+              if browser.browser_type.name != engine:
+                  raise RuntimeError(f"Expected {engine}, got {browser.browser_type.name}")
+              print(f"{browser.browser_type.name} {browser.version}")
+          finally:
+              RunnerCanvasTest.tearDownClass()
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              print(f"HISTORY_MASTER_BROWSER={executable}", file=env_file)
+          PY
+      - name: Diagnose the existing S08 touch test
+        env:
+          PYTHONPATH: tests
+        run: |
+          if python -u -X faulthandler scripts/diagnose_webkit_s08.py; then
+            echo 'S08 passed alone. Run the original test order through S08 once.'
+            python -u -X faulthandler scripts/diagnose_webkit_s08.py --ordered-prefix
+          else
+            exit "$?"
+          fi
