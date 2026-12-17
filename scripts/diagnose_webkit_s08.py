@@ -1,6 +1,7 @@
 """One-off diagnostics for the existing WebKit S08 touch test."""
 
 import argparse
+from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 import time
@@ -10,6 +11,7 @@ import runner_preview_test as preview
 
 
 TARGET = "test_s08_early_warning_touch_and_high_route"
+CONDITION = "baseline"
 
 VIEWPORT_MONITOR = """
 (() => {
@@ -65,7 +67,7 @@ FAILURE_STATE = """
       mode: state.mode, elapsed: state.elapsed, distance: state.distance,
       lives: state.lives, supportId: state.supportId, reason: state.reason
     },
-    clock: window.runnerClock?.snapshot().now
+    clock: window.runnerClock?.currentTime()
   };
 }
 """
@@ -97,15 +99,51 @@ def attach(page, width, height, browser):
 
 def advance(page, target, previous):
     started = time.perf_counter()
-    draw_ms = page.evaluate(
+    measurements = page.evaluate(
         """ms => {
           const started = performance.now();
           runnerClock.advance(ms, 120);
-          return performance.now() - started;
+          const draw_ms = performance.now() - started;
+          const {elapsed, distance, lives, mode, supportId} = runnerPreviewState;
+          return {draw_ms, state: {clock: runnerClock.currentTime(),
+                  elapsed, distance, lives, mode, supportId}};
         }""",
         target - previous,
     )
-    return {"draw_ms": draw_ms, "advance_roundtrip_ms": milliseconds(started)}
+    measurements["advance_roundtrip_ms"] = milliseconds(started)
+    if CONDITION == "A":
+        measurements["settle"] = page.evaluate("""async () => {
+          const started = performance.now();
+          const clock = runnerClock.currentTime();
+          const before = JSON.stringify(runnerPreviewState);
+          await runnerClock.settle();
+          return {
+            clock_before: clock, clock_after: runnerClock.currentTime(),
+            state_unchanged: before === JSON.stringify(runnerPreviewState),
+            duration_ms: performance.now() - started
+          };
+        }""")
+    return measurements
+
+
+@contextmanager
+def size_scope(test):
+    if CONDITION == "B":
+        with ExitStack() as stack:
+            test._s08_cleanup = stack.callback
+            try:
+                yield
+            finally:
+                del test._s08_cleanup
+    else:
+        yield
+
+
+class ComparisonResult(unittest.TextTestResult):
+    def addSubTest(self, test, subtest, error):
+        super().addSubTest(test, subtest, error)
+        emit("size_result", size=[subtest.params["width"], subtest.params["height"]],
+             passed=error is None)
 
 
 def jump_box(page, width, height, target, previous, timing):
@@ -154,9 +192,20 @@ def instrument():
     source = replace_once(source, f"    def {TARGET}(self):\n",
                           f"    def {TARGET}(self):\n"
                           "        self._diagnose_s08 = True\n")
+    source = replace_once(source, "        self.addCleanup(context.close)\n",
+                          "        getattr(self, '_s08_cleanup', self.addCleanup)(context.close)\n")
+    preview.canvas.MANUAL_FRAMES = replace_once(
+        preview.canvas.MANUAL_FRAMES, "  window.runnerClock = {\n",
+        "  window.runnerClock = {\n    currentTime: () => now,\n",
+    )
     start = source.index(f"    def {TARGET}(self):")
     end = source.index("\n    def ", start + 1)
     target = source[start:end]
+    target = replace_once(
+        target,
+        "            with self.subTest(width=width, height=height):\n",
+        "            with self.subTest(width=width, height=height), diagnostic_size_scope(self):\n",
+    )
     target = replace_once(
         target,
         "                def touch(selector):\n"
@@ -184,26 +233,24 @@ def instrument():
         "                    touch('#runner-jump', target, now, timing)\n",
     )
     preview.__dict__.update(diagnostic_attach=attach, diagnostic_emit=emit,
-                            diagnostic_advance=advance, diagnostic_jump_box=jump_box)
+                            diagnostic_advance=advance, diagnostic_jump_box=jump_box,
+                            diagnostic_size_scope=size_scope)
     exec(compile(source[:start] + target + source[end:], "<S08 diagnostics>", "exec"),
          preview.__dict__)
 
 
 def main():
+    global CONDITION
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ordered-prefix", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("condition", choices=("baseline", "A", "B"))
+    CONDITION = parser.parse_args().condition
 
     instrument()
-    case = preview.RunnerPreviewTest
-    loader = unittest.defaultTestLoader
-    if args.ordered_prefix:
-        names = loader.getTestCaseNames(case)
-        names = names[:names.index(TARGET) + 1]
-    else:
-        names = [TARGET]
-    emit("suite", ordered_prefix=args.ordered_prefix, tests=names)
-    result = unittest.TextTestRunner(verbosity=2).run(unittest.TestSuite(case(name) for name in names))
+    emit("suite", condition=CONDITION, test=TARGET)
+    case = preview.RunnerPreviewTest(TARGET)
+    result = unittest.TextTestRunner(verbosity=2, resultclass=ComparisonResult).run(
+        unittest.TestSuite([case])
+    )
     return 0 if result.wasSuccessful() else 1
 
 
