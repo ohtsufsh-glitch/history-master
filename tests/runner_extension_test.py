@@ -54,15 +54,18 @@ class RunnerExtensionPhysicsTest(unittest.TestCase):
         rows = p.evaluate("""async ({plans, version}) => {
           const {PREVIEW_STAGES} = await import('./preview-stages.js?v=' + version);
           return Object.entries(plans).flatMap(([id, inputs]) => {
-            const {name, difficulty, ...stage} = PREVIEW_STAGES.find(s => s.stageId === id);
-            if (runnerModel.getStage(id, stage.stageVersion)) throw Error('正式コースに' + id);
+            const preview = PREVIEW_STAGES.find(s => s.stageId === id);
+            const {name, difficulty, ...stage} = preview;
+            const formal = runnerModel.getStage(id, stage.stageVersion);
+            if (formal !== preview) throw Error('試遊と正式の定義が不一致: ' + id);
+            if (runnerModel.getStage('S09', stage.stageVersion)) throw Error('未知IDを許可');
             if (id === 'S08') {
               let hash = 2166136261;
               for (const c of JSON.stringify(stage)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
               if ((hash >>> 0).toString(16) !== '4b5161b8') throw Error('S08 stage hash');
             }
             return [30, 60, 120].map(hz => {
-              const r = probe.run(PREVIEW_STAGES.find(s => s.stageId === id), inputs, hz);
+              const r = probe.run(formal, inputs, hz);
               const supports = r.landings.map(l => l.support);
               const platforms = supports.filter(support => support !== 'ground');
               const lifts = stage.lifts.filter(l => platforms.includes(l.id));
