@@ -4,6 +4,7 @@
 HISTORY_MASTER_ENGINE=webkit でも実行できる。実機Safariの確認は別途必要。
 """
 
+import subprocess
 import unittest
 from typing import NamedTuple
 
@@ -28,8 +29,8 @@ EXPECTED = {
     'S04': PreviewStage('空中の足場', 4, 7000, 11, 6, 2),
     'S05': PreviewStage('トゲ岩と足場', 5, 8000, 4, 21, 1),
     'S06': PreviewStage('マスターコース', 6, 9000, 5, 24, 1),
-    'S07': PreviewStage('天空の大冒険（試作版）', 7, 9000, 0, 18, 0),
-    'S08': PreviewStage('伝説のマスターコース（試作版）', 8, 10000, 3, 18, 2),
+    'S07': PreviewStage('天空の大冒険', 7, 9000, 0, 18, 0),
+    'S08': PreviewStage('伝説のマスターコース', 8, 10000, 3, 18, 2),
 }
 
 
@@ -499,6 +500,10 @@ class RunnerPreviewTest(unittest.TestCase):
                 self.assertEqual(self.state(page)['mode'], 'paused')
                 self.assertTrue(select.is_disabled())
                 self.assert_isolated(page, errors, requests)
+
+    def test_formal_and_preview_speed_routes_and_snapshot_replay(self):
+        subprocess.run(["node", "--test", "tests/runner_preview_speed_test.mjs"],
+                       cwd=canvas.ROOT, check=True, timeout=120)
 
     def test_preview_speed_correction_survives_retry_and_selection(self):
         page, errors, requests = self.preview_runner()

@@ -149,7 +149,7 @@ class RunnerVerticalPhysicsTest(unittest.TestCase):
     def model(self):
         p,errors,requests=self.model_runner()
         # Published v4 physics stays covered; latest purchases/UI use CURRENT_INPUTS.
-        p.evaluate('()=>{window.runnerModel={...runnerModel,STAGES:runnerModel.STAGES.map(s=>runnerModel.getStage(s.stageId,["S05","S06"].includes(s.stageId)?4:s.stageVersion))};window.trial=('+TRIAL+');}')
+        p.evaluate('ids=>{window.runnerModel={...runnerModel,STAGES:ids.map(id=>runnerModel.getStage(id,["S05","S06"].includes(id)?4:runnerModel.STAGES.find(s=>s.stageId===id).stageVersion))};window.trial=('+TRIAL+');}', list(dict.fromkeys(s['stageId'] for s in BASE['stages'])))
         self.addCleanup(lambda:self.assert_isolated(p,errors,requests))
         return p
 

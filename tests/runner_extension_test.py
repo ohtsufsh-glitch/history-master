@@ -29,7 +29,7 @@ class RunnerExtensionPhysicsTest(unittest.TestCase):
         self.addCleanup(lambda:self.assert_isolated(p,e,r));return p
     def test_published_definitions_and_full_v7_frame_hashes(self):
         p=self.model()
-        self.assertEqual(p.evaluate('()=>runnerModel.STAGES.flatMap(s=>Array.from({length:7},(_,i)=>runnerModel.getStage(s.stageId,i+1)).filter(Boolean))'),BASE['stages'])
+        self.assertEqual(p.evaluate('ids=>ids.flatMap(id=>Array.from({length:7},(_,i)=>runnerModel.getStage(id,i+1)).filter(Boolean))', list(dict.fromkeys(s['stageId'] for s in BASE['stages']))), BASE['stages'])
         rows=p.evaluate("""async ({traces,plans})=>{
           const m=runnerModel,rows=[];
           for(const row of traces){const inputs=row.omit?plans[row.id].slice(0,row.id==='S05'?18:21):plans[row.id];

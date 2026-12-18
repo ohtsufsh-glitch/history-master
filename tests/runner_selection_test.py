@@ -59,7 +59,7 @@ class RunnerSelectionTest(unittest.TestCase):
 
     def test_all_stages_unlock_and_records_refresh_without_charge(self):
         self.enter()
-        self.assertEqual(self.page.locator('#formal-stage-cards button:disabled').count(),5)
+        self.assertEqual(self.page.locator('#formal-stage-cards button:disabled').count(),7)
         self.assertIn('前のステージ',self.card('stage','S02').inner_text())
         self.assertFalse(self.page.evaluate("formalRunner.select('S06','shiba')"))
         self.page.evaluate("""async()=>{

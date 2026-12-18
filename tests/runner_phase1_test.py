@@ -43,8 +43,8 @@ class RunnerPhase1PhysicsTest(unittest.TestCase):
     def model(self):
         page, errors, requests = self.model_runner()
         page.evaluate('() => { window.phase1Trial = (' + TRIAL + '); }')
-        page.evaluate('''async()=>{window.stageModule=await import("./stages.js");
-          window.runnerModel={...runnerModel,STAGES:runnerModel.STAGES.map(s=>runnerModel.getStage(s.stageId,['S02','S03','S04'].includes(s.stageId)?2:1))};}''')
+        page.evaluate('''async ids=>{window.stageModule=await import("./stages.js");
+          window.runnerModel={...runnerModel,STAGES:ids.map(id=>runnerModel.getStage(id,['S02','S03','S04'].includes(id)?2:1))};}''', list(dict.fromkeys(s['stageId'] for s in GOLDEN['stages'])))
         self.addCleanup(lambda: self.assert_isolated(page, errors, requests))
         return page
 
@@ -285,8 +285,8 @@ class RunnerPhase1CompatibilityTest(unittest.TestCase):
         }"""), [1,5600])
 
     def test_version2_paid_routes_save_resume_finish(self):
-        self.assertTrue(self.page.evaluate("""async plans=>{
-          for(const stage of m.STAGES.map(s=>m.getStage(s.stageId,['S02','S03','S04'].includes(s.stageId)?2:1))){
+        self.assertTrue(self.page.evaluate("""async ({plans,ids})=>{
+          for(const stage of ids.map(id=>m.getStage(id,['S02','S03','S04'].includes(id)?2:1))){
             await installPhase();const before=await snapshotAllStores();
             const p=await buyLegacy({stageId:stage.stageId});
             const version=['S02','S03','S04'].includes(stage.stageId)?2:1;
@@ -320,7 +320,7 @@ class RunnerPhase1CompatibilityTest(unittest.TestCase):
               if(JSON.stringify(oldSummary.bestByStage[other.stageId])!==JSON.stringify(summary.bestByStage[other.stageId]))throw Error('other best changed');
             }
           }return true;
-        }""", INPUTS))
+        }""", dict(plans=INPUTS, ids=[s['stageId'] for s in GOLDEN['stages']])))
 
     def test_falling_and_recovered_version2_paid_snapshot_survive_reload(self):
         self.assertTrue(self.page.evaluate("""async()=>{

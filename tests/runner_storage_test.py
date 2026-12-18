@@ -110,7 +110,7 @@ class RunnerStorageTest(unittest.TestCase):
 
     def test_corrupt_runner_and_payment_records_are_rejected(self):
         mutations=[
-            "d.runnerPlays.push(structuredClone(p))", "p.profile='other'", "p.stageId='S07'",
+            "d.runnerPlays.push(structuredClone(p))", "p.profile='other'", "p.stageId='S09'",
             "p.characterId='unknown'", "p.score=101", "p.score=-1", "p.score=1.2",
             "p.startedAt='yesterday'", "p.updatedAt='2019-01-01T00:00:00.000Z'",
             "p.result.livesRemaining=0", "p.result.reason='quit'", "p.extra=true",

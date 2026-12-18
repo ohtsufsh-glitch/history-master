@@ -1,4 +1,5 @@
 """Issue #92: 課金の実TX・再開完全性・結果の正本を独立DBで検証。"""
+import json
 import unittest
 import plush_test as plush
 from runner_difficulty_cases import SOLUTIONS
@@ -41,6 +42,96 @@ class RunnerSessionTest(unittest.TestCase):
           return {out,same:p.id===again.id,free:free.profile,
             spends:(await readAll('coinSpends')).map(s=>s.amount).sort((a,b)=>a-b)};
         }"""),dict(out=[[False,0,0],[False,0,0],[True,1,1],[True,1,1]],same=True,free='test',spends=[0,30]))
+
+    def test_s07_s08_paid_clear_resume_retry_unlock_and_mixed_backup(self):
+        inputs = json.loads((plush.ROOT / 'tests/fixtures/runner229-preview-inputs.json').read_text())
+        frames = next(route['frames'] for route in inputs['routes']
+                      if (route['id'], route['character'], route['hz']) == ('S07', 'goldfish', 60))
+        self.page.evaluate("""async frames=>{
+          const check=(condition, message)=>{if(!condition)throw Error(message);};
+          const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+          const unlocked=async who=>(await runnerLobbyData(who)).summary.unlockedStageIds;
+          const seed=async reason=>{
+            const at='2020-01-01T00:00:00.000Z',id='old-s06';
+            await runnerTransaction(['runnerPlays','coinSpends'],tx=>{
+              tx.objectStore('runnerPlays').put({id,profile:'student',game:'runner',schemaVersion:1,
+                stageId:'S06',stageVersion:1,characterId:'bear',startedAt:at,updatedAt:at,
+                status:'finished',score:0,result:{reason,at,livesRemaining:reason==='gameover'?0:1}});
+              tx.objectStore('coinSpends').put({id,profile:'student',game:'runner',amount:30,at});
+            });
+          };
+          const select=()=>buy({stageId:'S07',characterId:'goldfish'});
+          await install(59);
+          for(const reason of ['gameover','retire']){
+            await seed(reason);
+            check(await rejected(select),'旧S06の未クリアでは解放しない');
+          }
+          await seed('clear');
+          check((await unlocked('student')).includes('S07'),'旧S06の0点クリアで解放');
+          check(await rejected(select),'29コインでは購入不可');
+          const funded=plushFixture([], 'test');
+          funded.coinEvents=[];funded.coinSpends=[];
+          funded.reviewEvents=funded.reviewEvents.filter(r=>r.profile==='student').slice(0,30);
+          await plushInstall(funded);await seed('clear');
+          check(await rejected(()=>buy({stageId:'S08'})),'S08はまだ未解放');
+          const [paid,duplicate]=await Promise.all([select(),select()]);
+          check(paid.id===duplicate.id&&paid.stageVersion===1&&paid.snapshot.version===2,'30コイン・二重購入');
+          check(await rejected(()=>openRunnerSession('test',paid.id)),'別プロフィールでは再開不可');
+          const testPlay=await buy({profile:'test',stageId:'S08',characterId:'sloth'});
+          let session=await openRunnerSession('student',paid.id,{lifecycle:false});
+          const fresh=m.createPreviewRunnerState('S07',1,'goldfish');
+          check(same(session.view.state,{...fresh,mode:'paused'}),'購入時のC1');
+          await session.resume();
+          const jumps=new Set(frames);
+          let resumed=false;
+          for(let f=0;session.view.state.mode==='running';f++){
+            check(f<3600,'攻略時間上限');
+            if(jumps.has(f))await session.jump();
+            await session.advance(1/60);
+            const state=session.view.state;
+            if(!resumed&&state.lifts.some(l=>l.id===state.supportId)){
+              await session.close();
+              const paused=session.view.state;
+              const backup={backupFormat:BACKUP_FORMAT,backupVersion:BACKUP_VERSION,data:await snapshotAllStores()};
+              check(backup.backupVersion===12&&db.version===12,'保存版');
+              await replaceAllStores(validateBackup(JSON.parse(JSON.stringify(backup))));
+              check(same(await snapshotAllStores(),backup.data),'新旧混在バックアップ');
+              session=await openRunnerSession('student',paid.id,{lifecycle:false});
+              check(same(session.view.state,paused),'乗車中の復元状態');
+              check((await select()).id===paid.id&&(await readAll('coinSpends')).length===3,'再開時の追加課金なし');
+              await session.resume();resumed=true;
+            }
+          }
+          const finish=session.view.savedPlay;
+          check(resumed&&finish.result?.reason==='clear'&&finish.score===100,'購入済みS07の攻略');
+          const before=await snapshotAllStores();
+          check(same(await saveRunnerState('student',paid.id,paid.updatedAt,m.snapshotRunner(session.view.state)),finish)
+            &&same(await snapshotAllStores(),before),'終了の二重記録なし');
+          const summary=(await runnerLobbyData('student')).summary;
+          check(summary.bestByStage.S07.id===paid.id&&summary.unlockedStageIds.includes('S08')
+            &&!(await unlocked('test')).includes('S08'),'正式記録とプロフィール別解放');
+          check((await openRunnerSession('test',testPlay.id,{lifecycle:false})).view.state.speed===34,'無料の正式テスト');
+          check(await rejected(select),'再挑戦にも30コイン必要');
+          const topUp=()=>runnerTransaction(['reviewEvents'],tx=>{
+            for(const row of funded.reviewEvents.slice(0,15)){
+              tx.objectStore('reviewEvents').add({...row,key:'review:student:'+crypto.randomUUID()});
+            }
+          });
+          await topUp();
+          const retry=await select();
+          check(retry.id!==paid.id&&retry.score===0&&retry.snapshot.distance===0
+            &&(await readAll('coinSpends')).filter(s=>s.profile==='student').every(s=>s.amount===30)
+            &&(await readAll('coinSpends')).length===4,'新規再挑戦の支払い');
+          const retrySession=await openRunnerSession('student',retry.id,{lifecycle:false});
+          check(retrySession.beginRetire(),'再挑戦後のリタイア');
+          await retrySession.retire();
+          await topUp();
+          const s08=await buy({stageId:'S08',characterId:'salamander'});
+          const s08Session=await openRunnerSession('student',s08.id,{lifecycle:false});
+          const s08Preview=m.createPreviewRunnerState('S08',1,'salamander');
+          check(same(s08Session.view.state,{...s08Preview,mode:'paused'}),'S08の正式購入とB1');
+          check((await readAll('coinSpends')).find(s=>s.id===s08.id)?.amount===30,'S08の購入料金');
+        }""", frames)
 
     def test_two_tabs_double_tap_and_ufo_spend_serialize(self):
         other=self.context.new_page();other.goto(self.url);other.wait_for_function('appReady')

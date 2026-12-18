@@ -22,7 +22,7 @@ class RunnerTestModeTest(unittest.TestCase):
         self.assertNotIn('🔒', self.page.locator('#formal-stage-cards').inner_text())
         self.assertTrue(self.page.locator('#formal-stage-lock-help').is_hidden())
         self.assertEqual(self.page.evaluate("async()=>(await readAll('runnerPlays')).length"), 0)
-        for stage in ['S01','S02','S03','S04','S05','S06']:
+        for stage in ['S01','S02','S03','S04','S05','S06','S07','S08']:
             with self.subTest(stage=stage):
                 self.page.locator(f'#formal-stage-cards [data-choice="{stage}"]').click()
                 self.page.frame_locator('iframe').locator('#runner-toggle').click()
@@ -33,7 +33,7 @@ class RunnerTestModeTest(unittest.TestCase):
                 }""")
                 self.page.frame_locator('iframe').locator('#runner-toggle').filter(has_text='再挑戦').wait_for()
                 self.assertEqual(self.page.locator('#formal-stage option:disabled').count(), 0)
-        self.assertEqual(self.page.evaluate("async()=>(await readAll('coinSpends')).map(s=>s.amount)"), [0]*6)
+        self.assertEqual(self.page.evaluate("async()=>(await readAll('coinSpends')).map(s=>s.amount)"), [0]*8)
         self.assertEqual(self.page.evaluate("async()=>{const d=await runnerLobbyData('test');return [d.summary.unlockedStageIds,d.records.filter(p=>p.result.reason==='clear').length];}"), [['S01'],0])
         self.assertTrue(self.page.evaluate("rejected(()=>buy({profile:'test',characterId:'secret_yuniko'}))"))
         self.page.evaluate("async()=>{await performReset({test:true});await renderRunnerLobby();}")
@@ -42,7 +42,7 @@ class RunnerTestModeTest(unittest.TestCase):
 
     def test_student_locks_payment_profile_isolation_and_active_priority(self):
         self.enter('student')
-        self.assertEqual(self.page.locator('#formal-stage option:disabled').count(), 5)
+        self.assertEqual(self.page.locator('#formal-stage option:disabled').count(), 7)
         self.assertTrue(self.page.locator('#formal-stage-lock-help').is_visible())
         self.assertTrue(self.page.evaluate("""async()=>{
           for(const stageId of RUNNER_STAGE_IDS.slice(1))if(!await rejected(()=>buy({stageId})))return false;

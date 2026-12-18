@@ -22,7 +22,7 @@ class RunnerBalancePhysicsTest(unittest.TestCase):
 
     def test_all_published_definitions_frozen_and_v6_geometry(self):
         p=self.model()
-        self.assertEqual(p.evaluate('()=>runnerModel.STAGES.flatMap(s=>Array.from({length:5},(_,i)=>runnerModel.getStage(s.stageId,i+1)).filter(Boolean))'),BASE['stages'])
+        self.assertEqual(p.evaluate('ids=>ids.flatMap(id=>Array.from({length:5},(_,i)=>runnerModel.getStage(id,i+1)).filter(Boolean))', list(dict.fromkeys(s['stageId'] for s in BASE['stages']))), BASE['stages'])
         self.assertTrue(p.evaluate('''()=>{
           const m=runnerModel,a=m.getStage('S05',6),b=m.getStage('S06',6),old=m.getStage('S06',5);
           const late=s=>s.course.filter(e=>e.at*200+822>=5400);
