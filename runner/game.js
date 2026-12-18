@@ -1,7 +1,7 @@
-import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.102";
-import { STAGES, getStage } from "./stages.js?v=1.7.102";
-import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.102";
-import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.102";
+import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.103";
+import { STAGES, getStage } from "./stages.js?v=1.7.103";
+import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.103";
+import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.103";
 
 // 正式な30コイン課金を導入する際は必ずfalseにするか、試遊入口を削除する。
 // この無料入口は権限検証の代わりにはならない。課金・保存処理とは接続しない。
@@ -68,7 +68,7 @@ function loadCharacterImages(cache, id, redraw) {
 }
 const OBSTACLE_WIDTH = 80;
 // 元画像の下端2pxは透明。実体の底面Y=464を地面に合わせる。
-const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.102", width: OBSTACLE_WIDTH,
+const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.103", width: OBSTACLE_WIDTH,
   height: OBSTACLE_WIDTH * 466 / 640, feetRatio: 464 / 466 });
 const PLATFORM = Object.freeze({ width: 190, thickness: 32, height: 80, footHalfWidth: 20 });
 const BIRD_RADIUS = 28; // 輪郭を含む円。描画と当たり判定で共有。
@@ -96,7 +96,47 @@ const COURSE = Object.freeze([
   { at: 26, type: "platform" }, // 最後のスター取得後に乗れる任意の足場。
 ].map(entry => Object.freeze(entry)));
 
+// リトライ用の元定義は実行中だけ保持し、stateやsnapshotに書き込まない。
+const previewSources = new WeakMap();
+
+function previewSpeedMode(stageId, stageVersion, characterId) {
+  if (stageVersion !== 1 || (stageId !== "S07" && stageId !== "S08")) return null;
+  return stageId === "S07" && characterId === "goldfish" ? "C1" : "B1";
+}
+
+function createPreviewRunnerState(stageId, stageVersion, characterId = "shiba") {
+  const source = PREVIEW_STAGES.find(stage => stage.stageId === stageId && stage.stageVersion === stageVersion);
+  if (!source) throw new RangeError("試遊コースの指定版が見つかりません。");
+
+  const character = getCharacter(characterId);
+  const mode = previewSpeedMode(stageId, stageVersion, character.characterId);
+  const ratio = character.speed / SCROLL_SPEED;
+  if (!mode) return createRunnerState(source, character.characterId);
+
+  const stage = ratio === 1 ? source : {
+    ...source,
+    lifts: source.lifts.map(lift => ({ ...lift, startTime: lift.startTime / ratio, speed: lift.speed * ratio })),
+    birds: mode === "C1" ? source.birds : source.birds.map(bird => ({
+      ...bird,
+      ...(bird.speed === undefined ? {} : { speed: bird.speed * ratio }),
+      ...(bird.period === undefined ? {} : { period: bird.period / ratio }),
+    })),
+    spikes: source.spikes.map(spike => ({ ...spike, period: spike.period / ratio })),
+    fallingRocks: source.fallingRocks.map(rock => ({
+      ...rock,
+      warningTime: rock.warningTime / ratio,
+      fallStartTime: rock.fallStartTime / ratio,
+      fallDuration: rock.fallDuration / ratio,
+    })),
+  };
+  const state = createRunnerState(stage, character.characterId);
+  previewSources.set(state, source);
+  return state;
+}
+
 function createRunnerState(course = COURSE, characterId = course?.characterId ?? "shiba") {
+  const source = previewSources.get(course);
+  if (source) return createPreviewRunnerState(source.stageId, source.stageVersion, characterId);
   // 旧COURSE配列APIを維持し、ステージ定義／前回stateからのリトライも受け付ける。
   const stage = Array.isArray(course) ? { course, goalDistance: COURSE_LENGTH } : course;
   if (!stage || !Array.isArray(stage.course) ||
@@ -1149,7 +1189,9 @@ function initializeRunner(session = null) {
     return;
   }
 
-  let state = session ? session.view.state : isStagePreview ? createRunnerState(PREVIEW_STAGES[0]) : createRunnerState();
+  const firstPreview = PREVIEW_STAGES[0];
+  let state = session ? session.view.state : isStagePreview
+    ? createPreviewRunnerState(firstPreview.stageId, firstPreview.stageVersion) : createRunnerState();
   let controlBusy=false, stopped=false;
   // この画面で観測した終了遷移だけ再生する。保存済み終了状態では再生しない。
   let observedMode=state.mode, fall=null, fallTimestamp=null;
@@ -1400,7 +1442,7 @@ function initializeRunner(session = null) {
     if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
     pendingFrame = null;
     previousTimestamp = null;
-    state = createRunnerState(selected, state.characterId);
+    state = createPreviewRunnerState(selected.stageId, selected.stageVersion, state.characterId);
     stageDetails.textContent = describeStage(selected);
     updateControls();
     requestRedraw();
@@ -1416,8 +1458,7 @@ function initializeRunner(session = null) {
     if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
     pendingFrame = null;
     previousTimestamp = null;
-    state = createRunnerState(
-      PREVIEW_STAGES.find(definition => definition.stageId === state.stageId), selected.characterId);
+    state = createPreviewRunnerState(state.stageId, state.stageVersion, selected.characterId);
     updateCharacterDetails();
     updateControls();
     requestRedraw();
@@ -1563,6 +1604,6 @@ export {snapshotRunner,restoreRunner,STAGES,getStage};
 
 // コースとゲーム状態はDOMから独立。配置の差し替えや決定的なルール検証に使う。
 export { ANIMATION_SETS, loadCharacterImages, drawCharacter, describeCharacter, selectionItems, renderSelectionCards, CHARACTERS, getCharacter, COURSE, COLLISION, CHARACTER_X, SPAWN_X, CHARACTER_IMAGE, CHARACTER_SET, OBSTACLE_IMAGE, PLATFORM, GROUND_Y, JUMP, COURSE_LENGTH, SCROLL_SPEED,
-  createRunnerState, updateRunner, resumeRunner, startJump, progressPercent, goalX, characterCenter, characterPose,
+  createRunnerState, createPreviewRunnerState, updateRunner, resumeRunner, startJump, progressPercent, goalX, characterCenter, characterPose,
   fallingRockPosition, touchesFallingRock, drawFallingRock,
   spikeCenter, touchesSpike, SPIKE_RADIUS, drawSpike, drawBird, drawRouteWarnings, platformBounds, wallBounds, birdCenter, touchesBird, BIRD_RADIUS, characterBob, shadowY, crumbleProgress, drawPlatform };

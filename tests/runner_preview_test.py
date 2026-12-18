@@ -500,6 +500,45 @@ class RunnerPreviewTest(unittest.TestCase):
                 self.assertTrue(select.is_disabled())
                 self.assert_isolated(page, errors, requests)
 
+    def test_preview_speed_correction_survives_retry_and_selection(self):
+        page, errors, requests = self.preview_runner()
+        self.select_stage(page, 'S07')
+        original = self.state(page)
+        for expected in ('goldfish', 'salamander', 'goldfish'):
+            page.locator(f'#runner-character-cards [data-choice="{expected}"]').click()
+            self.settle(page)
+            current = self.state(page)
+            self.assertEqual(current['characterId'], expected)
+            ratio = current['speed'] / 200
+            self.assertEqual(current['lifts'][0]['speed'], original['lifts'][0]['speed'] * ratio)
+            bird_ratio = 1 if expected == 'goldfish' else ratio
+            self.assertEqual(current['birds'][0]['speed'], original['birds'][0]['speed'] * bird_ratio)
+
+        initial = self.state(page)
+        self.toggle(page)
+        for attempt in range(3):
+            page.evaluate("""() => {
+                for (let i = 0; i < 1200 && runnerPreviewState.mode === 'running'; i++)
+                    runnerClock.advance(1000/60, 60);
+            }""")
+            self.assertEqual(self.state(page)['mode'], 'finished')
+            if attempt < 2:
+                self.toggle(page)
+                self.assertEqual(self.state(page), {**initial, 'mode': 'running'})
+
+        self.select_stage(page, 'S08')
+        s08 = self.state(page)
+        self.assertEqual(s08['characterId'], 'goldfish')
+        original_s08 = page.evaluate("""async () => {
+            const {PREVIEW_STAGES} = await import('./preview-stages.js');
+            return PREVIEW_STAGES.find(stage => stage.stageId === 'S08');
+        }""")
+        self.assertEqual(s08['birds'][0]['speed'],
+                         original_s08['birds'][0]['speed'] * (s08['speed'] / 200))
+        self.select_stage(page, 'S07')
+        self.assertEqual(self.state(page), initial)
+        self.assert_isolated(page, errors, requests)
+
     def test_s08_early_warning_touch_and_high_route(self):
         for width, height in ((390, 844), (844, 390), (1024, 768)):
             with self.subTest(width=width, height=height):
