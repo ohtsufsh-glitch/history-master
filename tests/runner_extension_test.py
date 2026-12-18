@@ -452,8 +452,9 @@ class RunnerDynamicTest(unittest.TestCase):
 
     def test_all_published_definitions_unchanged(self):
         import hashlib
+        # Issue #225で正式化したS07/S08を含む公開カタログ全体を固定する。
         self.assertEqual(hashlib.sha256((canvas.ROOT/'runner/stages.js').read_bytes()).hexdigest(),
-                         'a630bf206cf89047acd6e5cb748a74864b2bf89e652cbad801d0559c418f1a2a')
+                         '4167d92495343ef23bb6755162e3fd5215292398a9a59b9adcb72ca2485997c9')
 
     def test_touch_warning_hide_resume_and_rotation(self):
         for width,height in [(390,844),(844,390),(1024,768)]:
