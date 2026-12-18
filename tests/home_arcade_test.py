@@ -49,7 +49,7 @@ class HomeArcadeTest(unittest.TestCase):
     def test_saved_records_profiles_and_reset(self):
         self.page.evaluate('navigateHome()')
         status=lambda:self.page.locator('#runner-home-info').inner_text()
-        self.assertEqual(status(),'クリア：0/6ステージ ／ プレイ：0回')
+        self.assertEqual(status(),'クリア：0/8ステージ ／ プレイ：0回')
         catcher=self.page.locator('#arcade-home-status').inner_text()
         self.page.evaluate("""async()=>{
           const at='2020-01-01T00:00:00.000Z';
@@ -60,28 +60,28 @@ class HomeArcadeTest(unittest.TestCase):
           };
           for(let i=0;i<3;i++)await putRecord('same'+i,'S01','clear');
         }""")
-        self.assertEqual(status(),'クリア：1/6ステージ ／ プレイ：3回')
+        self.assertEqual(status(),'クリア：1/8ステージ ／ プレイ：3回')
         self.page.evaluate("putRecord('other','S02','clear')")
         self.page.evaluate("putRecord('over','S02','gameover')")
-        self.assertEqual(status(),'クリア：2/6ステージ ／ プレイ：5回')
+        self.assertEqual(status(),'クリア：2/8ステージ ／ プレイ：5回')
         self.page.evaluate("async()=>{await buy();await refreshRunnerHome(viewContext());}")
-        self.assertEqual(status(),'クリア：2/6ステージ ／ プレイ：5回 ／ 続きから遊べます')
+        self.assertEqual(status(),'クリア：2/8ステージ ／ プレイ：5回 ／ 続きから遊べます')
         for w,h in SIZES[:3]:
             self.page.set_viewport_size(dict(width=w,height=h))
             d=self.page.evaluate(MEASURE)
             self.assertFalse(d['overflow']);self.assertFalse(d['clipped'])
             self.assertAlmostEqual(d['buttons'][0]['bottom'],d['buttons'][1]['bottom'],delta=1)
         self.page.evaluate("navigate('home','test')")
-        self.assertEqual(status(),'クリア：0/6ステージ ／ プレイ：0回')
+        self.assertEqual(status(),'クリア：0/8ステージ ／ プレイ：0回')
         self.page.evaluate("putRecord('test-only','S03','clear','test')")
-        self.assertEqual(status(),'クリア：1/6ステージ ／ プレイ：1回')
+        self.assertEqual(status(),'クリア：1/8ステージ ／ プレイ：1回')
         self.page.evaluate("navigate('home','student')")
-        self.assertEqual(status(),'クリア：2/6ステージ ／ プレイ：5回 ／ 続きから遊べます')
+        self.assertEqual(status(),'クリア：2/8ステージ ／ プレイ：5回 ／ 続きから遊べます')
         self.assertEqual(self.page.locator('#arcade-home-status').inner_text(),catcher)
         self.page.reload();self.page.wait_for_function('appReady')
-        self.assertEqual(status(),'クリア：2/6ステージ ／ プレイ：5回 ／ 続きから遊べます')
+        self.assertEqual(status(),'クリア：2/8ステージ ／ プレイ：5回 ／ 続きから遊べます')
         self.page.evaluate("async()=>{await runnerTransaction(['runnerPlays'],tx=>tx.objectStore('runnerPlays').clear());await navigateHome();}")
-        self.assertEqual(status(),'クリア：0/6ステージ ／ プレイ：0回')
+        self.assertEqual(status(),'クリア：0/8ステージ ／ プレイ：0回')
 
     def test_free_preview_does_not_add_records(self):
         self.page.evaluate('navigateHome()')
