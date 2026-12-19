@@ -1,7 +1,7 @@
-import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.104";
-import { STAGES, getStage } from "./stages.js?v=1.7.104";
-import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.104";
-import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.104";
+import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.105";
+import { STAGES, getStage } from "./stages.js?v=1.7.105";
+import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.105";
+import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.105";
 
 // 無料試遊は正式セッションから独立し、課金・保存処理に接続しない。
 const STAGE_PREVIEW_ENABLED = true;
@@ -67,7 +67,7 @@ function loadCharacterImages(cache, id, redraw) {
 }
 const OBSTACLE_WIDTH = 80;
 // 元画像の下端2pxは透明。実体の底面Y=464を地面に合わせる。
-const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.104", width: OBSTACLE_WIDTH,
+const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.105", width: OBSTACLE_WIDTH,
   height: OBSTACLE_WIDTH * 466 / 640, feetRatio: 464 / 466 });
 const PLATFORM = Object.freeze({ width: 190, thickness: 32, height: 80, footHalfWidth: 20 });
 const BIRD_RADIUS = 28; // 輪郭を含む円。描画と当たり判定で共有。
@@ -99,7 +99,9 @@ const COURSE = Object.freeze([
 const stageSources = new WeakMap();
 
 function stageSpeedMode(stageId, stageVersion, characterId) {
-  if (stageVersion !== 1 || (stageId !== "S07" && stageId !== "S08")) return null;
+  if (stageId !== "S07" && stageId !== "S08") return null;
+  if (stageVersion === 2) return "independentHazards";
+  if (stageVersion !== 1) return null;
   return stageId === "S07" && characterId === "goldfish" ? "C1" : "B1";
 }
 
@@ -112,9 +114,22 @@ function createPreviewRunnerState(stageId, stageVersion, characterId = "shiba") 
 
 function adjustStageSpeed(source, character, mode) {
   const ratio = character.speed / SCROLL_SPEED;
-  return ratio === 1 ? source : {
+  if (ratio === 1) return source;
+  const lifts = source.lifts.map(lift => ({ ...lift, startTime: lift.startTime / ratio, speed: lift.speed * ratio }));
+  if (mode === "independentHazards") {
+    return {
+      ...source,
+      lifts,
+      fallingRocks: source.fallingRocks.map(rock => {
+        const fallStartTime = rock.fallStartTime / ratio;
+        // 落下開始距離と、警告開始から落下までの秒数を維持する。
+        return { ...rock, fallStartTime, warningTime: Math.max(0, fallStartTime - (rock.fallStartTime - rock.warningTime)) };
+      }),
+    };
+  }
+  return {
     ...source,
-    lifts: source.lifts.map(lift => ({ ...lift, startTime: lift.startTime / ratio, speed: lift.speed * ratio })),
+    lifts,
     birds: mode === "C1" ? source.birds : source.birds.map(bird => ({
       ...bird,
       ...(bird.speed === undefined ? {} : { speed: bird.speed * ratio }),
