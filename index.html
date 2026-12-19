@@ -666,8 +666,8 @@
     .runner-retire-actions button { flex:1 1 10rem; min-height:48px; overflow-wrap:anywhere; }
     #runner-retire-confirm { color:#8b2438; border:2px solid #a94b5a; background:#fff; }
   </style>
-  <link rel="stylesheet" href="./runner/balance.css?v=1.7.103">
-  <link rel="stylesheet" href="./runner/selection.css?v=1.7.103">
+  <link rel="stylesheet" href="./runner/balance.css?v=1.7.104">
+  <link rel="stylesheet" href="./runner/selection.css?v=1.7.104">
 </head>
 <body>
 <!-- 立体的な金貨イラスト：ホーム・正解時に共用 -->
@@ -1074,11 +1074,11 @@
     <div class="manager-actions"><button id="feedback-save" class="primary" type="submit">保存する</button><button id="feedback-cancel" type="button">キャンセル</button></div>
   </form>
 </dialog>
-<script src="./question-images.js?v=1.7.103"></script>
+<script src="./question-images.js?v=1.7.104"></script>
 <script>
 "use strict";
 // 歴史マスター：画面に表示するアプリ版はこの定数で管理。
-const APP_VERSION = "v1.7.103";
+const APP_VERSION = "v1.7.104";
 // 公開可能なオリジナルのサンプル問題のみ。教材由来の問題はここに書かないこと。
 const ERAS = [
   ["E01", "旧石器・縄文・弥生"],
@@ -3399,11 +3399,11 @@ function validIndexList(values, max) {
   return Array.isArray(values) && new Set(values).size === values.length && values.every(i => Number.isInteger(i) && i >= 0 && i < max);
 }
 // runnerPlaysの保存形式・集計・正式プレイの内部API。公開導線はIssue #93。
-const RUNNER_STAGE_IDS = Object.freeze(['S01','S02','S03','S04','S05','S06']);
+const RUNNER_STAGE_IDS = Object.freeze(['S01','S02','S03','S04','S05','S06','S07','S08']);
 // 集計の同点順位を保つため、新IDは既存ID列の末尾へ追加する。
 const RUNNER_CHARACTER_IDS = Object.freeze(['shiba','sloth','goldfish','salamander','secret_yuniko','bear']);
 // 対応する(ID, 版)。コース実体との最終照合はgetStage/restoreRunnerが行う。
-const RUNNER_STAGE_VERSIONS = Object.freeze({S01:[1,2],S02:[1,2,3,4],S03:[1,2,3,4],S04:[1,2,3,4,5],S05:[1,2,3,4,5,6,7,8],S06:[1,2,3,4,5,6,7,8]});
+const RUNNER_STAGE_VERSIONS = Object.freeze({S01:[1,2],S02:[1,2,3,4],S03:[1,2,3,4],S04:[1,2,3,4,5],S05:[1,2,3,4,5,6,7,8],S06:[1,2,3,4,5,6,7,8],S07:[1],S08:[1]});
 function runnerInitialLives(id) { return ['salamander','secret_yuniko','bear'].includes(id)?3:2; }
 function runnerCanResume(play) { return play.status==='active' && RUNNER_STAGE_VERSIONS[play.stageId]?.includes(play.stageVersion) && play.snapshot?.version===2; }
 function exactRunnerFields(value, fields) {
@@ -3458,7 +3458,7 @@ function summarizeRunnerPlays(records, who) {
 // C3-B 内部API。無料試遊のURL/選択UIからは呼ばない。
 let runnerModelPromise;
 function loadRunnerModel() {
-  return runnerModelPromise ||= import('./runner/game.js?v=1.7.103');
+  return runnerModelPromise ||= import('./runner/game.js?v=1.7.104');
 }
 function runnerTransaction(names, action, {mode='readwrite', keys={}}={}) {
   return new Promise((resolve,reject)=>{
@@ -3912,7 +3912,7 @@ async function startFormalRunner(ctx,d,m) {
   const frame=current.frame;
   frame.title='わくわくランナー';frame.className='runner-formal-frame';
   frame.onload=()=>{if(formalRunner===current){frame.contentWindow.mountFormalRunner(current.bridge);choices();}};
-  frame.src='./runner/?embedded=1&v=1.7.103';
+  frame.src='./runner/?embedded=1&v=1.7.104';
   $('runner-frame-host').replaceChildren(frame);choices();
 }
 // Parent owns profile, database and the lifetime of each bridge closure.
@@ -3933,7 +3933,7 @@ async function renderFormalPet(ctx=viewContext()) {
   const session={frame,profile:who,epoch:existing?.epoch||null,owner:crypto.randomUUID(),active:true};formalPet=session;
   $('pet-host-status').textContent=who==='test'?'テスト用：お迎え・お世話は無料です。':'';
   $('pet-host-status').hidden=who!=='test';
-  frame.src='./pet/formal.html?v=1.7.103';$('pet-frame-host').replaceChildren(frame);
+  frame.src='./pet/formal.html?v=1.7.104';$('pet-frame-host').replaceChildren(frame);
 }
 window.connectFormalPet = source => {
   const session=formalPet;
@@ -5678,8 +5678,8 @@ $("plush-detail-dialog").addEventListener("click",event=>{
 (async () => {
   try {
     $("app-version").textContent=`アプリバージョン：${APP_VERSION}`;
-    petContract = await import("./pet/formal.js?v=1.7.103");
-    giftContract = await import("./pet/gift-formal.js?v=1.7.103");
+    petContract = await import("./pet/formal.js?v=1.7.104");
+    giftContract = await import("./pet/gift-formal.js?v=1.7.104");
     await acquireAppLease();
     db = await openDatabase();
     populateManagementEras();

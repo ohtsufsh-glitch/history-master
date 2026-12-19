@@ -1,10 +1,9 @@
-import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.103";
-import { STAGES, getStage } from "./stages.js?v=1.7.103";
-import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.103";
-import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.103";
+import { describeCharacter, selectionItems, renderSelectionCards } from "./selection.js?v=1.7.104";
+import { STAGES, getStage } from "./stages.js?v=1.7.104";
+import { PREVIEW_STAGES } from "./preview-stages.js?v=1.7.104";
+import { CHARACTERS, getCharacter } from "./characters.js?v=1.7.104";
 
-// 正式な30コイン課金を導入する際は必ずfalseにするか、試遊入口を削除する。
-// この無料入口は権限検証の代わりにはならない。課金・保存処理とは接続しない。
+// 無料試遊は正式セッションから独立し、課金・保存処理に接続しない。
 const STAGE_PREVIEW_ENABLED = true;
 
 // すべての描画はこの論理座標で行い、CSS表示サイズ・実ピクセル数と分離する。
@@ -68,7 +67,7 @@ function loadCharacterImages(cache, id, redraw) {
 }
 const OBSTACLE_WIDTH = 80;
 // 元画像の下端2pxは透明。実体の底面Y=464を地面に合わせる。
-const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.103", width: OBSTACLE_WIDTH,
+const OBSTACLE_IMAGE = Object.freeze({ src: "./assets/spike-rock.webp?v=1.7.104", width: OBSTACLE_WIDTH,
   height: OBSTACLE_WIDTH * 466 / 640, feetRatio: 464 / 466 });
 const PLATFORM = Object.freeze({ width: 190, thickness: 32, height: 80, footHalfWidth: 20 });
 const BIRD_RADIUS = 28; // 輪郭を含む円。描画と当たり判定で共有。
@@ -97,9 +96,9 @@ const COURSE = Object.freeze([
 ].map(entry => Object.freeze(entry)));
 
 // リトライ用の元定義は実行中だけ保持し、stateやsnapshotに書き込まない。
-const previewSources = new WeakMap();
+const stageSources = new WeakMap();
 
-function previewSpeedMode(stageId, stageVersion, characterId) {
+function stageSpeedMode(stageId, stageVersion, characterId) {
   if (stageVersion !== 1 || (stageId !== "S07" && stageId !== "S08")) return null;
   return stageId === "S07" && characterId === "goldfish" ? "C1" : "B1";
 }
@@ -108,12 +107,12 @@ function createPreviewRunnerState(stageId, stageVersion, characterId = "shiba") 
   const source = PREVIEW_STAGES.find(stage => stage.stageId === stageId && stage.stageVersion === stageVersion);
   if (!source) throw new RangeError("試遊コースの指定版が見つかりません。");
 
-  const character = getCharacter(characterId);
-  const mode = previewSpeedMode(stageId, stageVersion, character.characterId);
-  const ratio = character.speed / SCROLL_SPEED;
-  if (!mode) return createRunnerState(source, character.characterId);
+  return createRunnerState(source, characterId);
+}
 
-  const stage = ratio === 1 ? source : {
+function adjustStageSpeed(source, character, mode) {
+  const ratio = character.speed / SCROLL_SPEED;
+  return ratio === 1 ? source : {
     ...source,
     lifts: source.lifts.map(lift => ({ ...lift, startTime: lift.startTime / ratio, speed: lift.speed * ratio })),
     birds: mode === "C1" ? source.birds : source.birds.map(bird => ({
@@ -129,21 +128,22 @@ function createPreviewRunnerState(stageId, stageVersion, characterId = "shiba") 
       fallDuration: rock.fallDuration / ratio,
     })),
   };
-  const state = createRunnerState(stage, character.characterId);
-  previewSources.set(state, source);
-  return state;
 }
 
 function createRunnerState(course = COURSE, characterId = course?.characterId ?? "shiba") {
-  const source = previewSources.get(course);
-  if (source) return createPreviewRunnerState(source.stageId, source.stageVersion, characterId);
+  const source = stageSources.get(course) ?? course;
   // 旧COURSE配列APIを維持し、ステージ定義／前回stateからのリトライも受け付ける。
-  const stage = Array.isArray(course) ? { course, goalDistance: COURSE_LENGTH } : course;
-  if (!stage || !Array.isArray(stage.course) ||
-      !Number.isFinite(stage.goalDistance) || stage.goalDistance <= 0) {
+  const definition = Array.isArray(source) ? { course: source, goalDistance: COURSE_LENGTH } : source;
+  if (!definition || !Array.isArray(definition.course) ||
+      !Number.isFinite(definition.goalDistance) || definition.goalDistance <= 0) {
     throw new TypeError("コース配列と正のゴール距離が必要です。");
   }
   const character = getCharacter(characterId);
+  // 正式の元定義とそこから生成した状態だけを補正対象にする。
+  const {stageId, stageVersion} = definition;
+  const mode = stageSpeedMode(stageId, stageVersion, character.characterId);
+  const canonical = mode && definition === getStage(stageId, stageVersion);
+  const stage = canonical ? adjustStageSpeed(definition, character, mode) : definition;
   const state = { stageId: stage.stageId ?? null, stageVersion: stage.stageVersion ?? 1,
     holes: (stage.holes ?? []).map(hole => ({...hole})),
     holeFailure: stage.holeFailure ?? "recover",
@@ -165,6 +165,7 @@ function createRunnerState(course = COURSE, characterId = course?.characterId ??
   // 旧コースには負のatがなく、旧版の初期snapshotは変化しない。
   state.nextSpawn = state.course.filter(entry => entry.at * SCROLL_SPEED <= 0).length;
   state.objects = courseObjectsAt(state, 0, state.nextSpawn);
+  if (canonical) stageSources.set(state, definition);
   return state;
 }
 
@@ -1578,7 +1579,7 @@ function restoreRunner(play) {
   if(s.nextSpawn!==next||!Array.isArray(s.collectedStarIds)||new Set(s.collectedStarIds).size!==s.collectedStarIds.length||
     !s.collectedStarIds.every(id=>Number.isInteger(id)&&id>=0&&id<next&&state.course[id].type==='star')||
     s.score!==s.collectedStarIds.length*10||s.score!==play.score||s.score>100)throw new Error('スター記録が不正です。');
-  // 版7だけ崩れる足場の不在を認める。通常足場・他object・旧版は従来どおり完全一致。
+  // 定義にある崩れる足場の不在を認める。通常足場と他objectは完全一致。
   const presentIds=new Set(Array.isArray(s.objects)?s.objects.map(o=>o?.id):[]);
   const expected=courseObjectsAt(state,s.distance,next,s.collectedStarIds).filter(o=> {
     const crumble=state.crumbling.find(p=>p.id===o.id);

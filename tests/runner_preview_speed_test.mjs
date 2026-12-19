@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {
   CHARACTER_X, CHARACTERS, createPreviewRunnerState, createRunnerState, getStage,
-  startJump, updateRunner,
+  startJump, updateRunner, snapshotRunner, restoreRunner, resumeRunner, fallingRockPosition,
 } from '../runner/game.js';
 import {PREVIEW_STAGES} from '../runner/preview-stages.js';
 
@@ -14,9 +14,11 @@ const sourceFor = id => PREVIEW_STAGES.find(stage => stage.stageId === id);
 const fresh = (id, character) => createPreviewRunnerState(id, sourceFor(id).stageVersion, character);
 
 function replay(id, character, hz, frames, compareOriginal = false) {
-  const state = fresh(id, character);
-  const original = compareOriginal ? createRunnerState(sourceFor(id), character) : null;
-  const states = original ? [state, original] : [state];
+  const state = createRunnerState(getStage(id, 1), character);
+  const preview = fresh(id, character);
+  const original = compareOriginal ? createRunnerState({...sourceFor(id)}, character) : null;
+  const states = original ? [state, preview, original] : [state, preview];
+  assert.deepEqual(state, preview);
   const landings = [], takeoffs = [];
   for (const run of states) run.mode = 'running';
   let next = 0;
@@ -30,6 +32,7 @@ function replay(id, character, hz, frames, compareOriginal = false) {
       updateRunner(run, 1 / hz);
     }
     if (jumping) next++;
+    assert.deepEqual(state, preview);
     if (original) assert.deepEqual(state, original);
     if (state.supportId !== null &&
         (supportId !== state.supportId || landingUntil !== state.landingUntil)) {
@@ -91,10 +94,13 @@ test('補正値・元定義・別版・リトライ・切替・警告時間', t 
   for (const id of Object.keys(seconds)) {
     const source = sourceFor(id);
     assert.throws(() => createPreviewRunnerState(id, 2, 'goldfish'), RangeError);
-    assert.equal(getStage(id, 1), undefined);
+    assert.equal(getStage(id, 1), source);
+    assert.equal(getStage(id, 2), undefined);
+    assert.equal(getStage('S09', 1), undefined);
+    assert.throws(() => createPreviewRunnerState('S09', 1), RangeError);
     for (const character of characters) {
       const state = fresh(id, character);
-      const raw = createRunnerState(source, character);
+      const raw = createRunnerState({...source}, character);
       const ratio = state.speed / 200;
       const birdRatio = id === 'S07' && character === 'goldfish' ? 1 : ratio;
       assert.deepEqual(state, {
@@ -132,4 +138,69 @@ test('補正値・元定義・別版・リトライ・切替・警告時間', t 
   assert.ok(shortest >= 1.2);
   t.diagnostic(`警告の画面内最短 ${shortest.toFixed(3)}秒`);
   assert.deepEqual(PREVIEW_STAGES, unchanged);
+});
+
+test('正式snapshotからリフト・崩れる足場・岩警告・空中・シールドを復元', () => {
+  const seen = new Set();
+  for (const {id, character, frames, hz} of routes) {
+    if (hz !== 60) continue;
+    const state = createRunnerState(getStage(id, 1), character);
+    state.mode = 'running';
+    const dt = 1 / hz;
+    const inputs = new Set(frames);
+    for (let frame = 0; state.mode === 'running'; frame++) {
+      if (inputs.has(frame)) startJump(state);
+      const samples = [];
+      const lift = state.lifts.find(l => l.id === state.supportId);
+      if (lift) {
+        samples.push('lift');
+        const leg = (lift.maxHeight - lift.minHeight) / lift.speed;
+        const phase = (state.elapsed - lift.startTime) / leg;
+        if (lift.mode === 'cycle' && phase >= 0) {
+          const turn = Math.round(phase);
+          if (turn > 0 && Math.abs(phase - turn) <= dt / leg) {
+            samples.push(phase < turn ? 'before turn' : 'after turn');
+          }
+        }
+      }
+      if (state.crumbling.some(c => c.id === state.supportId)) samples.push('crumbling');
+      if (state.airAction === 'jump') samples.push('jump');
+      if (state.invincibleRemaining > 0) samples.push('shield');
+      if (state.fallingRocks.some(rock =>
+        fallingRockPosition(state, rock).phase === 'warning' &&
+        state.elapsed + dt >= rock.fallStartTime)) samples.push('falling transition');
+
+      const restored = samples.length && restoreRunner({
+        stageId: id, stageVersion: 1, characterId: character,
+        score: state.score, snapshot: snapshotRunner(state),
+      });
+      if (restored) {
+        assert.equal(restored.mode, 'paused');
+        assert.deepEqual(restored, {...state, mode: 'paused', collisionType: null});
+        assert.ok(resumeRunner(restored));
+        updateRunner(restored, dt);
+        for (const sample of samples) seen.add(sample);
+        seen.add(character);
+      }
+
+      const crumbling = state.crumbling.find(c => c.id === state.supportId);
+      updateRunner(state, dt);
+      if (restored) assert.deepEqual(snapshotRunner(restored), snapshotRunner(state));
+      if (crumbling && !state.objects.some(object => object.id === crumbling.id)) {
+        const collapsed = restoreRunner({stageId: id, stageVersion: 1, characterId: character,
+          score: state.score, snapshot: snapshotRunner(state)});
+        assert.ok(resumeRunner(collapsed));
+        assert.deepEqual(snapshotRunner(collapsed), snapshotRunner(state));
+        updateRunner(collapsed, dt);
+        const next = structuredClone(state);
+        updateRunner(next, dt);
+        assert.deepEqual(snapshotRunner(collapsed), snapshotRunner(next));
+        seen.add('collapsed');
+      }
+    }
+  }
+  for (const sample of ['lift', 'before turn', 'after turn', 'crumbling', 'collapsed',
+    'jump', 'shield', 'falling transition', 'sloth', 'salamander', 'goldfish']) {
+    assert.ok(seen.has(sample), sample);
+  }
 });

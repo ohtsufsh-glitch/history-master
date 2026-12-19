@@ -43,7 +43,7 @@ class RunnerIntegrationTest(unittest.TestCase):
 
     def test_locks_secret_profiles_restore_and_free(self):
         self.enter()
-        self.assertEqual(self.page.locator('#formal-stage option:disabled').count(),5)
+        self.assertEqual(self.page.locator('#formal-stage option:disabled').count(),7)
         self.assertEqual(self.page.locator('#formal-character option').count(),5)
         self.page.evaluate("""async()=>{
           await runnerTransaction(['arcadePrizes'],tx=>tx.objectStore('arcadePrizes').put({id:'secret',profile:'student',prizeId:'secret_yuniko'}));
@@ -111,19 +111,16 @@ class RunnerIntegrationTest(unittest.TestCase):
             demo.close()
         self.assertEqual(self.page.evaluate("async()=>(await readAll('coinSpends')).length"),0)
 
-    def test_preview_only_stages_preserve_both_profiles_and_reject_formal_use(self):
+    def test_preview_preserves_both_profiles_and_unknown_stages_are_rejected(self):
         parent = self.page
         parent.evaluate('plushInstall(plushFixture())')
         self.enter()
         parent.wait_for_function('formalRunner?.bridge')
         self.assertEqual(parent.locator('#formal-stage option').evaluate_all(
             'options => options.map(option => option.value)'),
-            ['S01', 'S02', 'S03', 'S04', 'S05', 'S06'])
+            ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08'])
         parent.evaluate("""async () => {
-          const stages = ['S07', 'S08'];
-          const {PREVIEW_STAGES} = await import('./runner/preview-stages.js');
-          for (const id of stages) {
-            const stage = PREVIEW_STAGES.find(stage => stage.stageId === id);
+          for (const [id, stage] of [['S09', m.getStage('S07', 1)], ['S10', m.getStage('S08', 1)]]) {
             if (m.getStage(id, 1) || formalRunner.select(id, 'shiba') ||
                 !await rejected(() => buy({stageId: id}))) throw Error('formal use: ' + id);
             const snapshot = m.snapshotRunner(m.createRunnerState(stage));
@@ -154,7 +151,7 @@ class RunnerIntegrationTest(unittest.TestCase):
           const backup = {backupFormat:BACKUP_FORMAT, backupVersion:BACKUP_VERSION,
             data:await snapshotAllStores()};
           validateBackup(backup);
-          for (const id of ['S07','S08']) {
+          for (const id of ['S09','S10']) {
             const invalid = structuredClone(backup);
             invalid.data.runnerPlays.find(p => p.status === 'active').stageId = id;
             if (!await rejected(() => validateBackup(invalid))) throw Error('backup accepted: ' + id);

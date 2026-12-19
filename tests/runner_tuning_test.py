@@ -28,7 +28,7 @@ class RunnerTuningPhysicsTest(unittest.TestCase):
     def model(self):
         p,errors,requests=self.model_runner()
         p.evaluate('()=>{window.trial=('+phase1.TRIAL+');}')
-        p.evaluate("()=>{window.runnerModel={...runnerModel,STAGES:runnerModel.STAGES.map(s=>runnerModel.getStage(s.stageId,['S02','S03','S04'].includes(s.stageId)?3:1))};}")
+        p.evaluate("ids=>{window.runnerModel={...runnerModel,STAGES:ids.map(id=>runnerModel.getStage(id,['S02','S03','S04'].includes(id)?3:1))};}", list(dict.fromkeys(s['stageId'] for s in BASE['stages'])))
         self.addCleanup(lambda:self.assert_isolated(p,errors,requests))
         return p
 

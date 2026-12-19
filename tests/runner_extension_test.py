@@ -29,7 +29,7 @@ class RunnerExtensionPhysicsTest(unittest.TestCase):
         self.addCleanup(lambda:self.assert_isolated(p,e,r));return p
     def test_published_definitions_and_full_v7_frame_hashes(self):
         p=self.model()
-        self.assertEqual(p.evaluate('()=>runnerModel.STAGES.flatMap(s=>Array.from({length:7},(_,i)=>runnerModel.getStage(s.stageId,i+1)).filter(Boolean))'),BASE['stages'])
+        self.assertEqual(p.evaluate('ids=>ids.flatMap(id=>Array.from({length:7},(_,i)=>runnerModel.getStage(id,i+1)).filter(Boolean))', list(dict.fromkeys(s['stageId'] for s in BASE['stages']))), BASE['stages'])
         rows=p.evaluate("""async ({traces,plans})=>{
           const m=runnerModel,rows=[];
           for(const row of traces){const inputs=row.omit?plans[row.id].slice(0,row.id==='S05'?18:21):plans[row.id];
@@ -54,15 +54,18 @@ class RunnerExtensionPhysicsTest(unittest.TestCase):
         rows = p.evaluate("""async ({plans, version}) => {
           const {PREVIEW_STAGES} = await import('./preview-stages.js?v=' + version);
           return Object.entries(plans).flatMap(([id, inputs]) => {
-            const {name, difficulty, ...stage} = PREVIEW_STAGES.find(s => s.stageId === id);
-            if (runnerModel.getStage(id, stage.stageVersion)) throw Error('正式コースに' + id);
+            const preview = PREVIEW_STAGES.find(s => s.stageId === id);
+            const {name, difficulty, ...stage} = preview;
+            const formal = runnerModel.getStage(id, stage.stageVersion);
+            if (formal !== preview) throw Error('試遊と正式の定義が不一致: ' + id);
+            if (runnerModel.getStage('S09', stage.stageVersion)) throw Error('未知IDを許可');
             if (id === 'S08') {
               let hash = 2166136261;
               for (const c of JSON.stringify(stage)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
               if ((hash >>> 0).toString(16) !== '4b5161b8') throw Error('S08 stage hash');
             }
             return [30, 60, 120].map(hz => {
-              const r = probe.run(PREVIEW_STAGES.find(s => s.stageId === id), inputs, hz);
+              const r = probe.run(formal, inputs, hz);
               const supports = r.landings.map(l => l.support);
               const platforms = supports.filter(support => support !== 'ground');
               const lifts = stage.lifts.filter(l => platforms.includes(l.id));
@@ -449,8 +452,9 @@ class RunnerDynamicTest(unittest.TestCase):
 
     def test_all_published_definitions_unchanged(self):
         import hashlib
+        # Issue #225で正式化したS07/S08を含む公開カタログ全体を固定する。
         self.assertEqual(hashlib.sha256((canvas.ROOT/'runner/stages.js').read_bytes()).hexdigest(),
-                         'a630bf206cf89047acd6e5cb748a74864b2bf89e652cbad801d0559c418f1a2a')
+                         '4167d92495343ef23bb6755162e3fd5215292398a9a59b9adcb72ca2485997c9')
 
     def test_touch_warning_hide_resume_and_rotation(self):
         for width,height in [(390,844),(844,390),(1024,768)]:
