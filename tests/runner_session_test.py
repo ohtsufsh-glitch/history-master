@@ -114,9 +114,9 @@ class RunnerSessionTest(unittest.TestCase):
               check(backup.backupVersion===12&&db.version===12,'保存版');
               await replaceAllStores(validateBackup(JSON.parse(JSON.stringify(backup))));
               check(same(await snapshotAllStores(),backup.data),'新旧混在バックアップ');
-              const unknown=structuredClone(backup);
-              unknown.data.runnerPlays.find(p=>p.id===paid.id).stageVersion=99;
-              check(await rejected(()=>validateBackup(unknown)),'未知版拒否');
+              const saved=backup.data.runnerPlays.find(p=>p.id===paid.id);
+              check(runnerCanResume(saved)&&!runnerCanResume({...saved,stageVersion:99}),
+                '保存版の再開可否と未知版拒否');
               session=await openRunnerSession('student',paid.id,{lifecycle:false});
               check(same(session.view.state,paused),'乗車中の復元状態');
               check((await select()).id===paid.id&&(await readAll('coinSpends')).length===3,'再開時の追加課金なし');
