@@ -55,9 +55,9 @@ class RunnerExtensionPhysicsTest(unittest.TestCase):
           const {PREVIEW_STAGES} = await import('./preview-stages.js?v=' + version);
           return Object.entries(plans).flatMap(([id, inputs]) => {
             const preview = PREVIEW_STAGES.find(s => s.stageId === id);
-            const {name, difficulty, ...stage} = preview;
-            const formal = runnerModel.getStage(id, stage.stageVersion);
-            if (formal !== preview) throw Error('試遊と正式の定義が不一致: ' + id);
+            const formal = runnerModel.getStage(id, 1);
+            const {name, difficulty, ...stage} = formal;
+            if (runnerModel.getStage(id, 2) !== preview) throw Error('試遊と正式の定義が不一致: ' + id);
             if (runnerModel.getStage('S09', stage.stageVersion)) throw Error('未知IDを許可');
             if (id === 'S08') {
               let hash = 2166136261;
@@ -454,7 +454,7 @@ class RunnerDynamicTest(unittest.TestCase):
         import hashlib
         # Issue #225で正式化したS07/S08を含む公開カタログ全体を固定する。
         self.assertEqual(hashlib.sha256((canvas.ROOT/'runner/stages.js').read_bytes()).hexdigest(),
-                         '4167d92495343ef23bb6755162e3fd5215292398a9a59b9adcb72ca2485997c9')
+                         '6778187546c6106030c5079a53d74b785f4379227c2baab21ca2e568ae378450')
 
     def test_touch_warning_hide_resume_and_rotation(self):
         for width,height in [(390,844),(844,390),(1024,768)]:

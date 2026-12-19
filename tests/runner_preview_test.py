@@ -516,8 +516,9 @@ class RunnerPreviewTest(unittest.TestCase):
             self.assertEqual(current['characterId'], expected)
             ratio = current['speed'] / 200
             self.assertEqual(current['lifts'][0]['speed'], original['lifts'][0]['speed'] * ratio)
-            bird_ratio = 1 if expected == 'goldfish' else ratio
-            self.assertEqual(current['birds'][0]['speed'], original['birds'][0]['speed'] * bird_ratio)
+            self.assertEqual(current['stageVersion'], 2)
+            self.assertEqual(current['birds'], original['birds'])
+            self.assertEqual(current['spikes'], original['spikes'])
 
         initial = self.state(page)
         self.toggle(page)
@@ -534,12 +535,44 @@ class RunnerPreviewTest(unittest.TestCase):
         self.select_stage(page, 'S08')
         s08 = self.state(page)
         self.assertEqual(s08['characterId'], 'goldfish')
-        original_s08 = page.evaluate("""async () => {
-            const {PREVIEW_STAGES} = await import('./preview-stages.js');
-            return PREVIEW_STAGES.find(stage => stage.stageId === 'S08');
+        page.locator('#runner-character-cards [data-choice="sloth"]').click()
+        self.settle(page)
+        self.toggle(page)
+        page.evaluate('runnerClock.step(runnerClock.snapshot().now)')
+        motion = page.evaluate("""async () => {
+            const {getStage, birdCenter, spikeCenter, fallingRockPosition} =
+                await import(document.querySelector('script[type="module"]').src);
+            const raw = getStage('S08', 2);
+            const first = structuredClone(runnerPreviewState);
+            const rock = first.fallingRocks[0];
+            runnerClock.advance((rock.warningTime + 0.1) * 1000, 60);
+            const state = runnerPreviewState;
+            const bird = state.birds[0], spike = state.spikes[0];
+            const birdTravel = birdCenter(first, bird).x - birdCenter(state, bird).x - state.distance;
+            const rawRock = raw.fallingRocks[0];
+            const midFall = (definition) => fallingRockPosition({
+                ...state, elapsed: definition.fallStartTime + rawRock.fallDuration / 2,
+            }, definition);
+            const rockPosition = midFall(rock);
+            const rawPosition = midFall(rawRock);
+            return {
+                version: state.stageVersion, speed: state.speed,
+                warning: fallingRockPosition(state, rock).phase,
+                birdSpeed: birdTravel / state.elapsed, expectedBirdSpeed: raw.birds[0].speed,
+                birdY: birdCenter(state, bird).y, expectedBirdY: birdCenter(state, raw.birds[0]).y,
+                spikeY: spikeCenter(state, spike).y, expectedSpikeY: spikeCenter(state, raw.spikes[0]).y,
+                phase: rockPosition.phase, rockY: rockPosition.y, expectedRockY: rawPosition.y,
+                liftSpeed: state.lifts[0].speed, expectedLiftSpeed: raw.lifts[0].speed * 0.17,
+            };
         }""")
-        self.assertEqual(s08['birds'][0]['speed'],
-                         original_s08['birds'][0]['speed'] * (s08['speed'] / 200))
+        self.assertEqual((motion['version'], motion['speed'], motion['warning'], motion['phase']),
+                         (2, 34, 'warning', 'falling'))
+        for field in ('birdSpeed', 'birdY', 'spikeY', 'rockY', 'liftSpeed'):
+            self.assertAlmostEqual(motion[field], motion['expected' + field[0].upper() + field[1:]])
+        page.evaluate('runnerClock.advance(60000,60)')
+        self.assertEqual(self.state(page)['mode'], 'finished')
+        page.locator('#runner-character-cards [data-choice="goldfish"]').click()
+        self.settle(page)
         self.select_stage(page, 'S07')
         self.assertEqual(self.state(page), initial)
         self.assert_isolated(page, errors, requests)
@@ -549,6 +582,7 @@ class RunnerPreviewTest(unittest.TestCase):
             with self.subTest(width=width, height=height):
                 page, errors, requests = self.preview_runner(width=width, height=height)
                 self.select_stage(page, 'S08')
+                self.assertEqual(self.state(page)['stageVersion'], 2)
                 for character in ('goldfish', 'shiba'):
                     page.locator(f'#runner-character-cards [data-choice="{character}"]').click()
                     self.settle(page)

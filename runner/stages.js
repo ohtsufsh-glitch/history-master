@@ -764,6 +764,8 @@ const S08 = {
   difficulty: 8,
 };
 
+const HAZARD_SPEED_STAGES = [S07, S08].map(stage => ({ ...stage, stageVersion: 2 }));
+
 // 選択・新規購入は最新版。再開は必ず(ID, 版)で引く。未知版の推測は禁止。
 const STAGES = Object.freeze([...LEGACY_STAGES.map(stage =>
   EXTENDED_STAGES.find(current => current.stageId === stage.stageId) ??
@@ -772,9 +774,9 @@ const STAGES = Object.freeze([...LEGACY_STAGES.map(stage =>
   ASCENT_STAGES.find(current => current.stageId === stage.stageId) ??
   VARIED_STAGES.find(current => current.stageId === stage.stageId) ??
   VERTICAL_STAGES.find(current => current.stageId === stage.stageId) ??
-  DENSE_STAGES.find(current => current.stageId === stage.stageId) ?? stage), S07, S08]);
+  DENSE_STAGES.find(current => current.stageId === stage.stageId) ?? stage), ...HAZARD_SPEED_STAGES]);
 function getStage(stageId, stageVersion) {
-  return [...LEGACY_STAGES, ...VERSION2_STAGES, ...VERSION3_STAGES, ...DENSE_STAGES, ...VERTICAL_STAGES, ...VARIED_STAGES, ...ASCENT_STAGES, ...BALANCED_STAGES, ...CRUMBLING_STAGES, ...EXTENDED_STAGES, S07, S08].find(stage =>
+  return [...LEGACY_STAGES, ...VERSION2_STAGES, ...VERSION3_STAGES, ...DENSE_STAGES, ...VERTICAL_STAGES, ...VARIED_STAGES, ...ASCENT_STAGES, ...BALANCED_STAGES, ...CRUMBLING_STAGES, ...EXTENDED_STAGES, S07, S08, ...HAZARD_SPEED_STAGES].find(stage =>
     stage.stageId === stageId && (stage.stageVersion ?? 1) === stageVersion);
 }
 export { STAGES, LEGACY_STAGES, getStage };

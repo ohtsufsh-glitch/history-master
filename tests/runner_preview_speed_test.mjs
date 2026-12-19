@@ -13,12 +13,13 @@ const characters = [...CHARACTERS.map(c => c.characterId), 'secret_yuniko'];
 const sourceFor = id => PREVIEW_STAGES.find(stage => stage.stageId === id);
 const fresh = (id, character) => createPreviewRunnerState(id, sourceFor(id).stageVersion, character);
 
-function replay(id, character, hz, frames, compareOriginal = false) {
-  const state = createRunnerState(getStage(id, 1), character);
-  const preview = fresh(id, character);
-  const original = compareOriginal ? createRunnerState({...sourceFor(id)}, character) : null;
-  const states = original ? [state, preview, original] : [state, preview];
-  assert.deepEqual(state, preview);
+function replay(id, character, hz, frames, compareOriginal = false, version = 1) {
+  const source = getStage(id, version);
+  const state = createRunnerState(source, character);
+  const comparison = version === 2 ? fresh(id, character) : createRunnerState(state);
+  const original = compareOriginal ? createRunnerState({...source}, character) : null;
+  const states = original ? [state, comparison, original] : [state, comparison];
+  assert.deepEqual(state, comparison);
   const landings = [], takeoffs = [];
   for (const run of states) run.mode = 'running';
   let next = 0;
@@ -32,7 +33,7 @@ function replay(id, character, hz, frames, compareOriginal = false) {
       updateRunner(run, 1 / hz);
     }
     if (jumping) next++;
-    assert.deepEqual(state, preview);
+    assert.deepEqual(state, comparison);
     if (original) assert.deepEqual(state, original);
     if (state.supportId !== null &&
         (supportId !== state.supportId || landingUntil !== state.landingUntil)) {
@@ -92,14 +93,13 @@ test('補正値・元定義・別版・リトライ・切替・警告時間', t 
   const unchanged = structuredClone(PREVIEW_STAGES);
   let shortest = Infinity;
   for (const id of Object.keys(seconds)) {
-    const source = sourceFor(id);
-    assert.throws(() => createPreviewRunnerState(id, 2, 'goldfish'), RangeError);
-    assert.equal(getStage(id, 1), source);
-    assert.equal(getStage(id, 2), undefined);
+    const source = getStage(id, 1);
+    assert.throws(() => createPreviewRunnerState(id, 99, 'goldfish'), RangeError);
+    assert.equal(getStage(id, 99), undefined);
     assert.equal(getStage('S09', 1), undefined);
     assert.throws(() => createPreviewRunnerState('S09', 1), RangeError);
     for (const character of characters) {
-      const state = fresh(id, character);
+      const state = createRunnerState(source, character);
       const raw = createRunnerState({...source}, character);
       const ratio = state.speed / 200;
       const birdRatio = id === 'S07' && character === 'goldfish' ? 1 : ratio;
@@ -119,9 +119,9 @@ test('補正値・元定義・別版・リトライ・切替・警告時間', t 
         retry.mode = 'running';
         updateRunner(retry, 1 / 60);
         retry = createRunnerState(retry);
-        assert.deepEqual(retry, fresh(id, character));
+        assert.deepEqual(retry, createRunnerState(source, character));
       }
-      for (const next of characters) assert.deepEqual(createRunnerState(retry, next), fresh(id, next));
+      for (const next of characters) assert.deepEqual(createRunnerState(retry, next), createRunnerState(source, next));
       for (const rock of state.fallingRocks) {
         const center = CHARACTER_X + rock.x;
         const edge = Math.max(33.5, rock.radius + 1.5);
@@ -203,4 +203,74 @@ test('正式snapshotからリフト・崩れる足場・岩警告・空中・シ
     'jump', 'shield', 'falling transition', 'sloth', 'salamander', 'goldfish']) {
     assert.ok(seen.has(sample), sample);
   }
+});
+
+for (const [id, times] of Object.entries(seconds)) {
+  test(`${id} 版2 しば犬 60Hz`, () => {
+    const frames = times.map(time => Math.ceil(time * 60 - 1e-9));
+    const {state, landings, takeoffs} = replay(id, 'shiba', 60, frames, true, 2);
+    const previous = replay(id, 'shiba', 60, frames);
+    assert.deepEqual(state, {...previous.state, stageVersion: 2});
+    assert.deepEqual([landings, takeoffs], [previous.landings, previous.takeoffs]);
+    assert.deepEqual([state.reason, state.score, state.lives], ['clear', 100, 2]);
+  });
+}
+
+test('版2の補正・保存復元・警告の全体視認時間', t => {
+  let shortest = Infinity;
+  for (const id of Object.keys(seconds)) {
+    const source = getStage(id, 2);
+    assert.equal(sourceFor(id), source);
+    assert.deepEqual(source, {...getStage(id, 1), stageVersion: 2});
+    const original = structuredClone(source);
+    for (const character of characters) {
+      const state = fresh(id, character);
+      const ratio = state.speed / 200;
+      assert.deepEqual(state.birds, source.birds);
+      assert.deepEqual(state.spikes, source.spikes);
+      assert.deepEqual(state.crumbling, source.crumbling);
+      assert.deepEqual(state.lifts, source.lifts.map(lift => ({
+        ...lift, startTime: lift.startTime / ratio, speed: lift.speed * ratio,
+      })));
+      if (ratio === 1) assert.deepEqual(state, {...createRunnerState(getStage(id, 1), character), stageVersion: 2});
+      for (const [index, rock] of state.fallingRocks.entries()) {
+        const raw = source.fallingRocks[index];
+        assert.deepEqual(rock, {...raw, fallStartTime: raw.fallStartTime / ratio,
+          warningTime: ratio === 1 ? raw.warningTime :
+            Math.max(0, raw.fallStartTime / ratio - (raw.fallStartTime - raw.warningTime))});
+        assert.ok(Math.abs(rock.fallStartTime * state.speed - raw.fallStartTime * 200) < 1e-8);
+        const center = CHARACTER_X + rock.x;
+        const edge = Math.max(33.5, rock.radius + 1.5);
+        shortest = Math.min(shortest,
+          Math.min((center - edge) / state.speed, rock.fallStartTime) -
+          Math.max(0, (center + edge - 960) / state.speed, rock.warningTime));
+      }
+
+      if (id !== 'S08' || character !== 'shiba') continue;
+      state.mode = 'running';
+      const dt = 1 / 60;
+      const first = state.fallingRocks[0];
+      while (state.mode === 'running' && state.elapsed + dt < first.fallStartTime) updateRunner(state, dt);
+      assert.equal(fallingRockPosition(state, first).phase, 'warning');
+      const play = {stageId: id, stageVersion: 2, characterId: character,
+        score: state.score, snapshot: snapshotRunner(state)};
+      assert.throws(() => restoreRunner({...play, stageVersion: 99}));
+      const restored = restoreRunner(play);
+      assert.deepEqual(restored, {...state, mode: 'paused', collisionType: null});
+      assert.ok(resumeRunner(restored));
+      updateRunner(state, dt);
+      updateRunner(restored, dt);
+      assert.deepEqual(restored, state);
+      if (fallingRockPosition(restored, first).phase === 'warning') {
+        updateRunner(state, dt);
+        updateRunner(restored, dt);
+        assert.deepEqual(restored, state);
+      }
+      assert.equal(fallingRockPosition(restored, first).phase, 'falling');
+      assert.deepEqual(createRunnerState(createRunnerState(restored)), fresh(id, character));
+    }
+    assert.deepEqual(source, original);
+  }
+  assert.ok(shortest >= 1.2);
+  t.diagnostic(`版2の警告の画面内最短 ${shortest.toFixed(3)}秒`);
 });
