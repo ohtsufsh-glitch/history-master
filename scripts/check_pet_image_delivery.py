@@ -37,6 +37,7 @@ def manifest(version):
     releases['v1.7.103'] = 'q90'
     releases['v1.7.104'] = 'q90'
     releases['v1.7.105'] = 'q90'
+    releases['v2.0.0'] = 'q90'
     if version not in releases:
         raise ValueError('unapproved deployed version: '+version)
     return approved(releases[version])

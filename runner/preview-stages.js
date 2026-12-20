@@ -1,1 +1,1 @@
-export { STAGES as PREVIEW_STAGES } from "./stages.js?v=1.7.105";
+export { STAGES as PREVIEW_STAGES } from "./stages.js?v=2.0.0";
